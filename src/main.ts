@@ -37,6 +37,7 @@ import type { SegmentWizard } from "./lib/segment-wizard";
 import { tDesc, tName } from "./lib/i18n";
 import { SkuCache } from "./lib/sku-cache";
 import { StateManager } from "./lib/state-manager";
+import { registerUsedResource } from "./lib/used-resources";
 // AdapterConfig is augmented globally in src/lib/adapter-config.d.ts —
 // TypeScript picks it up via tsconfig.json `include`, no value-import needed.
 import { deviceLabel, errText, logRejected } from "./lib/types";
@@ -894,6 +895,12 @@ class GoveeAdapter extends utils.Adapter {
     this.lanClient.onListenReady = () => {
       this.actionableProblems.resolve("lan-interface", "LAN listening on the selected network interface");
       this.actionableProblems.resolve("lan-port", `LAN listening on port 4002`);
+      // js-controller 8 lists the UDP port per host and warns when another instance uses it too
+      void registerUsedResource(
+        this,
+        "udpPort",
+        this.localAddress ? { port: 4002, bind: this.localAddress } : { port: 4002 },
+      );
     };
     // Port 4002 taken by another process: the LAN channel is down as a whole
     // (the listen socket no longer shares the port, audit A5).
