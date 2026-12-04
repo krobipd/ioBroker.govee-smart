@@ -131,6 +131,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: a verification code stays in the settings after use; the adapter no longer clears the field and restarts itself
 - Changed: Govee's Cloud limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
 - Changed: needs js-controller 7.2.5 and Admin 8.3.5
+- New: the LAN port 4002 is reported to js-controller 8 as a UDP port, which warns when a port is used twice (@GermanBluefox)
 
 ### 3.2.1 (2026-10-15)
 
