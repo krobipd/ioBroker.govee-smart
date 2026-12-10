@@ -1,7 +1,5 @@
 # CLAUDE.md — ioBroker.govee-smart
 
-> Gemeinsame ioBroker-Wissensbasis (Patterns, Coding-Regeln, Release/CI, Repochecker): `../CLAUDE.md` + `../CLAUDE_*.md`. **Hier steht nur govee-Spezifisches** als Regel mit Namen, Konstanten und Fallen. Belege, Messungen und Verlauf jeder Regel stehen in `.claude/dev-history.md` (lokal); der Wortlaut dieser Datei vor dem Regelsatz-Umbau im Eintrag „2026-10-01 — Aus CLAUDE.md verlegt“.
-
 <!-- core-decisions:begin (generated from the sealed register — change only through the Werkbank) -->
 
 ## Core decisions (sealed)
@@ -42,7 +40,6 @@ krobi's decisions for this adapter. The register with his verbatim words lives i
 
 **ioBroker Govee Smart Adapter** — steuert Govee-WLAN-Geräte: Lichter (Strips, Lampen, Panels), Sensoren (Thermo-/Hygrometer, Luftqualität), Haushaltsgeräte (Heizer, Luftbefeuchter, Wasserkocher, Eiswürfelbereiter, Ventilator, Luftreiniger …). **LAN first** für Lichter, **App-API + OpenAPI-MQTT** für Sensoren/Haushaltsgeräte, **Cloud-REST** für Fähigkeiten und als Steuer-Rückfall.
 
-- Version in `io-package.json`; Changelog in `README.md` + `io-package.json:common.news` (11 Sprachen, handgeschrieben); interne Historie `.claude/dev-history.md`.
 - GitHub https://github.com/krobipd/ioBroker.govee-smart · npm `iobroker.govee-smart` · Runtime-Deps `@iobroker/adapter-core`, `mqtt` (das P12 des Konto-Brokers liest der eigene `pkcs12.ts`: nur PBE-SHA1-3DES und PBE-SHA1-RC2-40 wie govee2mqtts p12 0.6.3, RC2 nach RFC 2268 selbst, weil Nodes OpenSSL 3 es nur im Legacy-Provider hat; node-forge ist seit GHSA-86w9-cpqp-85rv nur Entwicklungsabhängigkeit) · Wiki bilingual EN/DE (über `wiki.json` Teil der Release-Kette).
 - Die APIs (LAN-Protokoll, AWS-IoT-MQTT, ptReal BLE-over-LAN, Scene-Speed, Segment-Erkennung, Snapshot-ptReal) sind größtenteils **undokumentiert**.
 
@@ -304,7 +301,6 @@ Suche `239.255.255.250:4001` · Antworten an `:4002` · Befehle an Geräte-IP `:
 - `main.ts` ist unit-getestet (`src/main.test.ts`): `@iobroker/adapter-core` mit In-Memory-Speichern, StateManager/DeviceManager/SkuCache/LocalSnapshotStore laufen echt, ersetzt werden nur die `make*Client`-Fabriken; jeder Test ein eigenes Datenverzeichnis. Die Attrappe von `getForeignObjectsAsync` filtert wie der Controller (ohne Typ nur `state`).
 - `httpsRequest` nimmt einen `transport`; die Tests fahren den echten Code über `node:http`. LAN-Test mit `node:dgram`-Attrappe (`sends`, `sendError`), SKU-Cache mit einem Ordner an der Stelle der Temp-Datei (Schreibfehler), HTTP-Abbruch mitten im Körper mit `content-length`.
 - **Echte Antworten statt erfundener Formen:** wo eine Aufzeichnung existiert, läuft der Test damit. Die Inventar-Fixture (`test/fixtures/inventory/govee-cloud.json`) kennt Geräte MIT `_source` (ganzer aufgezeichneter Eintrag) und OHNE (Teilsatz echter Blöcke, zu ersetzen, sobald ein Export da ist); der Fixture-Server (`test/inventory.js`) antwortet in Govees Hüllen und meldet sich mit Konto-Zugangsdaten an; das Fixture-Licht beantwortet `devStatus` auf 4003 und jede Suche auf 4001 wie ein echtes (ohne Suchantwort fragt der Adapter kein `devStatus`, das Licht käme nach einem Ausfall nie zurück). `movieMode` ist bewusst nicht gebaut.
-- `test:inventory` fährt `build/` — vorher `npm run build`; die Upgrade-Suite lokal nur mit `INVENTORY_PREVIOUS`. Abnahme sind zwei Läufe mit byte-gleichem `objects.inventory.json`.
 - Die Upgrade-Suite sät den Datenordner (`seedInstanceData`) mit den SKU-Cache-Dateien, die das VORIGE Release für die Fixture-Geräte hielt, gebaut aus der Fixture nach dem Code des Vorgänger-Tags (`git show v<vorige>:src/…`, jeder Schreiber in den Datenordner; ein Laborlauf des alten Tags wird verweigert, Werkbank-Runde 148); eine Datei mit Geheimnis (`mqtt-credentials.json`) wird statisch gegen den Leser geprüft (`loadPersistedCreds`).
 
 ## Konkurrenz
