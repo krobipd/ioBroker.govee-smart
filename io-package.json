@@ -193,6 +193,7 @@
     "tier": 2,
     "loglevel": "info",
     "mode": "daemon",
+    "declareUsedResources": true,
     "messagebox": true,
     "keywords": [
       "govee",
