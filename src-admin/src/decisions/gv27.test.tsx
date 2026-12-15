@@ -59,9 +59,12 @@ describe("GV-27 the segment wizard is the adapter's own React component", () => 
     ]);
     // 2. The device manager (dm-utils) carries no way to the segment wizard: no text, name or datapoint path in it names
     // a segment or the wizard, and it loads nothing of the admin component.
+    // The file was read and its loads were found: the device manager itself comes from dm-utils.
     const dm = fs.readFileSync(path.join(process.cwd(), "..", "src", "lib", "govee-device-management.ts"), "utf-8");
+    expect(dm.length).toBeGreaterThan(0);
     expect(dm.split("\n").filter(line => /segment|wizard/i.test(line))).toEqual([]);
     const loaded = [...dm.matchAll(/\b(?:from|import|require)\s*\(?\s*["'`]([^"'`]+)["'`]/g)].map(m => m[1]);
+    expect(loaded).toContain("@iobroker/dm-utils");
     expect(loaded.filter(module => /src-admin|admin\/custom/.test(module))).toEqual([]);
   });
 });
