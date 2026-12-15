@@ -1174,6 +1174,17 @@ describe("GoveeLanClient — where the search goes and the direct question (yama
     await expect(asked).resolves.toEqual({ kind: "notListening" });
     expect(timeouts[0].cleared).toBe(true);
   });
+
+  it("a listening channel that failed after the start hears no answer — the question is not sent", async () => {
+    const { client, timeouts } = started();
+    const before = scan().sends.length;
+    const err = Object.assign(new Error("recv failed"), { code: "EINVAL" });
+    listen().handlers.error?.forEach(h => h(err));
+    await expect(client.probe("192.168.1.70", 3_000)).resolves.toEqual({ kind: "notListening" });
+    expect(scan().sends.length).toBe(before);
+    expect(timeouts).toHaveLength(0);
+    client.stop();
+  });
 });
 
 describe("interfaceBroadcasts — the scan's broadcast targets come from the selected interface", () => {

@@ -466,7 +466,13 @@ describe("entering a light's address on the cards (yamaha's way, 2026-12-15)", (
     });
 
     it("only a light the adapter runs has an address to edit — no app group, no sensor, no card that went", async () => {
-      const group = createTestDevice({ sku: "BaseGroup", deviceId: "12345678", type: "group", lanIp: undefined });
+      // Govee lists an app group with the light type (test/fixtures/inventory/govee-cloud.json) — the group decides
+      const group = createTestDevice({
+        sku: "BaseGroup",
+        deviceId: "12345678",
+        type: "devices.types.light",
+        lanIp: undefined,
+      });
       const sensor = createTestDevice({ sku: "H5179", deviceId: "11:22", type: "devices.types.thermometer" });
       const adapter = addressRig([group, sensor], ANSWER);
       expect(deviceCards(adapter)!.map(card => card.light)).toEqual([false, false]);

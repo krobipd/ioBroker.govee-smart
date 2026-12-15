@@ -2170,6 +2170,20 @@ describe("GoveeAdapter — message handling", () => {
     expect(i.deviceManager!.getDevices()).toEqual([]);
   });
 
+  it("a device deleted before the restart stays out after it — the start reads the list from the data folder", async () => {
+    const deleted = [{ sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11", tree: "devices.h6172-ee11", name: "Desk" }];
+    fsReal.writeFileSync(pathReal.join(currentDataDir(), "excluded.json"), JSON.stringify(deleted));
+    const { adapter, f } = await setupReady();
+    const i = internalOf(adapter);
+    const onDiscovery = f.lan.startArgs[0] as (d: { ip: string; device: string; sku: string }) => void;
+    onDiscovery({ ip: "10.0.0.5", device: "AA:BB:CC:DD:EE:11", sku: "H6172" });
+    expect(f.lan.requestStatus).not.toHaveBeenCalled();
+    expect(i.deviceManager!.getDevices()).toEqual([]);
+    // positive control: a light that was never deleted comes in the same way
+    onDiscovery({ ip: "10.0.0.6", device: "AA:BB:CC:DD:EE:22", sku: "H6172" });
+    expect(i.deviceManager!.getDevices().map(d => d.deviceId)).toEqual(["AA:BB:CC:DD:EE:22"]);
+  });
+
   it("a restart hands the LAN search its mode and every entered address before it starts", async () => {
     // The entered address lives in the device object (yamaha's `native.entered`); the start reads it through the
     // one device view the id move reads anyway, and the search must know it before its first datagram.

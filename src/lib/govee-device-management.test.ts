@@ -519,6 +519,8 @@ describe("GoveeDeviceManagement — a light by its address (yamaha's way, 2026-1
         check(add, ip),
       ),
     ).toEqual([false, false, false, false, false, false, false, false]);
+    // RFC 1918 ends at 172.31 and starts at 172.16 — the public neighbours on both sides stay out
+    expect(["172.15.255.255", "172.32.0.1"].map(ip => check(add, ip))).toEqual([false, false]);
     const edit = buildAddressForm([], true);
     expect(check(edit, "")).toBe(true);
     expect(check(edit, "8.8.8.8")).toBe(false);
