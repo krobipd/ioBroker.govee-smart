@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { DISCOVERY_MODES, discoveryModeOf, GoveeLanClient, interfaceBroadcasts } from "./govee-lan-client";
+import { localNets } from "./network-address";
 import {
   buildDiyPackets,
   buildGradientPacket,
@@ -79,13 +80,16 @@ vi.mock("node:dgram", () => ({ createSocket: (opts: unknown) => dgramMock.make(o
 // The host's network cards as os.networkInterfaces() reports them — the scan's
 // broadcast targets come from here. One /24 card unless a test sets its own.
 const osMock = vi.hoisted(() => {
+  // the prefix length as the OS writes it into `cidr` — the fleet master `localNets` reads it from there
+  const prefix = (netmask: string): number =>
+    netmask.split(".").reduce((bits, part) => bits + Number(part).toString(2).replace(/0/g, "").length, 0);
   const nic = (address: string, netmask: string, internal = false): Record<string, unknown> => ({
     address,
     netmask,
     family: "IPv4",
     mac: "00:00:00:00:00:00",
     internal,
-    cidr: null,
+    cidr: `${address}/${prefix(netmask)}`,
   });
   const standard = (): Record<string, Array<Record<string, unknown>>> => ({
     lo0: [nic("127.0.0.1", "255.0.0.0", true)],
@@ -1177,11 +1181,11 @@ describe("interfaceBroadcasts — the scan's broadcast targets come from the sel
 
   it("a selected address yields only its own network's broadcast", () => {
     const ifaces = { en0: [nic("192.168.1.5", "255.255.255.0")], en1: [nic("10.20.0.3", "255.255.0.0")] };
-    expect(interfaceBroadcasts("10.20.0.3", ifaces)).toEqual(["10.20.255.255"]);
+    expect(interfaceBroadcasts("10.20.0.3", localNets(ifaces))).toEqual(["10.20.255.255"]);
   });
 
   it("a /23 gets its real broadcast, not the /24 one", () => {
-    expect(interfaceBroadcasts("192.168.2.10", { en0: [nic("192.168.2.10", "255.255.254.0")] })).toEqual([
+    expect(interfaceBroadcasts("192.168.2.10", localNets({ en0: [nic("192.168.2.10", "255.255.254.0")] }))).toEqual([
       "192.168.3.255",
     ]);
   });
@@ -1193,15 +1197,15 @@ describe("interfaceBroadcasts — the scan's broadcast targets come from the sel
       en1: [nic("10.20.0.3", "255.255.0.0")],
       en2: [{ ...(nic("fe80::1", "ffff:ffff:ffff:ffff::") as object), family: "IPv6" } as never],
     };
-    expect(interfaceBroadcasts(undefined, ifaces)).toEqual(["192.168.1.255", "10.20.255.255"]);
+    expect(interfaceBroadcasts(undefined, localNets(ifaces))).toEqual(["192.168.1.255", "10.20.255.255"]);
   });
 
   it("a selected address the host no longer has yields none", () => {
-    expect(interfaceBroadcasts("192.168.9.9", { en0: [nic("192.168.1.5", "255.255.255.0")] })).toEqual([]);
+    expect(interfaceBroadcasts("192.168.9.9", localNets({ en0: [nic("192.168.1.5", "255.255.255.0")] }))).toEqual([]);
   });
 
   it("a /31 or /32 has no broadcast", () => {
     const ifaces = { tun0: [nic("10.8.0.2", "255.255.255.255")], p2p: [nic("10.9.0.0", "255.255.255.254")] };
-    expect(interfaceBroadcasts(undefined, ifaces)).toEqual([]);
+    expect(interfaceBroadcasts(undefined, localNets(ifaces))).toEqual([]);
   });
 });

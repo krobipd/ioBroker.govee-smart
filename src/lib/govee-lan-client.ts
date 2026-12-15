@@ -1,6 +1,5 @@
 import { AsyncResource } from "node:async_hooks";
 import * as dgram from "node:dgram";
-import * as os from "node:os";
 import { errText, type LanDevice, type LanMessage, type LanStatus, type TimerAdapter } from "./types";
 import { clampByte } from "./color";
 import {
@@ -16,7 +15,7 @@ import { FORCE_COLOR_MODE_SETTLE_MS } from "./timing-constants";
 import { logCallFailure } from "./error-category";
 import { LogOnce } from "./log-once";
 import { counterpartNamed } from "./api-limits";
-import { carriesAddress, chosenAddress } from "./network-address";
+import { carriesAddress, chosenAddress, localNets, type LocalNet } from "./network-address";
 import { CallGate } from "./call-gate";
 import type { LaneMemory } from "./call-window";
 
@@ -261,7 +260,7 @@ export class GoveeLanClient {
     // The fleet's address choice (network-address.ts): empty and the wildcards choose every address; a chosen address
     // no interface of this host carries falls back to every address, with exactly one warning.
     let bindAddr = chosenAddress(bind);
-    if (bindAddr && !carriesAddress(bindAddr)) {
+    if (bindAddr && !carriesAddress(bindAddr, "IPv4")) {
       this.log.warn(
         `LAN: the selected network address ${bindAddr} is on no network interface of this host — using every address`,
       );
@@ -951,7 +950,7 @@ export class GoveeLanClient {
     const targets = new Set<string>();
     if (this.discovery !== "manual") {
       targets.add(MULTICAST_ADDR);
-      interfaceBroadcasts(this.multicastBind, os.networkInterfaces()).forEach(ip => targets.add(ip));
+      interfaceBroadcasts(this.multicastBind, localNets()).forEach(ip => targets.add(ip));
       this.seenDeviceIps.forEach(key => targets.add(key.slice(key.lastIndexOf(":") + 1)));
       this.accountAddresses.forEach(ip => targets.add(ip));
     }
@@ -1145,34 +1144,31 @@ export class GoveeLanClient {
 /**
  * The directed broadcast address of each IPv4 network the scan may use:
  * only the network of the selected address, or every non-internal IPv4
- * network for "all interfaces". Computed from address and netmask, so a /23
+ * network for "all interfaces". Computed from address and prefix length, so a /23
  * gets its real broadcast. A selected address the host no longer has yields
  * none — the bind error already reports that. A /31 or /32 has no broadcast.
+ * The networks come from the fleet master `network-address.ts` (`localNets`),
+ * the one place that reads the host's interfaces.
  *
  * @param bind The selected interface address, undefined for all interfaces
- * @param interfaces What `os.networkInterfaces()` returns
+ * @param nets The host's networks (`localNets()`)
  */
-export function interfaceBroadcasts(
-  bind: string | undefined,
-  interfaces: NodeJS.Dict<os.NetworkInterfaceInfo[]>,
-): string[] {
+export function interfaceBroadcasts(bind: string | undefined, nets: readonly LocalNet[]): string[] {
   const toInt = (ip: string): number => ip.split(".").reduce((acc, part) => (acc << 8) + Number(part), 0) >>> 0;
   const out = new Set<string>();
-  for (const entries of Object.values(interfaces)) {
-    for (const entry of entries ?? []) {
-      if (entry.family !== "IPv4" || entry.internal) {
-        continue;
-      }
-      if (bind !== undefined && entry.address !== bind) {
-        continue;
-      }
-      const mask = toInt(entry.netmask);
-      if (mask >= 0xfffffffe) {
-        continue;
-      }
-      const broadcast = (toInt(entry.address) | ~mask) >>> 0;
-      out.add([24, 16, 8, 0].map(shift => (broadcast >>> shift) & 0xff).join("."));
+  for (const net of nets) {
+    if (net.family !== "IPv4" || net.internal) {
+      continue;
     }
+    if (bind !== undefined && net.address !== bind) {
+      continue;
+    }
+    if (net.prefixLength >= 31) {
+      continue;
+    }
+    const mask = net.prefixLength === 0 ? 0 : (0xffffffff << (32 - net.prefixLength)) >>> 0;
+    const broadcast = (toInt(net.address) | ~mask) >>> 0;
+    out.add([24, 16, 8, 0].map(shift => (broadcast >>> shift) & 0xff).join("."));
   }
   return [...out];
 }

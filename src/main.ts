@@ -633,7 +633,7 @@ class GoveeAdapter extends utils.Adapter {
     await this.ensureManifestObjects();
     const config = this.config;
     const chosen = chosenAddress(config.bind);
-    this.localAddress = chosen !== undefined && carriesAddress(chosen) ? chosen : undefined;
+    this.localAddress = chosen !== undefined && carriesAddress(chosen, "IPv4") ? chosen : undefined;
 
     // Fetch the live Govee-app version early (fire-and-forget) so the first
     // login / requests already use a current version — the undocumented

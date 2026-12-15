@@ -4,7 +4,6 @@ import { Box, Button, Stack, Typography } from "@mui/material";
 import { I18n } from "@iobroker/gui-components";
 
 import { DiagnosticsPanel } from "./DiagnosticsPanel";
-import { forgetLastTab } from "./tabMemory";
 import { SegmentWizard } from "./SegmentWizard";
 
 /** Which half of the Expert tab is showing. */
@@ -37,12 +36,6 @@ export interface ExpertPanelProps {
  */
 export function ExpertPanel({ socket, namespace }: ExpertPanelProps): React.JSX.Element {
   const [tool, setTool] = React.useState<Tool>("wizard");
-  React.useEffect(() => {
-    // the tab ids of admin/jsonConfig.json — the settings open on the first one again (fleet tab memory, GV-07)
-    forgetLastTab(namespace, ["_main", "_expert"]);
-    return () => forgetLastTab(namespace, ["_main", "_expert"]);
-  }, [namespace]);
-
   return (
     <Box sx={{ p: 2 }}>
       <Stack spacing={2}>
@@ -77,7 +70,6 @@ export function ExpertPanel({ socket, namespace }: ExpertPanelProps): React.JSX.
             socket={socket}
             namespace={namespace}
             repository="https://github.com/krobipd/ioBroker.govee-smart"
-            tabIds={["_main", "_expert"]}
           />
         )}
       </Stack>

@@ -221,7 +221,7 @@
     ],
     "globalDependencies": [
       {
-        "admin": ">=8.3.5"
+        "admin": ">=8.3.15"
       }
     ],
     "nogit": true
