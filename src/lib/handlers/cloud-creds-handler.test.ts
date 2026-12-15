@@ -104,7 +104,10 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
     tokenExpiresAt: 1234567890,
   };
 
-  /** The already-encrypted blob shape persistCreds writes. */
+  /**
+   * The blob shape up to 3.2.1 — each secret a text the adapter encrypted itself — as the file of 3.2.1, the
+   * `info.mqttCredentials` state and the v2.18.x meta file held it.
+   */
   const encBlob = JSON.stringify({
     bearerToken: "enc:bt",
     iotEndpoint: "iot.example",
@@ -115,16 +118,34 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
     tokenExpiresAt: 1234567890,
   });
 
-  it("persists sensitive fields encrypted, non-sensitive in clear, into the file, and loads them back", async () => {
+  /** The file the fleet master writes: each secret sealed (`$encrypted`, the cipher over its JSON text). */
+  const sealedFile = {
+    bearerToken: { $encrypted: 'enc:"bt"' },
+    iotEndpoint: "iot.example",
+    p12Cert: { $encrypted: 'enc:"cert"' },
+    p12Pass: { $encrypted: 'enc:"pass"' },
+    accountId: "acc",
+    accountTopic: "GA/acc",
+    tokenExpiresAt: 1234567890,
+  };
+
+  it("persists the secrets sealed by the fleet master, the rest in clear, and loads them back", async () => {
+    // inventory (S6): "data folder mqtt-credentials.json: `bearerToken` is a text the master did not seal"
     const { adapter } = makeCredAdapter();
     await persistCreds(adapter, dataDir, creds);
-    const stored = JSON.parse(fs.readFileSync(credsFile(), "utf-8"));
-    expect(stored.bearerToken).toBe("enc:bt"); // encrypted at rest
-    expect(stored.p12Cert).toBe("enc:cert");
-    expect(stored.p12Pass).toBe("enc:pass");
-    expect(stored.iotEndpoint).toBe("iot.example"); // not sensitive → clear
-    expect(stored.tokenExpiresAt).toBe(1234567890);
-    expect(await loadPersistedCreds(adapter, dataDir)).toEqual(creds); // decrypted back
+    expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(sealedFile);
+    expect(await loadPersistedCreds(adapter, dataDir)).toEqual(creds); // unsealed back
+  });
+
+  it("a file 3.2.1 wrote — each secret encrypted by the adapter — loads and is sealed by the master at once", async () => {
+    const { adapter } = makeCredAdapter();
+    const bound = { accountKey: deriveGoveeClientId("first@example.com"), ...(JSON.parse(encBlob) as object) };
+    fs.writeFileSync(credsFile(), JSON.stringify(bound), { mode: 0o600 });
+    expect(await loadPersistedCreds(adapter, dataDir, "first@example.com")).toEqual(creds);
+    expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual({ accountKey: bound.accountKey, ...sealedFile });
+    // positive control: the sealed file loads the same, and still only for its account
+    expect(await loadPersistedCreds(adapter, dataDir, "first@example.com")).toEqual(creds);
+    expect(await loadPersistedCreds(adapter, dataDir, "second@example.com")).toBeNull();
   });
 
   it("binds the session to its account: another account's bundle is not reused (audit 2026-09-24 M11)", async () => {
@@ -216,7 +237,7 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
     expect(await loadPersistedCreds(adapter, dataDir)).toBeNull();
     states.set("info.mqttCredentials", encBlob);
     expect(await loadPersistedCreds(adapter, dataDir)).toEqual(creds);
-    expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(JSON.parse(encBlob));
+    expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(sealedFile);
   });
 
   it("load returns null when a required field is missing", async () => {
@@ -243,7 +264,7 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
 
     const loaded = await loadPersistedCreds(adapter, dataDir);
     expect(loaded).toEqual(creds); // decrypted from the migrated blob
-    expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(JSON.parse(encBlob)); // the blob's object, still encrypted
+    expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(sealedFile); // the blob opened and sealed by the master
     expect(deletedObjects).toContain("info.mqttCredentials"); // old state removed
     expect(states.has("info.mqttCredentials")).toBe(false);
   });
@@ -285,7 +306,7 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
       metaFiles.set(META_KEY, encBlob);
 
       await migrateCredentialsMetaOnce(adapter, dataDir);
-      expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(JSON.parse(encBlob)); // the blob's object
+      expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(sealedFile); // the blob opened and sealed by the master
       expect(deletedMetaFiles).toContain(META_KEY); // meta file removed
       expect(deletedObjects).toContain("credentials"); // meta object removed
       // and the migrated blob loads
@@ -309,7 +330,7 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
       metaFiles.set(META_KEY, encBlob);
 
       await migrateCredentialsMetaOnce(adapter, dataDir);
-      expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(JSON.parse(encBlob));
+      expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(sealedFile);
       expect(deletedObjects).toContain("credentials");
       expect(metaFiles.has(META_KEY)).toBe(false);
     });

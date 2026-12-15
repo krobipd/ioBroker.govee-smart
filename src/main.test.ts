@@ -3419,11 +3419,11 @@ describe("GoveeAdapter — callback wiring", () => {
     // (run #34156073616, ubuntu 24.x); a generous one costs nothing, because a passing test
     // leaves on the first pass.
     const file = pathReal.join(currentDataDir(), "mqtt-credentials.json");
-    let stored: { bearerToken?: string } | null = null;
+    let stored: { bearerToken?: unknown } | null = null;
     for (let attempt = 0; attempt < 500 && !stored; attempt++) {
       await new Promise(resolve => setTimeout(resolve, 10));
       try {
-        stored = JSON.parse(fsReal.readFileSync(file, "utf-8")) as { bearerToken?: string };
+        stored = JSON.parse(fsReal.readFileSync(file, "utf-8")) as { bearerToken?: unknown };
       } catch {
         stored = null;
       }
@@ -3431,7 +3431,8 @@ describe("GoveeAdapter — callback wiring", () => {
     // Say WHICH of the two failed — a missing file and a missing field are different
     // defects, and the old assertion reported both as "expected undefined".
     expect(stored, `no readable ${file} within 5 s`).not.toBeNull();
-    expect(stored?.bearerToken).toBe("enc:bt"); // encrypted at rest
+    // Encrypted at rest, sealed the fleet master's way (data-file.ts secrets)
+    expect(stored?.bearerToken).toEqual({ $encrypted: 'enc:"bt"' });
   });
 
   it("Cloud responses and Cloud-events raw payloads land in the per-device diagnostics", async () => {

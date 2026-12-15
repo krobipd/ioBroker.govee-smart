@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { errText, type PersistedMqttCredentials } from "../types";
-import { readDataFile, writeDataFile } from "../data-file";
+import { readDataFile, writeDataFile, type DataFileSecrets } from "../data-file";
 import { deriveGoveeClientId } from "../govee-constants";
 import { removeObject, type RemovalAdapter } from "../object-removal";
 
@@ -127,34 +127,88 @@ function legacyBlobValue(raw: string): unknown {
   }
 }
 
+/** The fields of the credentials file that hold a secret — the fleet master seals each with the installation secret. */
+const CREDENTIAL_SECRETS: readonly string[] = ["bearerToken", "p12Cert", "p12Pass"];
+
 /**
- * Decrypt a stored credentials blob (the shape written by
- * {@link persistCreds}). The sensitive fields (bearer + cert + pass) were
- * encrypted with the system secret on save. Returns null when the blob is
- * missing, no object or incomplete.
+ * The secrets of the credentials file as the fleet master (`data-file.ts`) takes them: the adapter encrypts and
+ * decrypts, the master stores each secret sealed and gives it back in clear.
+ *
+ * @param adapter ioBroker adapter surface
+ */
+function credentialSecrets(adapter: CloudCredsAdapter): DataFileSecrets {
+  return { cipher: adapter, fields: CREDENTIAL_SECRETS };
+}
+
+/**
+ * Whether a stored blob has the form from before 3.3.0: a secret is a text the adapter encrypted itself
+ * (`adapter.encrypt`) — the master's form holds an object there. Such a blob is opened ({@link openedLegacyBlob}) and
+ * written again through the master.
+ *
+ * @param value The parsed blob
+ */
+function inLegacyForm(value: unknown): boolean {
+  const fields = fieldsOf(value);
+  return CREDENTIAL_SECRETS.some(name => typeof fields[name] === "string");
+}
+
+/**
+ * A blob in the form from before 3.3.0 (the file up to 3.2.1, the `info.mqttCredentials` state of v2.1.3–v2.17.x, the
+ * meta file of v2.18.x) with its secrets decrypted — what the master seals on the next write. Undefined when a secret
+ * cannot be decrypted.
  *
  * @param adapter ioBroker adapter surface (for decrypt)
- * @param value The parsed blob, undefined when there is none
+ * @param value The parsed blob
  */
-function parsePersistedBlob(adapter: CloudCredsAdapter, value: unknown): PersistedMqttCredentials | null {
+function openedLegacyBlob(adapter: CloudCredsAdapter, value: unknown): Record<string, unknown> | undefined {
+  const fields = { ...fieldsOf(value) };
   try {
-    const obj = fieldsOf(value);
-    // typeof guards — decrypt() throws on non-string input. Defensive: if the
-    // blob was tampered and holds wrong types, coerce them to empty strings.
-    const safeStr = (v: unknown): string => (typeof v === "string" ? v : "");
-    const bearerToken = adapter.decrypt(safeStr(obj.bearerToken));
-    const p12Cert = adapter.decrypt(safeStr(obj.p12Cert));
-    const p12Pass = adapter.decrypt(safeStr(obj.p12Pass));
-    const iotEndpoint = safeStr(obj.iotEndpoint);
-    const accountId = safeStr(obj.accountId);
-    const accountTopic = safeStr(obj.accountTopic);
-    const tokenExpiresAt = typeof obj.tokenExpiresAt === "number" ? obj.tokenExpiresAt : 0;
-    if (!bearerToken || !iotEndpoint || !p12Cert || !accountId || !accountTopic || !tokenExpiresAt) {
-      return null;
+    for (const name of CREDENTIAL_SECRETS) {
+      const sealed = fields[name];
+      if (typeof sealed === "string") {
+        fields[name] = adapter.decrypt(sealed);
+      }
     }
-    return { bearerToken, iotEndpoint, p12Cert, p12Pass, accountId, accountTopic, tokenExpiresAt };
   } catch {
+    return undefined;
+  }
+  return fields;
+}
+
+/**
+ * The credentials of a blob whose secrets are in clear. Returns null when the blob is missing, no object or incomplete.
+ *
+ * @param value The blob, undefined when there is none
+ */
+function credsOf(value: unknown): PersistedMqttCredentials | null {
+  const obj = fieldsOf(value);
+  // Defensive: a tampered blob with wrong types reads as empty fields and is rejected.
+  const safeStr = (v: unknown): string => (typeof v === "string" ? v : "");
+  const bearerToken = safeStr(obj.bearerToken);
+  const p12Cert = safeStr(obj.p12Cert);
+  const p12Pass = safeStr(obj.p12Pass);
+  const iotEndpoint = safeStr(obj.iotEndpoint);
+  const accountId = safeStr(obj.accountId);
+  const accountTopic = safeStr(obj.accountTopic);
+  const tokenExpiresAt = typeof obj.tokenExpiresAt === "number" ? obj.tokenExpiresAt : 0;
+  if (!bearerToken || !iotEndpoint || !p12Cert || !accountId || !accountTopic || !tokenExpiresAt) {
     return null;
+  }
+  return { bearerToken, iotEndpoint, p12Cert, p12Pass, accountId, accountTopic, tokenExpiresAt };
+}
+
+/**
+ * Write a blob from before 3.3.0 into the credentials file through the master — its secrets sealed. A blob whose
+ * secrets cannot be decrypted holds nothing to carry over and writes nothing.
+ *
+ * @param adapter ioBroker adapter surface
+ * @param dataDir Adapter instance data directory
+ * @param blob The parsed legacy blob
+ */
+function storeLegacyBlob(adapter: CloudCredsAdapter, dataDir: string, blob: unknown): void {
+  const opened = openedLegacyBlob(adapter, blob);
+  if (opened) {
+    writeDataFile(dataDir, CREDENTIALS_FILE, opened, credentialSecrets(adapter));
   }
 }
 
@@ -170,9 +224,11 @@ function readAccountKey(value: unknown): string {
 }
 
 /**
- * Load persisted MQTT credentials from the encrypted file in the instance data
- * directory. The sensitive fields are encrypted (see {@link persistCreds}).
- * Returns null when nothing is stored.
+ * Load persisted MQTT credentials from the file in the instance data directory,
+ * its secrets sealed by the fleet master (see {@link persistCreds}). A file in
+ * the form up to 3.2.1 — each secret encrypted by the adapter itself — is opened
+ * and written again through the master at once. Returns null when nothing is
+ * stored.
  *
  * Stored as a plain FILE (not a state, not a meta object) so the encrypted
  * credentials are neither a visible datapoint nor a visible object-tree node,
@@ -192,11 +248,28 @@ export async function loadPersistedCreds(
   dataDir: string,
   accountEmail?: string,
 ): Promise<PersistedMqttCredentials | null> {
-  // 1. Preferred: the encrypted file in the instance data directory. No file,
-  // an unusable one (unreadable, no JSON, empty) and an incomplete one all
-  // fall through to the one-shot state migration.
+  // 1. Preferred: the file in the instance data directory. No file, an unusable
+  // one (unreadable, no JSON, empty, a seal that does not open) and an
+  // incomplete one all fall through to the one-shot state migration. The first
+  // read takes the file as it is stored — a read through the master would take
+  // a secret the adapter encrypted itself for a clear one and seal it as such.
   const stored = readDataFile(dataDir, CREDENTIALS_FILE).value;
-  const fileCreds = parsePersistedBlob(adapter, stored);
+  let fileCreds: PersistedMqttCredentials | null;
+  if (inLegacyForm(stored)) {
+    const opened = openedLegacyBlob(adapter, stored);
+    fileCreds = credsOf(opened);
+    if (fileCreds) {
+      try {
+        writeDataFile(dataDir, CREDENTIALS_FILE, opened, credentialSecrets(adapter));
+      } catch (e) {
+        // the credentials in hand still serve this session; the next start opens the file again
+        adapter.log.debug(`Credentials file could not be sealed — opened again on the next start: ${errText(e)}`);
+      }
+    }
+  } else {
+    fileCreds =
+      stored === undefined ? null : credsOf(readDataFile(dataDir, CREDENTIALS_FILE, credentialSecrets(adapter)).value);
+  }
   if (fileCreds) {
     // The session belongs to the account it was issued for. After the user
     // switched to another Govee account the stored bundle would subscribe the
@@ -225,17 +298,17 @@ export async function loadPersistedCreds(
     // mail on every start — the exact storm this persistence exists to
     // prevent.
     const blob = legacyBlobValue(raw);
-    const creds = parsePersistedBlob(adapter, blob);
+    const creds = credsOf(openedLegacyBlob(adapter, blob));
     try {
-      // The state blob is already encrypted — its parsed object goes into the
-      // file as it is, then the old state object is dropped so the credentials
-      // stop being a datapoint. Only remove the legacy state once the file
-      // carry-over actually succeeded; otherwise keep it as the migration
-      // source for the next start. A blob that is no JSON holds nothing to
-      // carry over (up to 3.2.1 it was copied as it was and the next start
-      // found an unusable file): it is dropped without a file.
+      // The state blob holds secrets the adapter encrypted itself — opened, they
+      // go into the file sealed by the master, then the old state object is
+      // dropped so the credentials stop being a datapoint. Only remove the
+      // legacy state once the file carry-over actually succeeded; otherwise
+      // keep it as the migration source for the next start. A blob that is no
+      // JSON holds nothing to carry over (up to 3.2.1 it was copied as it was
+      // and the next start found an unusable file): it is dropped without a file.
       if (blob !== undefined) {
-        writeDataFile(dataDir, CREDENTIALS_FILE, blob);
+        storeLegacyBlob(adapter, dataDir, blob);
       }
       await removeObject(adapter, "info.mqttCredentials").catch(() => undefined);
       adapter.log.debug("Migrated persisted MQTT credentials from state to the credentials store");
@@ -250,10 +323,10 @@ export async function loadPersistedCreds(
 }
 
 /**
- * Persist freshly-issued MQTT credentials into the encrypted file in the
- * instance data directory. Sensitive fields go through `adapter.encrypt()` so
- * the blob is useless without the system secret. Writing a file does NOT
- * trigger an adapter restart (unlike a native write).
+ * Persist freshly-issued MQTT credentials into the file in the instance data
+ * directory. The fleet master seals the sensitive fields (bearer, cert, pass)
+ * with the system secret, so the file is useless without it. Writing a file
+ * does NOT trigger an adapter restart (unlike a native write).
  *
  * The fleet master writes synchronously through a temporary file renamed over
  * the old one, readable for the owner only: a torn file would cost a fresh
@@ -273,18 +346,23 @@ export function persistCreds(
   accountEmail?: string,
 ): Promise<void> {
   return new Promise<void>(resolve => {
-    writeDataFile(dataDir, CREDENTIALS_FILE, {
-      // Binds the session to its account (see loadPersistedCreds) — the derived
-      // client id, not the address itself.
-      ...(accountEmail !== undefined ? { accountKey: deriveGoveeClientId(accountEmail) } : {}),
-      bearerToken: adapter.encrypt(creds.bearerToken),
-      iotEndpoint: creds.iotEndpoint,
-      p12Cert: adapter.encrypt(creds.p12Cert),
-      p12Pass: adapter.encrypt(creds.p12Pass),
-      accountId: creds.accountId,
-      accountTopic: creds.accountTopic,
-      tokenExpiresAt: creds.tokenExpiresAt,
-    });
+    writeDataFile(
+      dataDir,
+      CREDENTIALS_FILE,
+      {
+        // Binds the session to its account (see loadPersistedCreds) — the derived
+        // client id, not the address itself.
+        ...(accountEmail !== undefined ? { accountKey: deriveGoveeClientId(accountEmail) } : {}),
+        bearerToken: creds.bearerToken,
+        iotEndpoint: creds.iotEndpoint,
+        p12Cert: creds.p12Cert,
+        p12Pass: creds.p12Pass,
+        accountId: creds.accountId,
+        accountTopic: creds.accountTopic,
+        tokenExpiresAt: creds.tokenExpiresAt,
+      },
+      credentialSecrets(adapter),
+    );
     resolve();
   });
 }
@@ -295,8 +373,8 @@ export function persistCreds(
  * file in the instance data directory: it is re-derivable from the configured
  * account (which IS part of every backup), so it does not need the meta
  * object's backup inclusion — and the visible `credentials` node disappears
- * from the object tree. Copies a stored blob — its parsed object, still
- * encrypted — into the new file (unless a usable one already exists),
+ * from the object tree. Copies a stored blob — its secrets opened and sealed
+ * again by the fleet master — into the new file (unless a usable one already exists),
  * then drops the meta file and the meta object; a blob that is no JSON holds
  * nothing to carry over and is dropped without a file. Idempotent,
  * best-effort — runs on every start and no-ops once everything is gone.
@@ -311,7 +389,7 @@ export async function migrateCredentialsMetaOnce(adapter: CloudCredsAdapter, dat
     const blob = legacyBlobValue(typeof file === "string" ? file : file.toString("utf-8"));
     if (blob !== undefined && !usableCredentialsFile(dataDir)) {
       try {
-        writeDataFile(dataDir, CREDENTIALS_FILE, blob);
+        storeLegacyBlob(adapter, dataDir, blob);
         adapter.log.debug("Migrated persisted MQTT credentials into the instance data directory");
       } catch (e) {
         // Write failure (read-only FS, full disk) is NOT "no blob": keep the
