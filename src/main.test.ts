@@ -922,8 +922,8 @@ describe("GoveeAdapter onReady — channel wiring", () => {
     expect(f.lan.start).not.toHaveBeenCalled();
   });
 
-  it("every mode the settings offer starts, and an instance without the key searches in the default mode", async () => {
-    for (const discovery of ["mixed", "manual", "search", undefined]) {
+  it("every mode the settings offer starts, and an instance without the key or with it emptied searches in the default mode", async () => {
+    for (const discovery of ["mixed", "manual", "search", undefined, null]) {
       const { adapter, f } = await setupReady(discovery === undefined ? {} : { discovery });
       expect((adapter as unknown as { terminate: Mock }).terminate, String(discovery)).not.toHaveBeenCalled();
       const notify = (adapter as unknown as { registerNotification: Mock }).registerNotification;

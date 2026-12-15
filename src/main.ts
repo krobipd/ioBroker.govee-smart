@@ -643,7 +643,8 @@ class GoveeAdapter extends utils.Adapter {
     await this.ensureManifestObjects();
     const config = this.config;
     // A search mode no setting offers: the adapter cannot know where to look for lights — a settings error of the
-    // fleet's start-failure standard, before the first request goes out. Without the key it is the default mode.
+    // fleet's start-failure standard, before the first request goes out. Without the key, or with it emptied, it is the
+    // default mode.
     if (unknownDiscoveryMode(config.discovery)) {
       throw new SettingsError(
         `The light search mode "${String(config.discovery)}" is unknown — choose one under "Find lights" in the adapter settings`,

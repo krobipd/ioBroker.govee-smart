@@ -52,12 +52,13 @@ export function discoveryModeOf(value: unknown): DiscoveryMode {
 
 /**
  * Whether a setting names a mode no setting offers — a value that is there and none of {@link DISCOVERY_MODES}. An
- * instance without the key searches in the default mode ({@link discoveryModeOf}); such a value is a settings error.
+ * instance without the key, or with the key emptied to `null` (how a setting is removed, the instance config is only
+ * ever extended), searches in the default mode ({@link discoveryModeOf}); such a value is a settings error.
  *
  * @param value `native.discovery`
  */
 export function unknownDiscoveryMode(value: unknown): boolean {
-  return value !== undefined && !DISCOVERY_MODES.some(mode => mode === value);
+  return value !== undefined && value !== null && !DISCOVERY_MODES.some(mode => mode === value);
 }
 
 /**

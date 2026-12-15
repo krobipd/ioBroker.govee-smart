@@ -1066,17 +1066,13 @@ describe("GoveeLanClient — where the search goes and the direct question (yama
     expect(discoveryModeOf(1)).toBe("mixed");
   });
 
-  it("a value no setting offers is unknown — the modes and a missing key are not", () => {
+  it("a value no setting offers is unknown — the modes, a missing key and an emptied key are not", () => {
     expect(DISCOVERY_MODES.map(unknownDiscoveryMode)).toEqual([false, false, false]);
+    // null is a removed key: the fleet's inventory harness empties every setting its fixture does not name that way
+    // (resetInstanceNative), and the CI run of 027bf26 ended every start there as a settings error.
     expect(unknownDiscoveryMode(undefined)).toBe(false);
-    expect(["never", "", "Mixed", 1, null, ["mixed"]].map(unknownDiscoveryMode)).toEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      true,
-    ]);
+    expect(unknownDiscoveryMode(null)).toBe(false);
+    expect(["never", "", "Mixed", 1, ["mixed"]].map(unknownDiscoveryMode)).toEqual([true, true, true, true, true]);
   });
 
   it("mixed asks today's targets first, then the account's address and the entered one", () => {
