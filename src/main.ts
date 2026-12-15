@@ -3,6 +3,7 @@ import * as utils from "@iobroker/adapter-core";
 import * as path from "node:path";
 import { ActionableProblems } from "./lib/actionable-problems";
 import { DeviceRegistry } from "./lib/device-registry";
+import { ExcludedDevices } from "./lib/excluded-devices";
 import { brokerStatusRequester, DeviceManager } from "./lib/device-manager";
 import { effectiveSegmentCount, resolveDeviceReachability } from "./lib/device-manager/lookups";
 import { GoveeApiClient } from "./lib/govee-api-client";
@@ -231,6 +232,8 @@ class GoveeAdapter extends utils.Adapter {
    */
   private deviceRegistry!: DeviceRegistry;
   private deviceManager: DeviceManager | null = null;
+  /** The devices the user deleted on their card (`excluded.json`) — read once per start, before the first list. */
+  private excludedDevices: ExcludedDevices | null = null;
   private stateManager: StateManager | null = null;
   private lanClient: GoveeLanClient | null = null;
   private mqttClient: GoveeMqttClient | null = null;
@@ -776,6 +779,9 @@ class GoveeAdapter extends utils.Adapter {
     this.stateManager.onReachabilityChange = (device, change) =>
       this.deviceManager?.getDiagnostics().recordReachability(device.deviceId, change);
     const { dataDir } = start;
+    this.excludedDevices = new ExcludedDevices(dataDir, this.log);
+    this.excludedDevices.load();
+    this.deviceManager.setExcludedDevices(this.excludedDevices);
 
     this.skuCache = new SkuCache(dataDir, this.log);
     // The store carries the snapshot files of earlier versions (root meta
@@ -933,7 +939,9 @@ class GoveeAdapter extends utils.Adapter {
 
     this.lanClient.start(
       lanDevice => {
-        this.deviceManager!.handleLanDiscovery(lanDevice);
+        if (!this.deviceManager!.handleLanDiscovery(lanDevice)) {
+          return;
+        }
         if (this.deviceManager!.claimLanStatusRequest(lanDevice.ip, this.mqttClient?.connected === true, Date.now())) {
           this.lanClient!.requestStatus(lanDevice.ip);
         }

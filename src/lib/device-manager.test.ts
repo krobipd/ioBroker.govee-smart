@@ -45,6 +45,10 @@ import type {
 } from "./types";
 import type { MqttSegmentData } from "./device-manager/lookups";
 import { DeviceIdRegistry } from "./device-id";
+import { ExcludedDevices } from "./excluded-devices";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 /** A catalog with no entries — tests that don't care about quirks. */
 const emptyRegistry = (): DeviceRegistry => new DeviceRegistry({ data: { devices: {} } });
@@ -477,7 +481,7 @@ describe("DeviceManager", () => {
   });
 
   describe("LAN lookup and status requests", () => {
-    const discover = (): void =>
+    const discover = (): boolean =>
       dm.handleLanDiscovery({ ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H6160" });
 
     it("finds the device by its LAN address — and nothing for another address", () => {
@@ -6425,5 +6429,86 @@ describe("askStatus and the broker read-back — asking a device over the accoun
     const b = bench(true);
     (b.dm as any).commandRouter.onBrokerReadBack(b.device);
     expect(b.asked).toEqual([]);
+  });
+});
+
+describe("a device the user deleted on its card never comes back (yamaha's way, 2026-12-15)", () => {
+  const LAMP = { sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:12:34" };
+  let dir: string;
+  let dm: DeviceManager;
+  let store: ExcludedDevices;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "govee-dm-excluded-"));
+    store = new ExcludedDevices(dir, mockLog);
+    store.load();
+    store.add({ ...LAMP, tree: "devices.h6008-1234", name: "Desk" });
+    dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+    dm.setExcludedDevices(store);
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const cloudEntry = (sku: string, device: string, deviceName: string): Record<string, unknown> => ({
+    sku,
+    device,
+    deviceName,
+    type: "devices.types.light",
+    capabilities: lightCapabilities(),
+  });
+
+  it("the account's device list skips it and takes every other device", () => {
+    (dm as any).mergeCloudDevices([
+      cloudEntry(LAMP.sku, "aabbccddeeff1234", "Desk"),
+      cloudEntry("H6008", "AA:BB:CC:DD:EE:FF:99:99", "Hall"),
+    ]);
+    expect(dm.getDevices().map(d => d.name)).toEqual(["Hall"]);
+  });
+
+  it("its cache file restores nothing", () => {
+    const cached = goveeDeviceToCached(createTestDevice({ ...LAMP, name: "Desk" }));
+    dm.setSkuCache({ loadAll: () => [cached], save: () => {}, pruneStale: () => 0, clear: () => {} } as never);
+    dm.loadFromCache();
+    expect(dm.getDevices()).toEqual([]);
+  });
+
+  it("its LAN reply is ignored — and never bound to another light of its model that has no address yet", () => {
+    (dm as any).mergeCloudDevices([cloudEntry("H6008", "AA:BB:CC:DD:EE:FF:99:99", "Hall")]);
+    expect(dm.handleLanDiscovery({ ip: "192.168.1.60", device: "AABBCCDDEEFF1234", sku: "H6008" })).toBe(false);
+    expect(dm.getDevices().map(d => [d.name, d.lanIp ?? null])).toEqual([["Hall", null]]);
+    expect(dm.deviceByLanIp("192.168.1.60")).toBeUndefined();
+  });
+
+  it("a list that names only the deleted device is no gap — no Cloud list is read for it", () => {
+    let calls = 0;
+    dm.setCloudClient({
+      getDevices: () => {
+        calls++;
+        return Promise.resolve([]);
+      },
+    } as any);
+    (dm as any).lastAppList = (dm as any).listSource(true, [LAMP]);
+    expect(dm.reloadForAccountGap()).toBe(false);
+    expect(calls).toBe(0);
+  });
+
+  it("the account lists no longer protect its tree — a tree it left behind is cleaned up", () => {
+    (dm as any).lastAppList = (dm as any).listSource(true, [
+      LAMP,
+      { sku: "H600D", deviceId: "AA:BB:CC:DD:EE:FF:00:09" },
+    ]);
+    expect([...dm.accountListedPrefixes()]).toEqual(["devices.h600d-0009"]);
+  });
+
+  it("taken off the list, the same device comes in again", () => {
+    store.lift([LAMP.deviceId]);
+    expect(dm.handleLanDiscovery({ ip: "192.168.1.60", device: "AABBCCDDEEFF1234", sku: "H6008" })).toBe(true);
+    expect(dm.getDevices().map(d => d.lanIp)).toEqual(["192.168.1.60"]);
+  });
+
+  it("without a list nothing is deleted", () => {
+    const plain = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+    expect(plain.isExcluded(LAMP.sku, LAMP.deviceId)).toBe(false);
+    expect(plain.handleLanDiscovery({ ip: "192.168.1.60", device: "AABBCCDDEEFF1234", sku: "H6008" })).toBe(true);
   });
 });

@@ -20,6 +20,8 @@ export interface CloudMergeAdapter {
   onDeviceUpdate?: ((device: GoveeDevice, state: Partial<DeviceState>) => void) | null;
   /** Optional one-shot SKU nudge. */
   maybeNudgeSeedSku(sku: string, displayName: string | undefined): void;
+  /** Whether the user deleted the device on its card — such a device never comes back from a list. */
+  isExcluded(sku: string, deviceId: string): boolean;
 }
 
 /**
@@ -49,6 +51,10 @@ export function mergeCloudDevices(adapter: CloudMergeAdapter, cloudDevices: Clou
     // in the totals (audit M6). Skip them.
     if (isPseudoGroupSku(cd.sku)) {
       adapter.log.debug(`Cloud: skipping ${cd.sku} pseudo-device ${cd.deviceName ?? cd.device} (not a real device)`);
+      continue;
+    }
+    // Deleted on its card in the device manager: the account still lists it, the adapter does not take it back.
+    if (adapter.isExcluded(cd.sku, cd.device)) {
       continue;
     }
     const existing = adapter.devices.get(deviceKey(cd.sku, cd.device));

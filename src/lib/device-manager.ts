@@ -25,6 +25,7 @@ import * as cacheHelpers from "./device-manager/cache";
 import * as cloudMergeHelpers from "./device-manager/cloud-merge";
 import * as libraryLoader from "./device-manager/library-loader";
 import type { DeviceIdRegistry } from "./device-id";
+import type { ExcludedDevices } from "./excluded-devices";
 import {
   ABSENT_SOURCE,
   reconcileAccountMembership,
@@ -158,6 +159,8 @@ export class DeviceManager {
   private cloudClient: GoveeCloudClient | null = null;
   private apiClient: GoveeApiClient | null = null;
   private skuCache: SkuCache | null = null;
+  /** The devices the user deleted on their card — set by main before the first list arrives. */
+  private excluded: Pick<ExcludedDevices, "has" | "hasKey" | "trees"> | null = null;
   /**
    * What the sub-module helpers (cache, cloud-merge) see — the device map, the
    * catalog, the cache and the update hook, read live. The fields stay private
@@ -296,6 +299,7 @@ export class DeviceManager {
   private buildHelperHost(): cacheHelpers.DeviceCacheAdapter & cloudMergeHelpers.CloudMergeAdapter {
     const host = {
       maybeNudgeSeedSku: (sku: string, displayName: string | undefined) => this.maybeNudgeSeedSku(sku, displayName),
+      isExcluded: (sku: string, deviceId: string) => this.isExcluded(sku, deviceId),
     } as cacheHelpers.DeviceCacheAdapter & cloudMergeHelpers.CloudMergeAdapter;
     Object.defineProperties(host, {
       log: { get: () => this.log, enumerable: true },
@@ -961,10 +965,14 @@ export class DeviceManager {
    */
   accountListedPrefixes(): Set<string> {
     const listed = new Set<string>();
+    // A device the user deleted is listed by the account and still goes: a tree it left behind is no device.
+    const deleted = this.excluded?.trees() ?? new Set<string>();
     for (const source of [this.lastCloudList, this.lastAppList, this.lastGroupList]) {
       if (source?.ok) {
         for (const tree of source.trees ?? []) {
-          listed.add(tree);
+          if (!deleted.has(tree)) {
+            listed.add(tree);
+          }
         }
       }
     }
@@ -981,8 +989,9 @@ export class DeviceManager {
     if (this.accountGapReloadStarted || !this.cloudClient || this.lastCloudList !== null) {
       return false;
     }
+    // A device the user deleted is missing from the map on purpose — it is no gap.
     const gap = [this.lastAppList, this.lastGroupList].some(
-      source => source?.ok && [...source.keys].some(key => !this.devices.has(key)),
+      source => source?.ok && [...source.keys].some(key => !this.devices.has(key) && !this.excluded?.hasKey(key)),
     );
     if (!gap) {
       return false;
@@ -1030,6 +1039,26 @@ export class DeviceManager {
    */
   hasKnownPopulation(): boolean {
     return Boolean(this.lastCloudList?.ok || this.lastAppList?.ok || this.lastGroupList?.ok);
+  }
+
+  /**
+   * Hand over the list of devices the user deleted on their card. Every way a device comes in asks it: the Cloud
+   * list, the cache and the LAN search.
+   *
+   * @param store The list, loaded
+   */
+  setExcludedDevices(store: Pick<ExcludedDevices, "has" | "hasKey" | "trees">): void {
+    this.excluded = store;
+  }
+
+  /**
+   * Whether the user deleted the device on its card.
+   *
+   * @param sku Govee's model
+   * @param deviceId Govee's device id
+   */
+  isExcluded(sku: string, deviceId: string): boolean {
+    return this.excluded?.has(sku, deviceId) ?? false;
   }
 
   /**
@@ -1154,6 +1183,11 @@ export class DeviceManager {
     // mergeCloudDevices). Never restore it — it has no member-resolution path
     // and only creates an orphaned control tree.
     if (isPseudoGroupSku(entry.sku)) {
+      return;
+    }
+    // Deleted on its card: a cache file that outlived the delete (written by a job that was still running) restores
+    // nothing.
+    if (this.isExcluded(entry.sku, entry.deviceId)) {
       return;
     }
     const key = this.deviceKey(entry.sku, entry.deviceId);
@@ -1544,16 +1578,23 @@ export class DeviceManager {
 
   /**
    * Handle LAN device discovery — match against known devices or create new.
+   * A light the user deleted on its card answers the search like any other and is ignored — before the same-model
+   * match, which would otherwise bind its reply to another light of its model.
    *
    * @param lanDevice Discovered LAN device
+   * @returns false for a deleted light — the caller asks it nothing
    */
-  handleLanDiscovery(lanDevice: LanDevice): void {
+  handleLanDiscovery(lanDevice: LanDevice): boolean {
+    if (this.isExcluded(lanDevice.sku, lanDevice.device)) {
+      return false;
+    }
     const matched = this.findDeviceForLanDiscovery(lanDevice);
     if (matched) {
       this.applyLanDiscoveryToExisting(matched, lanDevice);
     } else {
       this.createLanOnlyDevice(lanDevice);
     }
+    return true;
   }
 
   /**
