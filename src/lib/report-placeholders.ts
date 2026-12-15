@@ -4,6 +4,7 @@
 // marked here, with exact boundaries; the master's `deep` then replaces names, mail, hardware ids and addresses by
 // their form. One Placeholders per report (a new report counts anew).
 import type { Placeholders } from "./diagnostics/placeholders";
+import { littleEndianIpv4 } from "./ipv4";
 
 /** The personal values of one report the adapter knows by lookup: names the user gave, digit ids. */
 export interface ReportPersonal {
@@ -43,20 +44,6 @@ const DIGITS_RE = /^\d+$/;
 
 /** A name shorter than this is no user name worth a placeholder — it would only hit protocol words. */
 const MIN_NAME_LENGTH = 3;
-
-/**
- * Decode a little-endian IPv4 number, or undefined when it is not one.
- *
- * @param value The number as it appeared
- */
-export function littleEndianIpv4(value: unknown): string | undefined {
-  const n =
-    typeof value === "number" ? value : typeof value === "string" && DIGITS_RE.test(value) ? Number(value) : NaN;
-  if (!Number.isInteger(n) || n <= 0 || n > 0xffffffff) {
-    return undefined;
-  }
-  return [n & 0xff, (n >>> 8) & 0xff, (n >>> 16) & 0xff, (n >>> 24) & 0xff].join(".");
-}
 
 /** Govee's capability instances whose option names the user gave (GV-30); `lightScene` is Govee's own. */
 const OWN_NAME_INSTANCES: ReadonlySet<string> = new Set(["snapshot", "diyScene"]);

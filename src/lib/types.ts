@@ -291,6 +291,11 @@ export interface MqttStatusUpdate {
     /** Command strings */
     command?: string[];
   };
+  /**
+   * The device's address in the user's network as Govee's account knows it — `lanInfo.addr` beside `op`, a
+   * little-endian IPv4 number (#13, #42, #49, #50), already dotted. The LAN search asks it directly.
+   */
+  lanAddress?: string;
 }
 
 // --- LAN API Types ---

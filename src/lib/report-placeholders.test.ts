@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Placeholders, leaked } from "./diagnostics/placeholders";
-import { littleEndianIpv4, pseudonymiseReport } from "./report-placeholders";
+import { littleEndianIpv4 } from "./ipv4";
+import { pseudonymiseReport } from "./report-placeholders";
 
 const run = (report: unknown, names: string[] = [], digitIds: string[] = []): string =>
   JSON.stringify(pseudonymiseReport(report, { names, digitIds }, new Placeholders()));

@@ -10,7 +10,7 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
-import { StateManager } from "./state-manager";
+import { enteredAddressesIn, StateManager } from "./state-manager";
 import { DeviceRegistry } from "./device-registry";
 import { effectiveSegmentCount } from "./device-manager/lookups";
 import { CLOUD_ONLINE_EVIDENCE_TTL_MS } from "./timing-constants";
@@ -627,6 +627,77 @@ describe("StateManager", () => {
       await sm.deleteDeviceTree(deleted);
       const other = createTestDevice({ deviceId: "FFEEDDCCBBAA0011" });
       expect(sm.devicePrefix(other)).toBe("devices.h6160-0011");
+    });
+  });
+
+  describe("the address the user entered for a light (yamaha's way, 2026-12-15)", () => {
+    it("is written into the device object behind the build, kept by every later build, and read back at the start", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      const prefix = sm.devicePrefix(device);
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      // the build of a light that answered a moment ago is still running
+      const build = sm.runDeviceBuild(device, async () => {
+        await gate;
+        await sm.createInfoStates(device);
+      });
+      const written = sm.writeEnteredAddress(device, "192.168.1.60");
+      release();
+      await Promise.all([build, written]);
+      expect(objects.get(prefix)).toMatchObject({
+        type: "device",
+        native: { sku: "H6160", deviceId: "AABBCCDDEEFF0011", idScheme: 3, enteredIp: "192.168.1.60" },
+      });
+      // a later build writes its own fields only
+      await sm.createInfoStates({ ...device, name: "Renamed" });
+      expect((objects.get(prefix)?.native as Record<string, unknown>).enteredIp).toBe("192.168.1.60");
+      const next = new StateManager(adapter as never, registry);
+      expect(next.enteredAddresses()).toEqual([]);
+      await next.migrateDeviceIds();
+      expect(next.enteredAddresses()).toEqual([{ sku: "H6160", deviceId: "AABBCCDDEEFF0011", ip: "192.168.1.60" }]);
+    });
+
+    it("null removes it — the next start reads none", async () => {
+      const { adapter } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      await sm.createInfoStates(device);
+      await sm.writeEnteredAddress(device, "192.168.1.60");
+      await sm.writeEnteredAddress(device, null);
+      const next = new StateManager(adapter as never, registry);
+      await next.migrateDeviceIds();
+      expect(next.enteredAddresses()).toEqual([]);
+    });
+
+    it("a device without its object gets none — an object of `native` alone would be no device", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      await expect(sm.writeEnteredAddress(device, "192.168.1.60")).rejects.toThrow("does not exist yet");
+      expect(objects.has(sm.devicePrefix(device))).toBe(false);
+    });
+
+    it("the start reads only device objects that name their device and carry an address of the user's network", () => {
+      const device = (native: Record<string, unknown>, type = "device"): ioBroker.Object =>
+        ({ type, common: { name: "x" }, native }) as unknown as ioBroker.Object;
+      expect(
+        enteredAddressesIn({
+          "govee-smart.0.devices.a": device({ sku: "H6160", deviceId: "AA:01", enteredIp: "192.168.1.60" }),
+          "govee-smart.0.devices.b": device({ sku: "H6160", deviceId: "AA:02", enteredIp: "8.8.8.8" }),
+          "govee-smart.0.devices.c": device({ sku: "H6160", deviceId: "AA:03", enteredIp: null }),
+          "govee-smart.0.devices.d": device({ sku: "H6160", enteredIp: "192.168.1.61" }),
+          "govee-smart.0.devices.e": device({ sku: "H6160", deviceId: "", enteredIp: "192.168.1.62" }),
+          "govee-smart.0.devices.f.info": device(
+            { sku: "H6160", deviceId: "AA:06", enteredIp: "192.168.1.63" },
+            "channel",
+          ),
+          "govee-smart.0.devices.g": null,
+        }),
+      ).toEqual([{ sku: "H6160", deviceId: "AA:01", ip: "192.168.1.60" }]);
     });
   });
 

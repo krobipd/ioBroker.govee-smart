@@ -12,6 +12,7 @@ import {
   tokenTtlSeconds,
 } from "./timing-constants";
 import { readPkcs12 } from "./pkcs12";
+import { littleEndianIpv4 } from "./ipv4";
 import {
   BROKER_PORT,
   brokerLimitsOf,
@@ -887,7 +888,10 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
         this.onUnreadable?.(topic, rawText, "no sku or device");
         return;
       }
-      update = { sku, device, cmd, state, op, transaction };
+      // The device's address as the account knows it (`lanInfo.addr`, little-endian) — the LAN search asks it directly.
+      const lanInfo = raw.lanInfo && typeof raw.lanInfo === "object" ? (raw.lanInfo as Record<string, unknown>) : {};
+      const lanAddress = littleEndianIpv4(lanInfo.addr);
+      update = { sku, device, cmd, state, op, transaction, ...(lanAddress ? { lanAddress } : {}) };
     } catch {
       this.log.debug(`MQTT: Failed to parse message: ${rawText.slice(0, 200)}`);
       this.onUnreadable?.(topic, rawText, "not JSON");

@@ -11,16 +11,18 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import type { AdapterInstance } from "@iobroker/adapter-core";
-import { buildExcludedForm, GoveeDeviceManagement } from "./govee-device-management";
+import { buildAddressForm, buildExcludedForm, GoveeDeviceManagement } from "./govee-device-management";
+import type { LanProbe } from "./govee-lan-client";
 import type { DeviceCardsHost } from "./handlers/device-cards";
 import type { DeviceWays } from "./device-manager";
 import { ExcludedDevices, EXCLUDED_FILE } from "./excluded-devices";
-import type { GoveeDevice } from "./types";
+import type { GoveeDevice, LanDevice } from "./types";
 import { createTestDevice } from "../../test/test-helpers";
 
 /** What dm-utils needs of the adapter: it listens for messages and answers through `sendTo`. */
 interface FakeAdapter {
   namespace: string;
+  config: { discovery?: string };
   log: Record<"silly" | "debug" | "info" | "warn" | "error", ReturnType<typeof vi.fn>>;
   on: ReturnType<typeof vi.fn>;
   sendTo: ReturnType<typeof vi.fn>;
@@ -48,29 +50,64 @@ async function settle(): Promise<void> {
  * @param devices The devices the adapter runs; null before the start built the managers
  * @param ways The ways per device id
  * @param excluded The exclusion list
+ * @param lan The LAN side: the setting's mode, what an asked address says, the addresses entered by device id
+ * @param lan.discovery the setting's mode
+ * @param lan.answer what an asked address says
+ * @param lan.typed the addresses entered by device id
  */
 function rig(
   devices: GoveeDevice[] | null,
   ways: Record<string, Partial<DeviceWays>> = {},
   excluded: ExcludedDevices | null = null,
+  lan: { discovery?: string; answer?: LanProbe; typed?: Record<string, string> } = {},
 ): {
   adapter: FakeAdapter;
+  typed: Map<string, string>;
   steps: string[];
   post: (command: string, message?: unknown) => Promise<{ id: number; replies: unknown[] }>;
   send: (command: string, message?: unknown) => Promise<unknown>;
 } {
   const log = { silly: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  const adapter: FakeAdapter = { namespace: "govee-smart.0", log, on: vi.fn(), sendTo: vi.fn() };
+  const adapter: FakeAdapter = {
+    namespace: "govee-smart.0",
+    config: { discovery: lan.discovery },
+    log,
+    on: vi.fn(),
+    sendTo: vi.fn(),
+  };
   const steps: string[] = [];
+  const typed = new Map(Object.entries(lan.typed ?? {}));
   const host = {
     log,
     cloudClient: null,
     excludedDevices: excluded,
+    lanClient: {
+      probe: (ip: string) => {
+        steps.push(`probe ${ip}`);
+        return Promise.resolve(lan.answer ?? { kind: "silent" });
+      },
+      typedAddressOf: (deviceId: string) => typed.get(deviceId),
+      typedAddressList: () => [...typed].map(([deviceId, ip]) => ({ deviceId, ip })),
+      setTypedAddress: (deviceId: string, ip: string | null) => {
+        if (ip === null) {
+          typed.delete(deviceId);
+        } else {
+          typed.set(deviceId, ip);
+        }
+      },
+    },
+    lanDiscovered: (answer: LanDevice) => {
+      steps.push(`discovered ${answer.device}`);
+      if (devices && !devices.some(device => device.deviceId === answer.device)) {
+        devices.push(createTestDevice({ sku: answer.sku, deviceId: answer.device, name: "New", lanIp: answer.ip }));
+      }
+    },
     deviceManager:
       devices === null
         ? null
         : {
             getDevices: () => devices,
+            deviceByLanIp: (ip: string) => devices.find(device => device.lanIp === ip),
             waysOf: (device: GoveeDevice): DeviceWays => ({
               lan: false,
               account: false,
@@ -92,6 +129,10 @@ function rig(
               steps.push(`delete tree ${treeOf(device)}`);
               return Promise.resolve(7);
             },
+            writeEnteredAddress: (device: GoveeDevice, ip: string | null) => {
+              steps.push(`write ${treeOf(device)} ${String(ip)}`);
+              return Promise.resolve();
+            },
           },
   } as unknown as DeviceCardsHost;
   new GoveeDeviceManagement(adapter as unknown as AdapterInstance, host);
@@ -109,6 +150,7 @@ function rig(
   };
   return {
     adapter,
+    typed,
     steps,
     post,
     send: async (command, message) => {
@@ -124,16 +166,31 @@ describe("GoveeDeviceManagement — the device cards in the admin", () => {
     const { adapter } = rig([]);
     expect(adapter.on).toHaveBeenCalledWith("message", expect.any(Function));
     // No communication state: the cards read the device's own `info.online`, the object tree stays as it is.
-    expect(Object.keys(adapter).sort()).toEqual(["log", "namespace", "on", "sendTo"]);
+    expect(Object.keys(adapter).sort()).toEqual(["config", "log", "namespace", "on", "sendTo"]);
   });
 
-  it("names the identifier line as the IP address and offers the way back for deleted devices", async () => {
-    const { send } = rig([]);
-    expect(await send("dm:instanceInfo")).toEqual({
-      apiVersion: "v3",
-      identifierLabel: { en: "dmIpLabel" },
-      actions: [{ id: "excluded", icon: "lines", description: { en: "dmExcluded" }, disabled: false }],
-    });
+  it("names the identifier line as the IP address and offers '+ Add' and the way back for deleted devices", async () => {
+    for (const discovery of [undefined, "mixed", "manual"]) {
+      const { send } = rig([], {}, null, { discovery });
+      expect(await send("dm:instanceInfo")).toEqual({
+        apiVersion: "v3",
+        identifierLabel: { en: "dmIpLabel" },
+        actions: [
+          { id: "add", icon: "add", description: { en: "dmAdd" }, disabled: false },
+          { id: "excluded", icon: "lines", description: { en: "dmExcluded" }, disabled: false },
+        ],
+      });
+    }
+  });
+
+  it("with the network search alone there is no address to enter — no '+ Add', no 'Edit IP address'", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+    const { send } = rig([light], {}, null, { discovery: "search" });
+    expect(((await send("dm:instanceInfo")) as { actions: Array<{ id: string }> }).actions.map(a => a.id)).toEqual([
+      "excluded",
+    ]);
+    const reply = (await send("dm:loadDevices")) as { add: Array<{ actions: Array<{ id: string }> }> };
+    expect(reply.add[0].actions.map(a => a.id)).toEqual(["delete"]);
   });
 
   it("one card per device: icon, name, model, address, the live reachability and one badge per way", async () => {
@@ -177,8 +234,13 @@ describe("GoveeDeviceManagement — the device cards in the admin", () => {
   });
 
   it("every card can be deleted, and the admin asks first with a text that names the device (yamaha Y-13)", async () => {
-    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
-    const { send } = rig([light]);
+    const sensor = createTestDevice({
+      sku: "H5179",
+      deviceId: "AA:11",
+      name: "Desk",
+      type: "devices.types.thermometer",
+    });
+    const { send } = rig([sensor]);
     const reply = (await send("dm:loadDevices")) as { add: Array<Record<string, unknown>> };
     expect(reply.add[0].actions).toEqual([
       {
@@ -217,6 +279,7 @@ describe("GoveeDeviceManagement — the device cards in the admin", () => {
       deviceId: { en: "dmDetailsDeviceId AA:11" },
       tree: { en: "dmDetailsTree devices.h6160-11" },
       address: { en: "dmDetailsAddress 192.168.1.100" },
+      entered: { en: "dmDetailsEntered –" },
     });
   });
 
@@ -338,6 +401,132 @@ describe("GoveeDeviceManagement — delete and the way back (yamaha's way, 2026-
         sm: 12,
       },
       excluded1: { type: "checkbox", label: "TV (H6199, devices.h6199-7788)", sm: 12 },
+    });
+  });
+});
+
+describe("GoveeDeviceManagement — a light by its address (yamaha's way, 2026-12-15)", () => {
+  const ANSWER: LanProbe = { kind: "answered", device: { ip: "192.168.1.60", device: "AA:60", sku: "H6076" } };
+  let dir: string;
+  let excluded: ExcludedDevices;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "govee-dm-address-"));
+    excluded = new ExcludedDevices(dir, { warn: () => {} });
+    excluded.load();
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("a light card can have its address edited, offered before the delete; an app group's cannot", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+    const group = createTestDevice({ sku: "BaseGroup", deviceId: "12345678", name: "Room", type: "group" });
+    const { send } = rig([light, group]);
+    const reply = (await send("dm:loadDevices")) as { add: Array<{ name: string; actions: Array<{ id: string }> }> };
+    expect(reply.add.map(card => [card.name, card.actions.map(a => a.id)])).toEqual([
+      ["Desk", ["edit", "delete"]],
+      ["Room", ["delete"]],
+    ]);
+  });
+
+  it("'+ Add' asks for the address, the light that answers is added and the card list reloads", async () => {
+    const devices: GoveeDevice[] = [];
+    const { post, steps, typed } = rig(devices, {}, excluded, { answer: ANSWER, typed: { "AA:99": "192.168.1.99" } });
+    await post("dm:instanceInfo");
+    const action = await post("dm:instanceAction", { actionId: "add" });
+    expect(action.replies).toEqual([
+      {
+        type: "form",
+        form: { schema: buildAddressForm(["192.168.1.99"], false), title: { en: "dmAddTitle" } },
+        origin: action.id,
+      },
+    ]);
+    const done = await post("dm:actionProgress", { origin: action.id, data: { ip: "192.168.1.60" } });
+    expect(done.replies).toEqual([{ type: "result", result: { refresh: true }, origin: action.id }]);
+    expect(steps).toEqual(["probe 192.168.1.60", "discovered AA:60", "write devices.h6076-60 192.168.1.60"]);
+    expect(typed.get("AA:60")).toBe("192.168.1.60");
+  });
+
+  it("nobody answering says why — the LAN switch in the Govee app or port 4002 — and adds nothing", async () => {
+    const { post, steps } = rig([], {}, excluded, { answer: { kind: "silent" } });
+    await post("dm:instanceInfo");
+    const action = await post("dm:instanceAction", { actionId: "add" });
+    const said = await post("dm:actionProgress", { origin: action.id, data: { ip: "192.168.1.60" } });
+    expect(said.replies).toEqual([{ type: "message", message: { en: "dmAddSilent 192.168.1.60" }, origin: action.id }]);
+    const closed = await post("dm:actionProgress", { origin: action.id });
+    expect(closed.replies).toEqual([{ type: "result", result: { refresh: false }, origin: action.id }]);
+    expect(steps).toEqual(["probe 192.168.1.60"]);
+  });
+
+  it("a cancelled '+ Add' asks nobody", async () => {
+    const { post, steps } = rig([], {}, excluded, { answer: ANSWER });
+    await post("dm:instanceInfo");
+    const action = await post("dm:instanceAction", { actionId: "add" });
+    const closed = await post("dm:actionProgress", { origin: action.id });
+    expect(closed.replies).toEqual([{ type: "result", result: { refresh: false }, origin: action.id }]);
+    expect(steps).toEqual([]);
+  });
+
+  it("'Edit IP address' shows the entered address, and an empty field removes it", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk", lanIp: "192.168.1.100" });
+    const { post, steps, typed } = rig([light], {}, excluded, { typed: { "AA:11": "192.168.1.50" } });
+    await post("dm:loadDevices");
+    const action = await post("dm:deviceAction", { deviceId: "devices.h6160-11", actionId: "edit" });
+    expect(action.replies).toEqual([
+      {
+        type: "form",
+        form: {
+          schema: buildAddressForm([], true),
+          title: { en: "dmEditTitle Desk" },
+          data: { ip: "192.168.1.50" },
+        },
+        origin: action.id,
+      },
+    ]);
+    const done = await post("dm:actionProgress", { origin: action.id, data: { ip: "" } });
+    expect(done.replies).toEqual([{ type: "result", result: { refresh: "devices" }, origin: action.id }]);
+    expect(steps).toEqual(["write devices.h6160-11 null"]);
+    expect(typed.has("AA:11")).toBe(false);
+  });
+
+  it("another light answering at the new address is said and changes nothing", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+    const { post, steps } = rig([light], { [light.deviceId]: { lan: true } }, excluded, { answer: ANSWER });
+    await post("dm:loadDevices");
+    const action = await post("dm:deviceAction", { deviceId: "devices.h6160-11", actionId: "edit" });
+    // without an entered address the form shows the address the light answered from
+    expect((action.replies[0] as { form: { data: unknown } }).form.data).toEqual({ ip: "192.168.1.100" });
+    const said = await post("dm:actionProgress", { origin: action.id, data: { ip: "192.168.1.60" } });
+    expect(said.replies).toEqual([{ type: "message", message: { en: "dmEditOther H6076 AA:60" }, origin: action.id }]);
+    expect(steps).toEqual(["probe 192.168.1.60"]);
+  });
+
+  it("the form takes one address of the user's network that no other light was entered with — the edit also none", () => {
+    const check = (schema: unknown, ip: unknown): boolean => {
+      const validator = (schema as { items: { ip: { validator: string } } }).items.ip.validator;
+      // the admin evaluates the text with `data` in scope
+      return new Function("data", `return ${validator};`)({ ip }) as boolean;
+    };
+    const add = buildAddressForm(["192.168.1.99"], false);
+    expect(["192.168.1.60", "10.0.0.7", "172.20.1.2", "169.254.3.4"].map(ip => check(add, ip))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+    expect(
+      ["", "192.168.1.99", "8.8.8.8", "127.0.0.1", "239.255.255.250", "192.168.1.256", "192.168.1", "lamp"].map(ip =>
+        check(add, ip),
+      ),
+    ).toEqual([false, false, false, false, false, false, false, false]);
+    const edit = buildAddressForm([], true);
+    expect(check(edit, "")).toBe(true);
+    expect(check(edit, "8.8.8.8")).toBe(false);
+    expect((add as unknown as { items: { ip: Record<string, unknown> } }).items.ip).toMatchObject({
+      label: { en: "dmIpField" },
+      help: { en: "dmAddHelp" },
+      validatorErrorText: { en: "dmIpInvalid" },
+      validatorNoSaveOnError: true,
     });
   });
 });

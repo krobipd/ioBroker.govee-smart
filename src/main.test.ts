@@ -309,6 +309,15 @@ interface Fakes {
     isListening: ReturnType<typeof vi.fn>;
     limitMemory: ReturnType<typeof vi.fn>;
     rememberLimits: ReturnType<typeof vi.fn>;
+    setDiscovery: ReturnType<typeof vi.fn>;
+    setTypedAddress: ReturnType<typeof vi.fn>;
+    typedAddressOf: ReturnType<typeof vi.fn>;
+    typedAddressList: ReturnType<typeof vi.fn>;
+    rememberAccountAddress: ReturnType<typeof vi.fn>;
+    forgetDevice: ReturnType<typeof vi.fn>;
+    probe: ReturnType<typeof vi.fn>;
+    /** The addresses entered per device id, as the fake holds them. */
+    typed: Map<string, string>;
     onInterfaceError: ((m: string) => void) | null;
     onListenPortBusy: ((m: string) => void) | null;
     onListenReady: (() => void) | null;
@@ -446,6 +455,20 @@ function setup(configOverrides: Record<string, unknown> = {}): { adapter: GoveeA
     isListening: vi.fn(() => true),
     limitMemory: vi.fn(() => ({})),
     rememberLimits: vi.fn(),
+    setDiscovery: vi.fn(),
+    setTypedAddress: vi.fn((deviceId: string, ip: string | null) => {
+      if (ip === null) {
+        lan.typed.delete(deviceId);
+      } else {
+        lan.typed.set(deviceId, ip);
+      }
+    }),
+    typedAddressOf: vi.fn((deviceId: string) => lan.typed.get(deviceId)),
+    typedAddressList: vi.fn(() => [...lan.typed].map(([deviceId, ip]) => ({ deviceId, ip }))),
+    rememberAccountAddress: vi.fn(),
+    forgetDevice: vi.fn((deviceId: string) => lan.typed.delete(deviceId)),
+    probe: vi.fn(() => Promise.resolve({ kind: "silent" })),
+    typed: new Map(),
     onInterfaceError: null,
     onListenPortBusy: null,
     onListenReady: null,
@@ -2122,6 +2145,74 @@ describe("GoveeAdapter — message handling", () => {
     expect(onDisk).toEqual([expect.objectContaining({ sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11", tree: prefix })]);
     expect(i.log.info.mock.calls.flat().filter(line => String(line).includes("Desk"))).toEqual([
       expect.stringMatching(/^Device Desk \(H6172\) deleted — removed \d+ datapoint\(s\)$/),
+    ]);
+  });
+
+  it("a restart hands the LAN search its mode and every entered address before it starts", async () => {
+    // The entered address lives in the device object (yamaha's `native.entered`); the start reads it through the
+    // one device view the id move reads anyway, and the search must know it before its first datagram.
+    const { adapter, f } = setup({ discovery: "manual" });
+    const i = internalOf(adapter);
+    i.objects.set("devices.h6172-ee11", {
+      type: "device",
+      common: { name: "Desk" },
+      native: { sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11", idScheme: 3, enteredIp: "192.168.1.60" },
+    });
+    await i.onReady();
+    expect(f.lan.setDiscovery).toHaveBeenCalledWith("manual");
+    expect(f.lan.setTypedAddress).toHaveBeenCalledWith("AA:BB:CC:DD:EE:11", "192.168.1.60");
+    const started = f.lan.start.mock.invocationCallOrder[0];
+    expect(f.lan.setDiscovery.mock.invocationCallOrder[0]).toBeLessThan(started);
+    expect(f.lan.setTypedAddress.mock.invocationCallOrder[0]).toBeLessThan(started);
+  });
+
+  it("'+ Add' over the REAL host takes the answering light in, keeps its address in the device object and says so once", async () => {
+    // The add reads the LAN client, both managers, the exclusion list and `lanDiscovered` through `buildHost()` —
+    // a member missing there would only throw when a user adds a light (Fallstricke: buildHost).
+    const { adapter, f } = await setupReady();
+    const i = internalOf(adapter);
+    const onDiscovery = f.lan.startArgs[0] as (d: { ip: string; device: string; sku: string }) => void;
+    const light = { ip: "192.168.1.60", device: "AA:BB:CC:DD:EE:60", sku: "H6172" };
+    f.lan.probe.mockImplementation(() => {
+      // the real client hands the answer the usual way before the asker goes on
+      onDiscovery(light);
+      return Promise.resolve({ kind: "answered", device: light });
+    });
+    const listeners = (adapter as unknown as { on: Mock }).on.mock.calls
+      .filter(([event]) => event === "message")
+      .map(([, listener]) => listener as (obj: unknown) => void);
+    const post = async (id: number, command: string, message?: unknown): Promise<void> => {
+      for (const listener of listeners) {
+        listener({ command, message, from: "system.adapter.admin.0", callback: { id }, _id: id });
+      }
+      await settle();
+    };
+    await post(7, "dm:instanceInfo");
+    i.sendTo.mockClear();
+    await post(8, "dm:instanceAction", { actionId: "add" });
+    expect(i.sendTo).toHaveBeenCalledTimes(1);
+    expect(i.sendTo.mock.calls[0].slice(1, 3)).toEqual([
+      "dm:instanceAction",
+      expect.objectContaining({ type: "form", origin: 8 }),
+    ]);
+    i.sendTo.mockClear();
+    i.log.info.mockClear();
+
+    await post(9, "dm:actionProgress", { origin: 8, data: { ip: "192.168.1.60" } });
+
+    expect(f.lan.probe).toHaveBeenCalledWith("192.168.1.60", expect.any(Number));
+    expect(i.sendTo).toHaveBeenCalledTimes(1);
+    expect(i.sendTo.mock.calls[0].slice(1, 3)).toEqual([
+      "dm:actionProgress",
+      expect.objectContaining({ type: "result", result: { refresh: true } }),
+    ]);
+    const added = i.deviceManager!.getDevices().find(d => d.deviceId === "AA:BB:CC:DD:EE:60");
+    expect(added?.lanIp).toBe("192.168.1.60");
+    const prefix = i.stateManager!.devicePrefix(added!);
+    expect((i.objects.get(prefix) as { native: Record<string, unknown> }).native.enteredIp).toBe("192.168.1.60");
+    expect(f.lan.setTypedAddress).toHaveBeenCalledWith("AA:BB:CC:DD:EE:60", "192.168.1.60");
+    expect(i.log.info.mock.calls.flat().filter(line => String(line).includes("by its address"))).toEqual([
+      expect.stringMatching(/^Device .+ added by its address 192\.168\.1\.60$/),
     ]);
   });
 

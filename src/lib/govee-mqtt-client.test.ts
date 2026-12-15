@@ -1299,6 +1299,29 @@ describe("GoveeMqttClient", () => {
       expect((statuses[0] as { transaction?: unknown }).transaction).toBeUndefined();
     });
 
+    it("reads the light's address the account knows — lanInfo.addr, a little-endian number beside op (#13, #42)", () => {
+      const { statuses, feed } = makeClient();
+      // as recorded in the issue #13 report (H6199, 2026-05-13): 10.2.1.36
+      feed({
+        sku: "H6199",
+        device: "AA:BB",
+        cmd: "status",
+        op: { command: [] },
+        lanInfo: { addr: 604045834, lastTimeStamp: 1778704148 },
+      });
+      // a report's placeholder, a missing block and a block of the wrong form carry no address
+      feed({ sku: "H6199", device: "AA:BB", lanInfo: { addr: "address-local-15", lastTimeStamp: 1791045650 } });
+      feed({ sku: "H6199", device: "AA:BB" });
+      feed({ sku: "H6199", device: "AA:BB", lanInfo: "10.2.1.36" });
+      expect(statuses.map(s => (s as { lanAddress?: string }).lanAddress)).toEqual([
+        "10.2.1.36",
+        undefined,
+        undefined,
+        undefined,
+      ]);
+      expect(statuses.slice(1).every(s => !Object.prototype.hasOwnProperty.call(s, "lanAddress"))).toBe(true);
+    });
+
     it("drops an oversized message before parsing it (SEC-I2)", () => {
       const { statuses, feed } = makeClient();
       // A valid-looking status, padded past the 64 KB guard.

@@ -17,6 +17,7 @@ import { tDesc, tName, tNameWith } from "./i18n";
 import { errText, type DeviceState, type GoveeDevice } from "./types";
 import { DeviceIdRegistry, ID_SCHEME } from "./device-id";
 import { idMigrationDepsFor, migrateDeviceIds } from "./device-id-migration";
+import { isLightAddress } from "./ipv4";
 import { keepHistoryUnder, retargetAliases } from "./device-move";
 import { moveWithEnums } from "./enum-carry";
 
@@ -102,6 +103,39 @@ function inferChannelFromStateId(stateId: string): string {
   return SYNTHETIC_STATE_META[stateId.toLowerCase()]?.channel ?? "control";
 }
 
+/** An address the user entered for a device (`native.enteredIp` of its device object). */
+export interface EnteredAddress {
+  /** Govee's model. */
+  sku: string;
+  /** Govee's device id. */
+  deviceId: string;
+  /** The address. */
+  ip: string;
+}
+
+/**
+ * The addresses the user entered, from the device objects: every device object whose `native` names its device and
+ * carries an address of the user's network.
+ *
+ * @param objects The device objects of the instance
+ */
+export function enteredAddressesIn(objects: Record<string, ioBroker.Object | null | undefined>): EnteredAddress[] {
+  const out: EnteredAddress[] = [];
+  for (const obj of Object.values(objects)) {
+    const native = (obj?.type === "device" ? obj.native : undefined) as Record<string, unknown> | undefined;
+    if (
+      native &&
+      typeof native.sku === "string" &&
+      typeof native.deviceId === "string" &&
+      native.deviceId.length > 0 &&
+      isLightAddress(native.enteredIp)
+    ) {
+      out.push({ sku: native.sku, deviceId: native.deviceId, ip: native.enteredIp });
+    }
+  }
+  return out;
+}
+
 /** Manages ioBroker state creation and updates for Govee devices */
 export class StateManager {
   private readonly adapter: utils.AdapterInstance;
@@ -171,6 +205,8 @@ export class StateManager {
    * put back the tree that was just deleted.
    */
   private isLiveDevice: (device: GoveeDevice) => boolean = () => true;
+  /** The addresses the user entered, as the device objects held them at the start ({@link migrateDeviceIds}). */
+  private enteredAtStart: EnteredAddress[] = [];
   /**
    * What was last written to a device object (name, icon, online pointer), per
    * device prefix. Guards the one write in {@link createInfoStates} that
@@ -1852,7 +1888,43 @@ export class StateManager {
    * @returns how many trees moved
    */
   async migrateDeviceIds(): Promise<number> {
-    return migrateDeviceIds(idMigrationDepsFor(this.adapter), this.deviceIds);
+    const deps = idMigrationDepsFor(this.adapter);
+    // The one read of the device objects at the start also carries the addresses the user entered — no second read.
+    let objects: Record<string, ioBroker.Object | null | undefined> = {};
+    const moved = await migrateDeviceIds(
+      {
+        ...deps,
+        deviceObjects: async () => (objects = await deps.deviceObjects()),
+      },
+      this.deviceIds,
+    );
+    this.enteredAtStart = enteredAddressesIn(objects);
+    return moved;
+  }
+
+  /** The addresses the user entered per device, as the start read them from the device objects. */
+  enteredAddresses(): readonly EnteredAddress[] {
+    return this.enteredAtStart;
+  }
+
+  /**
+   * Write the address the user entered for a device into its device object (`native.enteredIp`, yamaha's
+   * `native.entered`): the next start reads it back, and the LAN search asks it (krobi 2026-12-15 16:07). Runs in the
+   * device's build chain — the object of a light that answered a moment ago is built first. A device without its
+   * object gets none written: an object of `native` alone would be no device.
+   *
+   * @param device The device
+   * @param ip The address, or null to remove it
+   */
+  writeEnteredAddress(device: GoveeDevice, ip: string | null): Promise<void> {
+    const prefix = this.devicePrefix(device);
+    return this.runDeviceBuild(device, async () => {
+      const existing = await this.adapter.getObjectAsync(prefix);
+      if (existing?.type !== "device") {
+        throw new Error(`the device object ${prefix} does not exist yet`);
+      }
+      await this.extendIfChanged(prefix, { native: { enteredIp: ip } });
+    });
   }
 
   /**

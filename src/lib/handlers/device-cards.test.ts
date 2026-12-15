@@ -12,22 +12,32 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
+  addLightByAddress,
   admitExcluded,
   cardById,
   deleteDeviceCard,
   deviceCards,
+  editLightAddress,
+  enteredAddressList,
   excludedDeviceList,
   type DeviceCardsAdapter,
   type DeviceCardsHost,
 } from "./device-cards";
+import type { LanProbe } from "../govee-lan-client";
 import type { DeviceWays } from "../device-manager";
 import { GROUP_ICON, iconForGoveeType } from "../device-icons";
 import { ExcludedDevices, EXCLUDED_FILE } from "../excluded-devices";
-import type { GoveeDevice } from "../types";
+import type { GoveeDevice, LanDevice } from "../types";
 import { createTestDevice, mockLog } from "../../../test/test-helpers";
 
 /** No manager built yet — the start has not run. */
-const UNSTARTED: DeviceCardsAdapter = { log: mockLog, deviceManager: null, stateManager: null, excludedDevices: null };
+const UNSTARTED: DeviceCardsAdapter = {
+  log: mockLog,
+  deviceManager: null,
+  stateManager: null,
+  excludedDevices: null,
+  lanClient: null,
+};
 
 /**
  * The tree the rig's state manager names for a device.
@@ -78,6 +88,7 @@ function rig(
       },
     } as never,
     excludedDevices: excluded,
+    lanClient: null,
   };
 }
 
@@ -98,6 +109,8 @@ describe("deviceCards", () => {
       deviceId: "AA:BB:CC:DD:EE:FF:00:11",
       icon: iconForGoveeType("devices.types.light"),
       address: "192.168.1.100",
+      entered: null,
+      light: true,
       ways: ["lan"],
       group: false,
     });
@@ -252,5 +265,215 @@ describe("deleting a device on its card (yamaha's way, 2026-12-15)", () => {
     expect(await admitExcluded(adapter, ["AA:BB"])).toEqual([]);
     expect(adapter.info).not.toHaveBeenCalled();
     expect(sync.calls).toBe(0);
+  });
+});
+
+describe("entering a light's address on the cards (yamaha's way, 2026-12-15)", () => {
+  let dir: string;
+  let excluded: ExcludedDevices;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "govee-address-"));
+    excluded = new ExcludedDevices(dir, mockLog);
+    excluded.load();
+    sync.calls = 0;
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  /**
+   * A rig whose LAN client answers every question with `answer`, and whose LAN discovery takes a light in the way the
+   * device manager does: an unknown one is created, a known one gets the address. Every step is written into `steps`.
+   *
+   * @param devices The devices the adapter runs
+   * @param answer What the asked address says
+   * @param typed The addresses entered already, by device id
+   */
+  function addressRig(
+    devices: GoveeDevice[],
+    answer: LanProbe,
+    typed: Record<string, string> = {},
+  ): DeviceCardsHost & { steps: string[]; info: ReturnType<typeof vi.fn>; typed: Map<string, string> } {
+    const steps: string[] = [];
+    const entered = new Map(Object.entries(typed));
+    const info = vi.fn();
+    return {
+      steps,
+      info,
+      typed: entered,
+      log: { ...mockLog, info },
+      cloudClient: null,
+      excludedDevices: excluded,
+      deviceManager: {
+        getDevices: () => devices,
+        waysOf: (): DeviceWays => ({ lan: false, account: false, api: false }),
+        deviceByLanIp: (ip: string) => devices.find(device => device.lanIp === ip),
+      } as never,
+      stateManager: {
+        devicePrefix: treeOf,
+        writeEnteredAddress: (device: GoveeDevice, ip: string | null) => {
+          steps.push(`write ${treeOf(device)} ${String(ip)}`);
+          return Promise.resolve();
+        },
+      } as never,
+      lanClient: {
+        probe: (ip: string) => {
+          steps.push(`probe ${ip}`);
+          return Promise.resolve(answer);
+        },
+        typedAddressOf: (deviceId: string) => entered.get(deviceId),
+        typedAddressList: () => [...entered].map(([deviceId, ip]) => ({ deviceId, ip })),
+        setTypedAddress: (deviceId: string, ip: string | null) => {
+          steps.push(`typed ${deviceId} ${String(ip)}`);
+          if (ip === null) {
+            entered.delete(deviceId);
+          } else {
+            entered.set(deviceId, ip);
+          }
+        },
+      } as never,
+      lanDiscovered: (lanDevice: LanDevice) => {
+        steps.push(
+          `discovered ${lanDevice.device} (excluded: ${String(excluded.has(lanDevice.sku, lanDevice.device))})`,
+        );
+        const known = devices.find(device => device.deviceId === lanDevice.device);
+        if (known) {
+          known.lanIp = lanDevice.ip;
+        } else {
+          devices.push(
+            createTestDevice({ sku: lanDevice.sku, deviceId: lanDevice.device, name: "New", lanIp: lanDevice.ip }),
+          );
+        }
+      },
+    } as unknown as DeviceCardsHost & { steps: string[]; info: ReturnType<typeof vi.fn>; typed: Map<string, string> };
+  }
+
+  const ANSWER: LanProbe = {
+    kind: "answered",
+    device: { ip: "192.168.1.60", device: "AA:BB:CC:DD:EE:FF:00:60", sku: "H6076" },
+  };
+
+  it("adds the light that answers: bound like a search answer, its address in its device object, then in the search", async () => {
+    const devices: GoveeDevice[] = [];
+    const adapter = addressRig(devices, ANSWER);
+    const outcome = await addLightByAddress(adapter, " 192.168.1.60 ");
+    expect(outcome).toMatchObject({ kind: "stored", admitted: false });
+    expect(adapter.steps).toEqual([
+      "probe 192.168.1.60",
+      "discovered AA:BB:CC:DD:EE:FF:00:60 (excluded: false)",
+      "write devices.h6076-0060 192.168.1.60",
+      "typed AA:BB:CC:DD:EE:FF:00:60 192.168.1.60",
+    ]);
+    expect(adapter.info.mock.calls).toEqual([["Device New (H6076) added by its address 192.168.1.60"]]);
+    expect(enteredAddressList(adapter)).toEqual([{ deviceId: "AA:BB:CC:DD:EE:FF:00:60", ip: "192.168.1.60" }]);
+    expect(deviceCards(adapter)![0]).toMatchObject({ entered: "192.168.1.60", light: true });
+  });
+
+  it("adding a light the user deleted admits it again first — adding the same lamp is the other way back", async () => {
+    excluded.add({ sku: "H6076", deviceId: "AA:BB:CC:DD:EE:FF:00:60", tree: "devices.h6076-0060", name: "Desk" });
+    const adapter = addressRig([], ANSWER);
+    const outcome = await addLightByAddress(adapter, "192.168.1.60");
+    expect(outcome).toMatchObject({ kind: "stored", admitted: true });
+    expect(excludedDeviceList(adapter)).toEqual([]);
+    // off the list before the answer goes the usual way — the discovery ignores an excluded light
+    expect(adapter.steps[1]).toBe("discovered AA:BB:CC:DD:EE:FF:00:60 (excluded: false)");
+    expect(adapter.info.mock.calls[0]).toEqual(["Admitted again: Desk (H6076)"]);
+  });
+
+  it("an address nobody answers at stores nothing — no device without the light that tells who it is", async () => {
+    for (const answer of [{ kind: "silent" }, { kind: "limit" }, { kind: "notListening" }] as LanProbe[]) {
+      const adapter = addressRig([], answer);
+      expect(await addLightByAddress(adapter, "192.168.1.60")).toEqual(answer);
+      expect(adapter.steps).toEqual(["probe 192.168.1.60"]);
+      expect(adapter.info).not.toHaveBeenCalled();
+    }
+  });
+
+  it("an address outside the user's own network is refused before anything is sent", async () => {
+    for (const typed of ["8.8.8.8", "127.0.0.1", "239.255.255.250", "255.255.255.255", "192.168.1.300", "lamp", ""]) {
+      const adapter = addressRig([], ANSWER);
+      expect(await addLightByAddress(adapter, typed)).toEqual({ kind: "invalid" });
+      expect(adapter.steps).toEqual([]);
+    }
+  });
+
+  it("refuses while the start has not built the LAN client", async () => {
+    const adapter = { ...addressRig([], ANSWER), lanClient: null } as unknown as DeviceCardsHost;
+    await expect(addLightByAddress(adapter, "192.168.1.60")).rejects.toThrow("the adapter is still starting");
+    await expect(editLightAddress(adapter, "devices.h6076-0060", "")).rejects.toThrow("the adapter is still starting");
+  });
+
+  it("an answer that binds no light is said, not swallowed", async () => {
+    const adapter = { ...addressRig([], ANSWER), lanDiscovered: () => {} } as unknown as DeviceCardsHost;
+    await expect(addLightByAddress(adapter, "192.168.1.60")).rejects.toThrow("could not be taken in");
+  });
+
+  describe("editing the address of a light", () => {
+    const light = (): GoveeDevice =>
+      createTestDevice({ sku: "H6076", deviceId: "AA:BB:CC:DD:EE:FF:00:60", name: "Desk", lanIp: "192.168.1.50" });
+
+    it("the same light answering at the new address stores it and binds it there", async () => {
+      const device = light();
+      const adapter = addressRig([device], ANSWER, { [device.deviceId]: "192.168.1.50" });
+      expect(await editLightAddress(adapter, "devices.h6076-0060", "192.168.1.60")).toMatchObject({ kind: "stored" });
+      expect(adapter.steps).toEqual([
+        "probe 192.168.1.60",
+        "write devices.h6076-0060 192.168.1.60",
+        "typed AA:BB:CC:DD:EE:FF:00:60 192.168.1.60",
+      ]);
+      expect(adapter.info.mock.calls).toEqual([["Device Desk (H6076): entered address 192.168.1.60"]]);
+    });
+
+    it("another light answering changes nothing", async () => {
+      const adapter = addressRig([light()], {
+        kind: "answered",
+        device: { ip: "192.168.1.60", device: "11:22:33:44:55:66:77:88", sku: "H6199" },
+      });
+      expect(await editLightAddress(adapter, "devices.h6076-0060", "192.168.1.60")).toMatchObject({
+        kind: "otherDevice",
+        answer: { sku: "H6199" },
+      });
+      expect(adapter.steps).toEqual(["probe 192.168.1.60"]);
+    });
+
+    it("silence stores the address all the same — the light may be off, the search keeps asking it", async () => {
+      const adapter = addressRig([light()], { kind: "silent" });
+      expect(await editLightAddress(adapter, "devices.h6076-0060", "192.168.1.60")).toEqual({ kind: "storedSilent" });
+      expect(adapter.steps.slice(1)).toEqual([
+        "write devices.h6076-0060 192.168.1.60",
+        "typed AA:BB:CC:DD:EE:FF:00:60 192.168.1.60",
+      ]);
+    });
+
+    it("a refused or unheard question stores nothing", async () => {
+      for (const answer of [{ kind: "limit" }, { kind: "notListening" }] as LanProbe[]) {
+        const adapter = addressRig([light()], answer);
+        expect(await editLightAddress(adapter, "devices.h6076-0060", "192.168.1.60")).toEqual(answer);
+        expect(adapter.steps).toEqual(["probe 192.168.1.60"]);
+      }
+    });
+
+    it("an empty field removes the entered address; with none entered, and with the same address, nothing happens", async () => {
+      const device = light();
+      const adapter = addressRig([device], ANSWER, { [device.deviceId]: "192.168.1.50" });
+      expect(await editLightAddress(adapter, "devices.h6076-0060", "192.168.1.50")).toEqual({ kind: "unchanged" });
+      expect(await editLightAddress(adapter, "devices.h6076-0060", "  ")).toEqual({ kind: "removed" });
+      expect(adapter.steps).toEqual(["write devices.h6076-0060 null", "typed AA:BB:CC:DD:EE:FF:00:60 null"]);
+      expect(adapter.info.mock.calls).toEqual([["Device Desk (H6076): entered address 192.168.1.50 removed"]]);
+      expect(await editLightAddress(adapter, "devices.h6076-0060", "")).toEqual({ kind: "unchanged" });
+      expect(await editLightAddress(adapter, "devices.h6076-0060", "8.8.8.8")).toEqual({ kind: "invalid" });
+      expect(adapter.steps).toHaveLength(2);
+    });
+
+    it("only a light the adapter runs has an address to edit — no app group, no sensor, no card that went", async () => {
+      const group = createTestDevice({ sku: "BaseGroup", deviceId: "12345678", type: "group", lanIp: undefined });
+      const sensor = createTestDevice({ sku: "H5179", deviceId: "11:22", type: "devices.types.thermometer" });
+      const adapter = addressRig([group, sensor], ANSWER);
+      expect(deviceCards(adapter)!.map(card => card.light)).toEqual([false, false]);
+      for (const id of ["groups.basegroup-5678", "devices.h5179-1122", "devices.gone-0000"]) {
+        await expect(editLightAddress(adapter, id, "192.168.1.60")).rejects.toThrow("is no light the adapter runs");
+      }
+      expect(adapter.steps).toEqual([]);
+    });
   });
 });

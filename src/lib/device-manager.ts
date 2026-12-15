@@ -36,6 +36,7 @@ import {
 import type { AppDeviceEntry, GoveeApiClient } from "./govee-api-client";
 import { isUnreachable, type GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
+import { isLightAddress } from "./ipv4";
 import { decodeApplianceFrames } from "./appliance-frames";
 import {
   ACCOUNT_LIST_LANE,
@@ -168,6 +169,8 @@ export class DeviceManager {
   private readonly nudgedSeedSkus = new Set<string>();
   private cloudClient: GoveeCloudClient | null = null;
   private apiClient: GoveeApiClient | null = null;
+  /** The LAN client — the addresses the account reports for a light go to its search. */
+  private lanClient: GoveeLanClient | null = null;
   private skuCache: SkuCache | null = null;
   /** The devices the user deleted on their card — set by main before the first list arrives. */
   private excluded: Pick<ExcludedDevices, "has" | "hasKey" | "trees"> | null = null;
@@ -600,6 +603,7 @@ export class DeviceManager {
    * @param client LAN UDP client instance
    */
   setLanClient(client: GoveeLanClient): void {
+    this.lanClient = client;
     this.commandRouter.setLanClient(client);
   }
 
@@ -1138,6 +1142,8 @@ export class DeviceManager {
       return null;
     }
     this.removeDevice(sku, deviceId);
+    // The search stops asking its addresses — the one the user entered goes with the tree, the account's with this.
+    this.lanClient?.forgetDevice(device.deviceId);
     this.skuCache?.evictDevice(sku, deviceId, deviceLabel(device));
     this.diagnostics.pruneOrphans(new Set([...this.devices.values()].map(d => d.deviceId)));
     return device;
@@ -1801,6 +1807,11 @@ export class DeviceManager {
     }
     device.channels.mqtt = true;
     device.lastSeenOnNetwork = Date.now();
+    // The account knows the light's address in the user's network: the LAN search asks it directly, so a light whose
+    // network drops multicast and broadcast is found all the same. Only a light speaks the LAN protocol (GV-00).
+    if (device.type === GOVEE_DEVICE_TYPE.LIGHT && isLightAddress(update.lanAddress)) {
+      this.lanClient?.rememberAccountAddress(device.deviceId, update.lanAddress);
+    }
     const waiting = this.statusWaiters.get(device.deviceId);
     if (waiting) {
       this.statusWaiters.delete(device.deviceId);

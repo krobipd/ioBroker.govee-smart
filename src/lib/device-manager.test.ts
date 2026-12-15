@@ -6636,6 +6636,15 @@ describe("forgetting a device the user deleted on its card (device manager, 2026
     expect(((dm.getDiagnostics() as any).buffers as Map<string, unknown>).has(kept.deviceId)).toBe(true);
   });
 
+  it("the LAN search stops asking its addresses", () => {
+    const [gone, kept] = [desk(), hall()];
+    const { dm } = running(gone, kept);
+    const forgot: string[] = [];
+    dm.setLanClient({ forgetDevice: (deviceId: string) => forgot.push(deviceId) } as never);
+    dm.forgetDeletedDevice("H6008", gone.deviceId);
+    expect(forgot).toEqual(["AA:BB:CC:DD:EE:FF:12:34"]);
+  });
+
   it("a job that outlived its device writes no cache file back — the next start would bring it back", () => {
     const [gone, kept] = [desk(), hall()];
     const { dm, cache } = running(gone, kept);
@@ -6647,5 +6656,49 @@ describe("forgetting a device the user deleted on its card (device manager, 2026
     expect(cache).toEqual([]);
     dm.persistDeviceToCache(kept);
     expect(cache).toEqual(["save AA:BB:CC:DD:EE:FF:99:99"]);
+  });
+});
+
+describe("the address the account knows for a light feeds the LAN search (yamaha's way, 2026-12-15)", () => {
+  /**
+   * A device manager running one device, whose LAN client writes down every address it is told.
+   *
+   * @param device The device
+   */
+  const running = (device: GoveeDevice): { dm: DeviceManager; told: string[] } => {
+    const dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+    (dm as any).devices.set((dm as any).deviceKey(device.sku, device.deviceId), device);
+    const told: string[] = [];
+    dm.setLanClient({
+      rememberAccountAddress: (deviceId: string, ip: string) => told.push(`${deviceId} ${ip}`),
+    } as never);
+    return { dm, told };
+  };
+
+  it("a light's status push with lanInfo hands its address to the search", () => {
+    const light = createTestDevice({ sku: "H6199", deviceId: "AA:BB:CC:DD:EE:FF:00:11", lanIp: undefined });
+    const { dm, told } = running(light);
+    dm.handleMqttStatus({ sku: "H6199", device: light.deviceId, cmd: "status", lanAddress: "10.2.1.36" });
+    expect(told).toEqual(["AA:BB:CC:DD:EE:FF:00:11 10.2.1.36"]);
+  });
+
+  it("only a light, only an address of the user's network, only a device the adapter runs", () => {
+    const appliance = createTestDevice({
+      sku: "H1741",
+      deviceId: "AA:BB:CC:DD:EE:FF:00:22",
+      type: "devices.types.air_purifier",
+      lanIp: undefined,
+    });
+    const { dm, told } = running(appliance);
+    // an appliance speaks no LAN protocol (GV-00)
+    dm.handleMqttStatus({ sku: "H1741", device: appliance.deviceId, lanAddress: "192.168.178.33" });
+    const light = createTestDevice({ sku: "H6199", deviceId: "AA:BB:CC:DD:EE:FF:00:11", lanIp: undefined });
+    (dm as any).devices.set((dm as any).deviceKey(light.sku, light.deviceId), light);
+    for (const lanAddress of ["8.8.8.8", "127.0.0.1", "not an address"]) {
+      dm.handleMqttStatus({ sku: "H6199", device: light.deviceId, lanAddress });
+    }
+    dm.handleMqttStatus({ sku: "H6199", device: "11:22:33:44:55:66:77:88", lanAddress: "10.2.1.37" });
+    dm.handleMqttStatus({ sku: "H6199", device: light.deviceId });
+    expect(told).toEqual([]);
   });
 });

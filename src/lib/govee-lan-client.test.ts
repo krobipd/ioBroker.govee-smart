@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { GoveeLanClient, interfaceBroadcasts } from "./govee-lan-client";
+import { DISCOVERY_MODES, discoveryModeOf, GoveeLanClient, interfaceBroadcasts } from "./govee-lan-client";
 import {
   buildDiyPackets,
   buildGradientPacket,
@@ -986,6 +986,189 @@ describe("GoveeLanClient — audit 2026-09-24 (A5, N1, M2, A9, A-O1)", () => {
     expect(addresses).not.toContain("255.255.255.255");
     client.stop();
     osMock.interfaces = osMock.standard();
+  });
+});
+
+describe("GoveeLanClient — where the search goes and the direct question (yamaha's way, 2026-12-15)", () => {
+  const listen = (): (typeof dgramMock.sockets)[number] => dgramMock.sockets[dgramMock.sockets.length - 2];
+  const scan = (): (typeof dgramMock.sockets)[number] => dgramMock.sockets[dgramMock.sockets.length - 1];
+  const reply = (device: string, sku: string, from: string): void => {
+    const buf = Buffer.from(JSON.stringify({ msg: { cmd: "scan", data: { device, sku } } }));
+    for (const h of listen().handlers.message ?? []) {
+      h(buf, { address: from });
+    }
+  };
+
+  /**
+   * A started client whose scan tick and probe timers the test fires itself.
+   *
+   * @param setUp what the start must already know (mode, entered addresses)
+   */
+  function started(setUp: (client: GoveeLanClient) => void = () => {}): {
+    client: GoveeLanClient;
+    tick: () => string[];
+    timeouts: Array<{ cb: () => void; ms: number; cleared: boolean }>;
+    found: LanDevice[];
+  } {
+    const intervals: Array<() => void> = [];
+    const timeouts: Array<{ cb: () => void; ms: number; cleared: boolean }> = [];
+    const timers = {
+      ...lanTimers,
+      setInterval: (cb: () => void) => (intervals.push(cb), intervals.length),
+      setTimeout: (cb: () => void, ms: number) => (timeouts.push({ cb, ms, cleared: false }), timeouts.length),
+      clearTimeout: (handle: number | undefined) => {
+        if (handle !== undefined) {
+          timeouts[handle - 1].cleared = true;
+        }
+      },
+    } as never;
+    const client = new GoveeLanClient(lanLog, timers);
+    setUp(client);
+    const found: LanDevice[] = [];
+    client.start(
+      d => found.push(d),
+      () => {},
+      30_000,
+      "0.0.0.0",
+    );
+    const tick = (): string[] => {
+      const before = scan().sends.length;
+      intervals[0]();
+      return scan()
+        .sends.slice(before)
+        .map(sent => sent.address);
+    };
+    return { client, tick, timeouts, found };
+  }
+
+  beforeEach(() => {
+    dgramMock.sockets.length = 0;
+    osMock.interfaces = osMock.standard();
+  });
+
+  it("the mode of the setting: mixed, manual, search — anything else is mixed", () => {
+    expect(DISCOVERY_MODES).toEqual(["mixed", "manual", "search"]);
+    expect(discoveryModeOf("manual")).toBe("manual");
+    expect(discoveryModeOf("search")).toBe("search");
+    expect(discoveryModeOf("mixed")).toBe("mixed");
+    expect(discoveryModeOf(undefined)).toBe("mixed");
+    expect(discoveryModeOf("never")).toBe("mixed");
+    expect(discoveryModeOf(1)).toBe("mixed");
+  });
+
+  it("mixed asks today's targets first, then the account's address and the entered one", () => {
+    const { client, tick } = started(c => c.setTypedAddress("AA:01", "192.168.1.60"));
+    reply("AA:02", "H6076", "192.168.1.79");
+    client.rememberAccountAddress("AA:03", "192.168.1.61");
+    expect(tick()).toEqual(["239.255.255.250", "192.168.1.255", "192.168.1.79", "192.168.1.61", "192.168.1.60"]);
+    client.stop();
+  });
+
+  it("manual asks the entered addresses alone — no multicast, no broadcast, no seen or account address", () => {
+    const { client, tick } = started(c => {
+      c.setDiscovery("manual");
+      c.setTypedAddress("AA:01", "192.168.1.60");
+    });
+    // the scan at start already
+    expect(scan().sends.map(sent => [sent.address, sent.port])).toEqual([["192.168.1.60", 4001]]);
+    reply("AA:02", "H6076", "192.168.1.79");
+    client.rememberAccountAddress("AA:03", "192.168.1.61");
+    expect(tick()).toEqual(["192.168.1.60"]);
+    client.stop();
+  });
+
+  it("manual without an entered address sends nothing at all", () => {
+    const { client, tick } = started(c => c.setDiscovery("manual"));
+    expect(scan().sends).toEqual([]);
+    expect(tick()).toEqual([]);
+    client.stop();
+  });
+
+  it("search leaves the entered addresses out and asks the account's", () => {
+    const { client, tick } = started(c => {
+      c.setDiscovery("search");
+      c.setTypedAddress("AA:01", "192.168.1.60");
+    });
+    client.rememberAccountAddress("AA:03", "192.168.1.61");
+    expect(tick()).toEqual(["239.255.255.250", "192.168.1.255", "192.168.1.61"]);
+    client.stop();
+  });
+
+  it("a removed address and a deleted light are asked no more", () => {
+    const { client, tick } = started(c => {
+      c.setTypedAddress("AA:01", "192.168.1.60");
+      c.setTypedAddress("AA:02", "192.168.1.62");
+    });
+    client.rememberAccountAddress("AA:02", "192.168.1.63");
+    client.setTypedAddress("AA:01", null);
+    client.forgetDevice("AA:02");
+    expect(tick()).toEqual(["239.255.255.250", "192.168.1.255"]);
+    expect(client.typedAddressOf("AA:01")).toBeUndefined();
+    client.stop();
+  });
+
+  it("the report names the mode and every entered and account address", () => {
+    const { client } = started(c => c.setTypedAddress("AA:01", "192.168.1.60"));
+    client.rememberAccountAddress("AA:03", "192.168.1.61");
+    expect(client.getDiagSnapshot()).toMatchObject({
+      discovery: "mixed",
+      enteredAddresses: ["AA:01:192.168.1.60"],
+      accountAddresses: ["AA:03:192.168.1.61"],
+    });
+    client.stop();
+  });
+
+  it("a direct question is one scan datagram to the address; the light that answers from it is the answer", async () => {
+    const { client, timeouts, found } = started();
+    const before = scan().sends.length;
+    const asked = client.probe("192.168.1.70", 3_000);
+    expect(
+      scan()
+        .sends.slice(before)
+        .map(sent => [sent.address, sent.port]),
+    ).toEqual([["192.168.1.70", 4001]]);
+    expect(timeouts.map(t => t.ms)).toEqual([3_000]);
+    // another address answering is no answer to it
+    reply("AA:09", "H6199", "192.168.1.71");
+    reply("AA:BB:CC:DD:EE:FF:00:70", "H6076", "192.168.1.70");
+    await expect(asked).resolves.toEqual({
+      kind: "answered",
+      device: { ip: "192.168.1.70", device: "AA:BB:CC:DD:EE:FF:00:70", sku: "H6076" },
+    });
+    // its answer went the usual way too, and the wait is over
+    expect(found.map(d => d.ip)).toEqual(["192.168.1.71", "192.168.1.70"]);
+    expect(timeouts[0].cleared).toBe(true);
+    client.stop();
+  });
+
+  it("nobody answering in time is silence", async () => {
+    const { client, timeouts } = started();
+    const asked = client.probe("192.168.1.70", 3_000);
+    timeouts[0].cb();
+    await expect(asked).resolves.toEqual({ kind: "silent" });
+    client.stop();
+  });
+
+  it("a question over the address's LAN limit is refused, not sent", async () => {
+    const { client, timeouts } = started();
+    for (let i = 0; i < 4; i++) {
+      void client.probe("192.168.1.70", 3_000);
+    }
+    const before = scan().sends.length;
+    await expect(client.probe("192.168.1.70", 3_000)).resolves.toEqual({ kind: "limit" });
+    expect(scan().sends.length).toBe(before);
+    expect(timeouts).toHaveLength(4);
+    client.stop();
+  });
+
+  it("without a listening channel nothing can answer — before the start, and for a question still waiting at the stop", async () => {
+    const idle = new GoveeLanClient(lanLog, lanTimers);
+    await expect(idle.probe("192.168.1.70", 3_000)).resolves.toEqual({ kind: "notListening" });
+    const { client, timeouts } = started();
+    const asked = client.probe("192.168.1.70", 3_000);
+    client.stop();
+    await expect(asked).resolves.toEqual({ kind: "notListening" });
+    expect(timeouts[0].cleared).toBe(true);
   });
 });
 

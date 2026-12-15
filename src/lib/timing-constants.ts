@@ -221,6 +221,12 @@ export const LAN_SCAN_INITIAL_WAIT_MS = 3_000;
 export const LAN_SCAN_INTERVAL_MS = 30_000;
 
 /**
+ * How long the add and edit dialog of the device manager wait for a light to answer at the typed address (3 s) — a
+ * light answers the search within 1–2 s, the same wait as {@link LAN_SCAN_INITIAL_WAIT_MS}.
+ */
+export const LAN_PROBE_WAIT_MS = 3_000;
+
+/**
  * With the account broker connected, a LAN light is asked for its status only
  * once its last LAN answer is older than this (audit B5) — at most one request
  * per light and minute. govee2mqtt polls every 30 s (`serve.rs`), homebridge

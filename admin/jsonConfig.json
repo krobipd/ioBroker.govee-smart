@@ -59,6 +59,32 @@
           "lg": 12,
           "xl": 12
         },
+        "discovery": {
+          "newLine": true,
+          "type": "select",
+          "label": "discoveryLabel",
+          "tooltip": "discoveryTooltip",
+          "options": [
+            {
+              "label": "discoveryMixed",
+              "value": "mixed"
+            },
+            {
+              "label": "discoveryManual",
+              "value": "manual"
+            },
+            {
+              "label": "discoverySearch",
+              "value": "search"
+            }
+          ],
+          "default": "mixed",
+          "xs": 12,
+          "sm": 12,
+          "md": 6,
+          "lg": 6,
+          "xl": 6
+        },
         "_advancedHeader": {
           "newLine": true,
           "type": "header",

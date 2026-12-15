@@ -19,10 +19,17 @@ declare global {
       /** Listen address for the LAN sockets ("0.0.0.0" = all interfaces); `networkInterface` until 2.36.0 */
       bind: string;
       /**
+       * Where the adapter searches for lights (`DiscoveryMode`): `mixed` (the default — the network search and the
+       * addresses entered on the device cards), `manual` (only the entered addresses), `search` (only the network
+       * search). Any other value, or none, is `mixed`.
+       */
+      discovery: string;
+      /**
        * Govee 2FA verification code. Empty unless Govee has demanded 2FA on the
-       * account (status 454). User pastes the code from the Govee email here,
-       * adapter consumes it on the next login and clears the field automatically
-       * on success. Cleared automatically on 454/455 fail too.
+       * account (status 454). User pastes the code from the Govee email here;
+       * the adapter never clears the field — a code Govee accepted or refused is
+       * remembered as a hash in `verification-code.json` and left out of every
+       * later login until the user enters a new one.
        */
       mqttVerificationCode: string;
     }

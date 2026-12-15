@@ -32,6 +32,32 @@ const COMMAND_PORT = 4003;
 /** Cap on distinct LAN device identities we track/create — bounds a spoofed-discovery flood (SEC-H2). */
 const MAX_DISTINCT_LAN_DEVICES = 512;
 
+/**
+ * Where the adapter searches for lights (`native.discovery`, yamaha's way adapted to govee, krobi 2026-12-15 16:07):
+ * `mixed` searches the network AND asks every address entered by hand, `manual` asks only the entered addresses,
+ * `search` only searches the network. Both searching modes also ask the address Govee's account reports for a light.
+ */
+export type DiscoveryMode = "mixed" | "manual" | "search";
+
+/** The modes in the order the settings offer them; the first is the default. */
+export const DISCOVERY_MODES: readonly DiscoveryMode[] = ["mixed", "manual", "search"];
+
+/**
+ * The mode a setting names — anything else (an older instance without the key) is the default, `mixed`.
+ *
+ * @param value `native.discovery`
+ */
+export function discoveryModeOf(value: unknown): DiscoveryMode {
+  return DISCOVERY_MODES.find(mode => mode === value) ?? "mixed";
+}
+
+/**
+ * What one address said when it was asked directly ({@link GoveeLanClient.probe}): the light that answered, nothing in
+ * time, a refusal of the LAN limit, or no LAN channel to hear an answer.
+ */
+export type LanProbe =
+  { kind: "answered"; device: LanDevice } | { kind: "silent" } | { kind: "limit" } | { kind: "notListening" };
+
 /** Callback for discovered LAN devices */
 export type LanDiscoveryCallback = (device: LanDevice) => void;
 
@@ -140,6 +166,16 @@ export class GoveeLanClient {
   private readonly lastCommandSentMs = new Map<string, number>();
   /** Multicast membership address — remembered for dropMembership in stop(). */
   private multicastBind: string | undefined;
+  /** Where the scan goes ({@link DiscoveryMode}). */
+  private discovery: DiscoveryMode = "mixed";
+  /** The address the user entered per light, by Govee's device id — read from the device objects at the start. */
+  private readonly typedAddresses = new Map<string, string>();
+  /** The address Govee's account reports per light (`lanInfo.addr` of its status push), for this session. */
+  private readonly accountAddresses = new Map<string, string>();
+  /** The askers waiting for an answer of one address ({@link probe}), by address. */
+  private readonly probes = new Map<string, Set<(answer: LanProbe) => void>>();
+  /** The timers that end a probe without an answer. */
+  private readonly probeTimers = new Set<ioBroker.Timeout>();
 
   /**
    * @param log ioBroker logger
@@ -343,11 +379,131 @@ export class GoveeLanClient {
    * the runtime-state diag export. Returns plain serialisable shapes so
    * the DiagnosticsCollector can clone-and-cap them safely.
    */
-  getDiagSnapshot(): { seenDeviceIps: string[]; lastCommandSentMs: Record<string, number> } {
+  getDiagSnapshot(): {
+    seenDeviceIps: string[];
+    lastCommandSentMs: Record<string, number>;
+    discovery: DiscoveryMode;
+    enteredAddresses: string[];
+    accountAddresses: string[];
+  } {
+    // `<id>:<address>` like the seen ones — the report's placeholders take a Govee id beside a colon.
+    const pairs = (map: Map<string, string>): string[] => [...map].map(([id, ip]) => `${id}:${ip}`);
     return {
       seenDeviceIps: Array.from(this.seenDeviceIps),
       lastCommandSentMs: Object.fromEntries(this.lastCommandSentMs),
+      discovery: this.discovery,
+      enteredAddresses: pairs(this.typedAddresses),
+      accountAddresses: pairs(this.accountAddresses),
     };
+  }
+
+  /**
+   * Set where the scan goes — before {@link start}; the setting does not change while the instance runs.
+   *
+   * @param mode The mode of `native.discovery`
+   */
+  setDiscovery(mode: DiscoveryMode): void {
+    this.discovery = mode;
+  }
+
+  /**
+   * Set or remove the address the user entered for a light — the scan asks it from now on (not with `search`).
+   *
+   * @param deviceId Govee's device id of the light
+   * @param ip The address, or null to remove it
+   */
+  setTypedAddress(deviceId: string, ip: string | null): void {
+    if (ip === null) {
+      this.typedAddresses.delete(deviceId);
+    } else {
+      this.typedAddresses.set(deviceId, ip);
+    }
+  }
+
+  /**
+   * The address the user entered for a light, or undefined.
+   *
+   * @param deviceId Govee's device id of the light
+   */
+  typedAddressOf(deviceId: string): string | undefined {
+    return this.typedAddresses.get(deviceId);
+  }
+
+  /**
+   * Every address the user entered, by Govee's device id — also of a light that has not answered yet in this run.
+   */
+  typedAddressList(): Array<{ deviceId: string; ip: string }> {
+    return [...this.typedAddresses].map(([deviceId, ip]) => ({ deviceId, ip }));
+  }
+
+  /**
+   * Remember the address Govee's account reports for a light — the scan asks it too (not with `manual`). A light whose
+   * network drops multicast and broadcast (a container's bridge) is then still found, by its own address.
+   *
+   * @param deviceId Govee's device id of the light
+   * @param ip The reported address
+   */
+  rememberAccountAddress(deviceId: string, ip: string): void {
+    this.accountAddresses.set(deviceId, ip);
+  }
+
+  /**
+   * Forget every address of a light the user deleted — the scan stops asking it.
+   *
+   * @param deviceId Govee's device id of the light
+   */
+  forgetDevice(deviceId: string): void {
+    this.typedAddresses.delete(deviceId);
+    this.accountAddresses.delete(deviceId);
+  }
+
+  /**
+   * Ask one address directly who answers there — the add and edit dialog of the device manager. One scan datagram
+   * within the LAN limit of that address; the light that answers from the address in time is the answer. Its answer
+   * also goes the usual way (`onDiscovery`), like every answer to the search.
+   *
+   * @param ip The address to ask
+   * @param waitMs How long to wait for the answer
+   */
+  probe(ip: string, waitMs: number): Promise<LanProbe> {
+    if (!this.listening || !this.scanSocket || this.stopped) {
+      return Promise.resolve({ kind: "notListening" });
+    }
+    const sent = this.gate.tryAdmit(LAN_DISCOVERY, ip);
+    if (!sent) {
+      return Promise.resolve({ kind: "limit" });
+    }
+    return new Promise<LanProbe>(resolve => {
+      let timer: ioBroker.Timeout | undefined = undefined;
+      const answer = (result: LanProbe): void => {
+        this.probes.get(ip)?.delete(answer);
+        if (this.probes.get(ip)?.size === 0) {
+          this.probes.delete(ip);
+        }
+        if (timer !== undefined) {
+          this.timers.clearTimeout(timer);
+          this.probeTimers.delete(timer);
+        }
+        resolve(result);
+      };
+      const askers = this.probes.get(ip) ?? new Set<(answer: LanProbe) => void>();
+      askers.add(answer);
+      this.probes.set(ip, askers);
+      timer = this.timers.setTimeout(() => answer({ kind: "silent" }), waitMs);
+      if (timer === undefined) {
+        // the adapter is stopping — no timer, no answer to wait for
+        answer({ kind: "notListening" });
+        return;
+      }
+      this.probeTimers.add(timer);
+      const buf = this.scanDatagram();
+      this.scanSocket?.send(buf, 0, buf.length, SCAN_PORT, ip, err => {
+        if (err) {
+          this.log.debug(`LAN probe send error (${ip}): ${err.message}`);
+        }
+      });
+      sent();
+    });
   }
 
   /** What the next process of this instance must know of the LAN limits (limit-memory.ts). */
@@ -386,6 +542,14 @@ export class GoveeLanClient {
     }
     this.pacedTimers.clear();
     this.paced.clear();
+    // An asker still waiting hears that nothing can answer any more.
+    for (const handle of this.probeTimers) {
+      this.timers.clearTimeout(handle);
+    }
+    this.probeTimers.clear();
+    const waiting = [...this.probes.values()].flatMap(askers => [...askers]);
+    this.probes.clear();
+    waiting.forEach(answer => answer({ kind: "notListening" }));
     if (this.scanSocket) {
       // dropMembership symmetric to addMembership — on macOS/Windows the
       // multicast filter could otherwise linger on the NIC until process exit.
@@ -764,23 +928,43 @@ export class GoveeLanClient {
     return this.listening;
   }
 
-  /**
-   * Send the scan — to the multicast group, the broadcast address of the
-   * selected network interface (every interface's for "all interfaces"), and
-   * every address a device answered from. Multicast alone missed devices whose
-   * network drops it (govee2mqtt `lan_api.rs`, homebridge-govee `lan.js`). The
-   * selected interface decides where the adapter searches: no fixed limited
-   * broadcast, no extra addresses beside it (2.41.0).
-   */
-  private sendScan(): void {
+  /** The scan datagram Govee's lights answer. */
+  private scanDatagram(): Buffer {
     const scanMsg: LanMessage = {
       msg: { cmd: "scan", data: { account_topic: "reserve" } },
     };
-    const buf = Buffer.from(JSON.stringify(scanMsg));
-    const known = [...this.seenDeviceIps].map(key => key.slice(key.lastIndexOf(":") + 1));
-    const broadcasts = interfaceBroadcasts(this.multicastBind, os.networkInterfaces());
-    const targets = new Set<string>([MULTICAST_ADDR, ...broadcasts, ...known]);
-    for (const target of targets) {
+    return Buffer.from(JSON.stringify(scanMsg));
+  }
+
+  /**
+   * Where the scan goes, by the {@link DiscoveryMode}:
+   *
+   * - The network search (`mixed`, `search`): the multicast group, the broadcast address of the selected network
+   *   interface (every interface's for "all interfaces"), every address a light answered from, and every address
+   *   Govee's account reports for a light. Multicast alone missed devices whose network drops it (govee2mqtt
+   *   `lan_api.rs`, homebridge-govee `lan.js`); no fixed limited broadcast (2.41.0).
+   * - The addresses the user entered (`mixed`, `manual`).
+   *
+   * `manual` asks the entered addresses alone — no multicast, no broadcast, no other address.
+   */
+  scanTargets(): string[] {
+    const targets = new Set<string>();
+    if (this.discovery !== "manual") {
+      targets.add(MULTICAST_ADDR);
+      interfaceBroadcasts(this.multicastBind, os.networkInterfaces()).forEach(ip => targets.add(ip));
+      this.seenDeviceIps.forEach(key => targets.add(key.slice(key.lastIndexOf(":") + 1)));
+      this.accountAddresses.forEach(ip => targets.add(ip));
+    }
+    if (this.discovery !== "search") {
+      this.typedAddresses.forEach(ip => targets.add(ip));
+    }
+    return [...targets];
+  }
+
+  /** Send the scan to every target of {@link scanTargets}, each within its LAN limit. */
+  private sendScan(): void {
+    const buf = this.scanDatagram();
+    for (const target of this.scanTargets()) {
       // The discovery limit per host (api-limits.json): a target scanned too often is skipped this round.
       const sent = this.gate.tryAdmit(LAN_DISCOVERY, target);
       if (!sent) {
@@ -879,6 +1063,11 @@ export class GoveeLanClient {
       device: data.device,
       sku: data.sku,
     };
+    // Whoever asked this address directly hears who answered — before the cap below, which only bounds new identities.
+    const askers = this.probes.get(sourceIp);
+    if (askers) {
+      [...askers].forEach(answer => answer({ kind: "answered", device: lanDevice }));
+    }
 
     const key = `${lanDevice.device}:${lanDevice.ip}`;
     if (!this.seenDeviceIps.has(key)) {

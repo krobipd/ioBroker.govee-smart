@@ -13,7 +13,7 @@ import { CallGate } from "./lib/call-gate";
 import type { HttpsRequestFn } from "./lib/http-client";
 import { carriesAddress, chosenAddress } from "./lib/network-address";
 import { GoveeCloudClient } from "./lib/govee-cloud-client";
-import { GoveeLanClient } from "./lib/govee-lan-client";
+import { GoveeLanClient, discoveryModeOf } from "./lib/govee-lan-client";
 import { GoveeMqttClient, LoginWindow } from "./lib/govee-mqtt-client";
 import { GoveeOpenapiMqttClient } from "./lib/govee-openapi-mqtt-client";
 import { LocalSnapshotStore } from "./lib/local-snapshots";
@@ -42,7 +42,7 @@ import { SkuCache } from "./lib/sku-cache";
 import { StateManager } from "./lib/state-manager";
 // AdapterConfig is augmented globally in src/lib/adapter-config.d.ts —
 // TypeScript picks it up via tsconfig.json `include`, no value-import needed.
-import { deviceLabel, errText, logRejected } from "./lib/types";
+import { deviceLabel, errText, logRejected, type LanDevice } from "./lib/types";
 import type * as diagnosticsHandler from "./lib/handlers/diagnostics-handler";
 import * as diagnosticsHandlerImpl from "./lib/handlers/diagnostics-handler";
 import * as diagnosticsReport from "./lib/handlers/diagnostics-report";
@@ -97,7 +97,8 @@ type AdapterHost = cloudCreds.CloudCredsAdapter &
   legacyCleanup.LegacyCleanupAdapter &
   accountHandler.AccountHandlerAdapter &
   onlineSync.OnlineSyncAdapter &
-  deviceCards.DeviceCardsAdapter;
+  deviceCards.DeviceCardsAdapter &
+  deviceCards.DeviceAddressAdapter;
 
 /** What the start phases of onReady hand each other. */
 interface StartContext {
@@ -442,6 +443,7 @@ class GoveeAdapter extends utils.Adapter {
     method("decrypt", (value: string) => this.decrypt(value));
     method("setTimeout", (cb: () => void, ms: number) => this.setTimeout(cb, ms));
     method("clearTimeout", (h: ioBroker.Timeout) => this.clearTimeout(h));
+    method("lanDiscovered", (lanDevice: LanDevice) => this.onLanDiscovery(lanDevice));
     // Runtime collaborators (read-only for the handlers)
     read("deviceRegistry", () => this.deviceRegistry);
     read("deviceManager", () => this.deviceManager);
@@ -942,15 +944,14 @@ class GoveeAdapter extends utils.Adapter {
       this.deviceManager?.getDiagnostics().recordLanReply(lanDevice.device, lanDevice.ip, lanDevice.sku);
     });
 
+    // Where the search goes and the addresses the user entered on the device cards — before the first scan.
+    this.lanClient.setDiscovery(discoveryModeOf(config.discovery));
+    for (const entered of this.stateManager!.enteredAddresses()) {
+      this.lanClient.setTypedAddress(entered.deviceId, entered.ip);
+    }
+
     this.lanClient.start(
-      lanDevice => {
-        if (!this.deviceManager!.handleLanDiscovery(lanDevice)) {
-          return;
-        }
-        if (this.deviceManager!.claimLanStatusRequest(lanDevice.ip, this.mqttClient?.connected === true, Date.now())) {
-          this.lanClient!.requestStatus(lanDevice.ip);
-        }
-      },
+      lanDevice => this.onLanDiscovery(lanDevice),
       (sourceIp, status) => {
         this.deviceManager!.handleLanStatus(sourceIp, status);
       },
@@ -969,6 +970,21 @@ class GoveeAdapter extends utils.Adapter {
       connectionState.checkAllReady(this.handlerHost);
     }, LAN_SCAN_INITIAL_WAIT_MS);
     return true;
+  }
+
+  /**
+   * A light answered the LAN search (or the device manager's direct question): bind it, and ask its state when it is
+   * due. A light the user deleted on its card is ignored.
+   *
+   * @param lanDevice The answer
+   */
+  private onLanDiscovery(lanDevice: LanDevice): void {
+    if (!this.deviceManager?.handleLanDiscovery(lanDevice)) {
+      return;
+    }
+    if (this.deviceManager.claimLanStatusRequest(lanDevice.ip, this.mqttClient?.connected === true, Date.now())) {
+      this.lanClient?.requestStatus(lanDevice.ip);
+    }
   }
 
   /**

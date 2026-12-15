@@ -10,17 +10,24 @@ import {
 } from "@iobroker/dm-utils";
 import { errText } from "./err-text";
 import type { ExcludedDevice } from "./excluded-devices";
+import { discoveryModeOf, type DiscoveryMode } from "./govee-lan-client";
 import {
+  addLightByAddress,
   admitExcluded,
   cardById,
   deleteDeviceCard,
   deviceCards,
+  editLightAddress,
+  enteredAddressList,
   excludedDeviceList,
+  type AddressOutcome,
   type DeviceCard,
   type DeviceCardsHost,
   type DeviceWay,
 } from "./handlers/device-cards";
 import { tName, tNameWith, type I18nKey } from "./i18n";
+import { DOTTED_IPV4_PATTERN, LIGHT_ADDRESS_PATTERN } from "./ipv4";
+import { deviceLabel } from "./types";
 
 /** The badge text and its explanation per way — the two internet ways are called „API“ and „Govee-Account“. */
 const WAY_TEXTS: Record<DeviceWay, { text: I18nKey; tooltip: I18nKey }> = {
@@ -28,6 +35,31 @@ const WAY_TEXTS: Record<DeviceWay, { text: I18nKey; tooltip: I18nKey }> = {
   account: { text: "dmWayAccount", tooltip: "dmWayAccountTooltip" },
   api: { text: "dmWayApi", tooltip: "dmWayApiTooltip" },
 };
+
+/**
+ * The address form of "+ Add" and "Edit address": one address of the user's network that no other light was entered
+ * with. The browser checks it before the dialog closes (dm-utils `validator`); the adapter checks it again.
+ *
+ * @param taken the addresses entered for other lights
+ * @param optional whether an empty field is allowed (the edit: it removes the entered address)
+ */
+export function buildAddressForm(taken: readonly string[], optional: boolean): JsonFormSchema {
+  const valid = `new RegExp(${JSON.stringify(DOTTED_IPV4_PATTERN)}).test(data.ip) && new RegExp(${JSON.stringify(LIGHT_ADDRESS_PATTERN)}).test(data.ip) && !${JSON.stringify([...taken])}.includes(data.ip)`;
+  return {
+    type: "panel",
+    items: {
+      ip: {
+        type: "text",
+        label: tName("dmIpField"),
+        help: tName(optional ? "dmEditHelp" : "dmAddHelp"),
+        validator: optional ? `!data.ip || (${valid})` : `!!data.ip && ${valid}`,
+        validatorErrorText: tName("dmIpInvalid"),
+        validatorNoSaveOnError: true,
+        sm: 12,
+      },
+    },
+  } as unknown as JsonFormSchema;
+}
 
 /**
  * The "Excluded devices…" dialog: one checkbox per deleted device — ticked means "take it back". Keyed by position: a
@@ -84,12 +116,31 @@ export class GoveeDeviceManagement extends DeviceManagement<AdapterInstance> {
     }
   }
 
-  /** The label of the identifier line (the LAN address) and the way back for a deleted device. */
+  /** Where the adapter searches for lights — set in the instance settings, fixed while it runs. */
+  private discovery(): DiscoveryMode {
+    return discoveryModeOf(this.adapter.config.discovery);
+  }
+
+  /**
+   * The label of the identifier line (the LAN address), "+ Add" (not when the adapter only searches the network) and the
+   * way back for a deleted device.
+   */
   protected getInstanceInfo(): InstanceDetails {
     return {
       apiVersion: "v3",
       identifierLabel: tName("dmIpLabel"),
       actions: [
+        ...(this.discovery() === "search"
+          ? []
+          : [
+              {
+                id: "add",
+                icon: "add",
+                description: tName("dmAdd"),
+                handler: async (context: ActionContext) =>
+                  this.runAction("add", undefined, context, () => this.addLight(context), { refresh: true }),
+              },
+            ]),
         // The way back for a deleted device: without it a delete would be invisible and for good.
         {
           id: "excluded",
@@ -160,6 +211,27 @@ export class GoveeDeviceManagement extends DeviceManagement<AdapterInstance> {
       })),
       hasDetails: true,
       actions: [
+        // A light's address can be entered (not an app group's, not another device's), unless the adapter only searches.
+        ...(card.light && this.discovery() !== "search"
+          ? [
+              {
+                id: "edit",
+                icon: "edit" as const,
+                description: tName("dmEdit"),
+                handler: async (id: string, context?: ActionContext) =>
+                  this.runAction<{ refresh: "devices" }>(
+                    "edit",
+                    id,
+                    context,
+                    async () => {
+                      await this.editLight(id, card, context);
+                      return { refresh: "devices" };
+                    },
+                    { refresh: "devices" },
+                  ),
+              },
+            ]
+          : []),
         {
           id: "delete",
           icon: "delete",
@@ -203,6 +275,7 @@ export class GoveeDeviceManagement extends DeviceManagement<AdapterInstance> {
         deviceId: line("dmDetailsDeviceId", card?.deviceId),
         tree: line("dmDetailsTree", id),
         address: line("dmDetailsAddress", card?.address),
+        entered: line("dmDetailsEntered", card?.entered),
       },
     } as unknown as JsonFormSchema;
     return { id, schema };
@@ -233,5 +306,80 @@ export class GoveeDeviceManagement extends DeviceManagement<AdapterInstance> {
       ticked.map(entry => entry.deviceId),
     );
     return { refresh: true };
+  }
+
+  /**
+   * "+ Add": the address of a light, asked once — the light that answers is added.
+   *
+   * @param context the action context
+   * @returns whether the card list reloads
+   */
+  private async addLight(context: ActionContext): Promise<{ refresh: boolean }> {
+    const taken = enteredAddressList(this.host).map(entry => entry.ip);
+    const data = await context.showForm(buildAddressForm(taken, false), { title: tName("dmAddTitle") });
+    if (!data || typeof data.ip !== "string" || !data.ip.trim()) {
+      return { refresh: false };
+    }
+    const outcome = await addLightByAddress(this.host, data.ip);
+    await this.say(context, outcome, data.ip.trim());
+    return { refresh: outcome.kind === "stored" };
+  }
+
+  /**
+   * "Edit address": the address entered for a light — changed, or removed with an empty field.
+   *
+   * @param id the card id
+   * @param card the card the action belongs to
+   * @param context the action context
+   */
+  private async editLight(id: string, card: DeviceCard, context: ActionContext | undefined): Promise<void> {
+    if (!context) {
+      return;
+    }
+    const taken = enteredAddressList(this.host)
+      .filter(entry => entry.deviceId !== card.deviceId)
+      .map(entry => entry.ip);
+    const data = await context.showForm(buildAddressForm(taken, true), {
+      title: tNameWith("dmEditTitle", card.name),
+      data: { ip: card.entered ?? card.address ?? "" },
+    });
+    if (!data) {
+      return;
+    }
+    const typed = typeof data.ip === "string" ? data.ip : "";
+    await this.say(context, await editLightAddress(this.host, id, typed), typed.trim());
+  }
+
+  /**
+   * Say what entering an address came to — nothing when it went as asked: the card list shows it.
+   *
+   * @param context the action context
+   * @param outcome what happened
+   * @param ip the address as typed
+   */
+  private async say(context: ActionContext, outcome: AddressOutcome, ip: string): Promise<void> {
+    const text = ((): ioBroker.StringOrTranslated | undefined => {
+      switch (outcome.kind) {
+        case "invalid":
+          return tName("dmIpInvalid");
+        case "silent":
+          return tNameWith("dmAddSilent", ip);
+        case "storedSilent":
+          return tName("dmEditSilent");
+        case "otherDevice":
+          return tNameWith("dmEditOther", `${outcome.answer.sku} ${outcome.answer.device}`);
+        case "limit":
+          return tName("dmProbeLimit");
+        case "notListening":
+          return tName("dmProbeNotListening");
+        case "stored":
+          return outcome.admitted ? tNameWith("dmAddAdmitted", deviceLabel(outcome.device)) : undefined;
+        default:
+          return undefined;
+      }
+    })();
+    if (text !== undefined) {
+      await context.showMessage(text);
+    }
   }
 }

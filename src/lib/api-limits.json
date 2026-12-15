@@ -172,7 +172,7 @@
           "max": 4,
           "seconds": 30,
           "per": "host",
-          "source": "own cap of the adapter — one scan datagram per target every 30 s plus the scan at start; the scan skips a target that would go over it (govee-lan-client)"
+          "source": "own cap of the adapter — one scan datagram per target every 30 s plus the scan at start and the device manager's direct question when a user adds or edits a light's address; the scan skips a target that would go over it, the question answers that the limit is reached (govee-lan-client)"
         }
       ]
     },
