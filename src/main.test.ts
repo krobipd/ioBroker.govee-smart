@@ -163,6 +163,16 @@ vi.mock("@iobroker/adapter-core", () => {
       }
       return Promise.resolve();
     });
+    /** Every own object between two full ids, both included, sorted — js-controller's object list. */
+    public getObjectListAsync = vi.fn((p: { startkey: string; endkey: string }) => {
+      const rows = [...this.objects]
+        .map(([k, v]) => ({ id: `${this.namespace}.${k}`, value: structuredClone(v) }))
+        .filter(row => row.id >= p.startkey && row.id <= p.endkey)
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      return Promise.resolve({ rows });
+    });
+    /** A recording instance answers `deleteAll` like history, sql and influxdb. */
+    public sendToAsync = vi.fn(() => Promise.resolve({ success: true }));
     public delStateAsync = vi.fn((id: string) => {
       this.states.delete(id.replace(`${this.namespace}.`, ""));
       return Promise.resolve();
@@ -1341,24 +1351,24 @@ describe("GoveeAdapter onReady — timers", () => {
     const { adapter } = setup({ apiKey: "key" });
     const i = internalOf(adapter);
     const host = adapter as unknown as {
-      getObjectAsync: (id: string) => Promise<unknown>;
+      getObjectListAsync: (p: { startkey: string; endkey: string }) => Promise<unknown>;
       subscribeStatesAsync: ReturnType<typeof vi.fn>;
     };
-    const original = host.getObjectAsync.bind(adapter);
+    const original = host.getObjectListAsync.bind(adapter);
     let release: ((v: unknown) => void) | undefined;
     let migrationReached = false;
-    host.getObjectAsync = (id: string) => {
-      // The B2 colour migration looks the old id up first — hold it there.
-      if (id.endsWith("control.colorTemperature") && !release) {
+    host.getObjectListAsync = (p: { startkey: string; endkey: string }) => {
+      // The B2 colour migration looks the old id up first (the fleet's removal lists it) — hold it there.
+      if (p.startkey.endsWith("control.colorTemperature") && !release) {
         migrationReached = true;
         return new Promise(r => (release = r));
       }
-      return original(id);
+      return original(p);
     };
     const ready = i.onReady();
     await vi.waitFor(() => expect(migrationReached).toBe(true));
     i.onUnload(() => undefined);
-    release!(null);
+    release!({ rows: [] });
     await ready;
     expect(i.statesReady).toBe(false);
     expect(host.subscribeStatesAsync).not.toHaveBeenCalled();

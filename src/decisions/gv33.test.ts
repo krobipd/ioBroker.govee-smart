@@ -13,6 +13,7 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
+import { FakeAdapter } from "../lib/adapter-fake";
 import { buildCloudStateDefs } from "../lib/capability-mapper";
 import { DeviceRegistry } from "../lib/device-registry";
 import { StateManager } from "../lib/state-manager";
@@ -54,50 +55,12 @@ function light(): GoveeDevice {
  * @param namespace The adapter namespace
  */
 function store(namespace: string): {
-  adapter: Record<string, unknown>;
+  adapter: FakeAdapter;
   objects: Map<string, Record<string, unknown>>;
   states: Map<string, unknown>;
 } {
-  const objects = new Map<string, Record<string, unknown>>();
-  const states = new Map<string, unknown>();
-  const own = (id: string): string => `${namespace}.${id}`;
-  const copy = <T>(v: T): T => (v === undefined ? v : (JSON.parse(JSON.stringify(v)) as T));
-  const merge = (target: Record<string, unknown>, patch: Record<string, unknown>): Record<string, unknown> => {
-    for (const [k, v] of Object.entries(patch)) {
-      const cur = target[k];
-      target[k] =
-        v && typeof v === "object" && !Array.isArray(v) && cur && typeof cur === "object" && !Array.isArray(cur)
-          ? merge({ ...(cur as Record<string, unknown>) }, v as Record<string, unknown>)
-          : v;
-    }
-    return target;
-  };
-  const adapter = {
-    namespace,
-    log: { debug: () => {}, info: () => {}, warn: () => {}, error: () => {}, silly: () => {}, level: "info" },
-    getObjectAsync: (id: string) => Promise.resolve(copy(objects.get(own(id)) ?? null)),
-    extendObject: (id: string, patch: Record<string, unknown>) => {
-      objects.set(own(id), merge({ ...(objects.get(own(id)) ?? {}) }, patch));
-      return Promise.resolve();
-    },
-    delObjectAsync: (id: string) => {
-      objects.delete(own(id));
-      states.delete(own(id));
-      return Promise.resolve();
-    },
-    getForeignObjectsAsync: (pattern: string) => {
-      const head = pattern.replace(/\*$/, "");
-      return Promise.resolve(
-        Object.fromEntries([...objects].filter(([k]) => k.startsWith(head)).map(([k, v]) => [k, copy(v)])),
-      );
-    },
-    getForeignObjectAsync: (id: string) => Promise.resolve(copy(objects.get(id) ?? null)),
-    setForeignObject: (id: string, obj: Record<string, unknown>) => {
-      objects.set(id, copy(obj));
-      return Promise.resolve();
-    },
-  };
-  return { adapter, objects, states };
+  const adapter = new FakeAdapter({ namespace, config: { deleteRecordedStates: true, deleteRecordedHistory: false } });
+  return { adapter, objects: adapter.objects, states: adapter.states };
 }
 
 describe("GV-33 the trust tier stands in the info channel, there is no diag channel", () => {

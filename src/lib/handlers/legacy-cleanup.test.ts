@@ -13,15 +13,27 @@ function makeAdapter(opts: { store?: boolean; files?: Array<{ file: string; isDi
   const deletedFiles: string[] = [];
   const info = vi.fn();
   const debug = vi.fn();
+  // what an upgraded install holds: every orphan, and the report store where the test says so
+  const existing = new Set(
+    [...ORPHANED_INFO_OBJECTS, ...(opts.store ? ["diagnostics"] : [])].map(id => `govee-smart.0.${id}`),
+  );
   const adapter: LegacyCleanupAdapter = {
     log: { ...mockLog, info, debug },
     namespace: "govee-smart.0",
+    config: {},
     getObjectAsync: (id: string) =>
       Promise.resolve(id === "diagnostics" && opts.store ? ({ type: "meta" } as ioBroker.Object) : null),
+    getObjectListAsync: ({ startkey, endkey }) =>
+      Promise.resolve({
+        rows: [...existing].filter(id => id >= startkey && id <= endkey).map(id => ({ id, value: { type: "state" } })),
+      }),
     delObjectAsync: (id: string) => {
       deletedObjects.push(id);
       return Promise.resolve();
     },
+    sendToAsync: () => Promise.resolve({ success: true }),
+    setTimeout: () => undefined,
+    clearTimeout: () => undefined,
     readDirAsync: () => Promise.resolve(opts.files ?? []),
     delFileAsync: (_meta: string, name: string) => {
       deletedFiles.push(name);

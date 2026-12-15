@@ -242,5 +242,11 @@
   "discoveryTooltip": "Wie der Adapter Govee-Lampen findet. Die Netzwerksuche fragt alle Lampen auf einmal an, mit Govee-Account auch die Adresse, die der Account zu jeder Lampe kennt. Wo Netz oder Docker die Suche blockieren, die Lampen in der Geräteliste per IP-Adresse eintragen.",
   "discoveryMixed": "Netzwerksuche und eingetragene Adressen",
   "discoveryManual": "Nur eingetragene Adressen",
-  "discoverySearch": "Nur Netzwerksuche"
+  "discoverySearch": "Nur Netzwerksuche",
+  "removalHeader": "Löschen von Datenpunkten",
+  "removalInfo": "Stellt der Adapter einen Datenpunkt nicht mehr bereit, löscht er ihn. Diese zwei Optionen entscheiden, was mit einem Datenpunkt geschieht, den du aufzeichnest (history, sql, influxdb). Das Log zählt die behaltenen Datenpunkte.",
+  "deleteRecordedStates": "Datenpunkte mit Aufzeichnung löschen",
+  "deleteRecordedStatesHelp": "Aus: ein Datenpunkt mit Aufzeichnung bleibt und wird im Log gezählt — bitte manuell prüfen",
+  "deleteRecordedHistory": "Auch die aufgezeichneten Daten löschen",
+  "deleteRecordedHistoryHelp": "Jede aufzeichnende Instanz löscht zuerst die Daten des Datenpunkts"
 }

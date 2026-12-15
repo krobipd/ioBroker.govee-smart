@@ -25,6 +25,13 @@ declare global {
        */
       discovery: string;
       /**
+       * Fleet deletion option 1 (round 185): a datapoint the adapter no longer provides goes although a user records
+       * it. Off: it stays with every object above it, and the log names it (`object-removal.ts`).
+       */
+      deleteRecordedStates: boolean;
+      /** Fleet deletion option 2 (round 185): with option 1 on, every recording instance deletes the data first. */
+      deleteRecordedHistory: boolean;
+      /**
        * Govee 2FA verification code. Empty unless Govee has demanded 2FA on the
        * account (status 454). User pastes the code from the Govee email here;
        * the adapter never clears the field — a code Govee accepted or refused is

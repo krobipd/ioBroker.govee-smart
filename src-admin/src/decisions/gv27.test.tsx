@@ -48,19 +48,45 @@ describe("GV-27 the segment wizard is the adapter's own React component", () => 
     await waitFor(() => expect(screen.getByTestId("wiz-start")).toBeTruthy());
   });
 
-  it("the adapter neither depends on dm-utils nor declares the device-manager message", () => {
-    const pkg = readJson("package.json") as {
-      dependencies?: Record<string, string>;
-      devDependencies?: Record<string, string>;
-    };
-    const packages = Object.keys({ ...pkg.dependencies, ...pkg.devDependencies });
-    expect(packages.filter(n => n.includes("dm-utils"))).toEqual([]);
-    // the same lookup sees what the adapter does depend on (positive control)
-    expect(packages).toContain("@iobroker/adapter-core");
-    const io = readJson("io-package.json") as {
-      common?: { name?: string; supportedMessages?: Record<string, unknown> | null };
-    };
-    expect(io.common?.name).toBe("govee-smart");
-    expect(io.common?.supportedMessages?.deviceManager).toBeUndefined();
+  it("the Expert tab binds the adapter's own component, and no dm-utils path carries the segment wizard", () => {
+    // 1. The Expert tab of the settings page holds one custom item: the adapter's own component.
+    const tabs = (
+      readJson("admin", "jsonConfig.json") as { items?: Record<string, { items?: Record<string, unknown> }> }
+    ).items;
+    const expert = Object.values(tabs?._expert?.items ?? {}) as Array<{ type?: string; name?: string }>;
+    expect(expert.filter(item => item.type === "custom").map(item => item.name)).toEqual([
+      "ConfigCustomGoveeSegmentSet/Components/ExpertConfig",
+    ]);
+    // 2. The device manager (dm-utils) reaches only what it is built for — its four actions, the modules it imports and
+    // three members of the adapter. An action that opens the wizard or sets segments, under any name, needs one more.
+    const dm = fs.readFileSync(path.join(process.cwd(), "..", "src", "lib", "govee-device-management.ts"), "utf-8");
+    expect(dm.match(/\bhandler:/g)).toHaveLength(4);
+    expect([...dm.matchAll(/^\s*id: "([^"]+)",$/gm)].map(m => m[1]).sort()).toEqual([
+      "add",
+      "delete",
+      "edit",
+      "excluded",
+    ]);
+    const modules = [...dm.matchAll(new RegExp('\\bfrom\\s+"([^"]+)";', "g"))].map(m => m[1]).sort();
+    expect(modules).toEqual([
+      "./dm-log",
+      "./err-text",
+      "./excluded-devices",
+      "./govee-lan-client",
+      "./handlers/device-cards",
+      "./i18n",
+      "./ipv4",
+      "./types",
+      "@iobroker/adapter-core",
+      "@iobroker/dm-utils",
+    ]);
+    expect([...new Set([...dm.matchAll(/this\.adapter\.(\w+)/g)].map(m => m[1]))].sort()).toEqual([
+      "config",
+      "log",
+      "namespace",
+    ]);
+    // the running adapter's parts reach the device manager only as the host its imported functions take
+    expect(dm.match(/this\.host\.\w/g)).toBeNull();
+    expect(dm.match(/\(this\.host\b/g)?.length).toBeGreaterThan(0);
   });
 });

@@ -18,8 +18,8 @@ import { errText, type DeviceState, type GoveeDevice } from "./types";
 import { DeviceIdRegistry, ID_SCHEME } from "./device-id";
 import { idMigrationDepsFor, migrateDeviceIds } from "./device-id-migration";
 import { isLightAddress } from "./ipv4";
-import { keepHistoryUnder, retargetAliases } from "./device-move";
-import { moveWithEnums } from "./enum-carry";
+import { removeObject, type Removal } from "./object-removal";
+import { moveDatapoints, type DatapointMoveAdapter } from "./datapoint-move";
 
 /**
  * High sort-end marker for getObjectView key ranges (`startkey: prefix,
@@ -36,23 +36,6 @@ const SORT_KEY_END = "香";
  * ensureState instead of stateDefs. Cleaning `info` by stateDef-set would
  * delete the adapter-managed ones.
  */
-/**
- * The recording settings (`common.custom`) of a state as a copy that keeps its series under the state's old id,
- * or undefined when it has none.
- *
- * @param common The state's `common`
- * @param fullId The state's full id, namespace included
- */
-function carriedRecording(common: unknown, fullId: string): Record<string, unknown> | undefined {
-  const custom = (common as { custom?: unknown } | null | undefined)?.custom;
-  if (!custom || typeof custom !== "object" || Object.keys(custom).length === 0) {
-    return undefined;
-  }
-  const copy = JSON.parse(JSON.stringify(custom)) as Record<string, unknown>;
-  keepHistoryUnder(copy, fullId);
-  return copy;
-}
-
 const MANAGED_CHANNELS = ["control", "scenes", "music", "snapshots", "sensor", "events"];
 /**
  * Display names used when the channel object is (re-)created. `info` is
@@ -313,13 +296,20 @@ export class StateManager {
     // "already ensured" cache in the same breath.
     this.ensuredStates.delete(id);
     this.forgetReadOnly(id);
-    const obj = await this.adapter.getObjectAsync(id).catch(() => null);
-    if (!obj) {
-      return;
-    }
     // Deleting a state object deletes its value too (js-controller 7.2.2,
     // `_delForeignObject`: `delForeignState` for `type: "state"`).
-    await this.adapter.delObjectAsync(id).catch(() => undefined);
+    await this.remove(id).catch(() => undefined);
+  }
+
+  /**
+   * Remove an own object through the fleet master `object-removal.ts`: the user's two deletion options decide about a
+   * datapoint with a recording (round 185) — it stays, or its recorded data goes first, and the log names what stayed.
+   *
+   * @param id The own id (`devices.X.control.Y`)
+   * @param recursive With every object below it
+   */
+  private remove(id: string, recursive = false): Promise<Removal> {
+    return removeObject(this.adapter, id, { recursive });
   }
 
   /**
@@ -710,36 +700,49 @@ export class StateManager {
   }
 
   /**
-   * Move `diag.tier` to `info.tier` — the same datapoint under a new id, so what the user hung on it goes along:
-   * the recording (its series stays under the old id), the aliases that point at it, its rooms and functions.
-   * Then the old datapoint is deleted. The new one exists by then — the build that runs the migration created it.
-   * A no-op once moved.
+   * Move `diag.tier` to `info.tier` through the fleet master `datapoint-move.ts` — the same datapoint under a new id,
+   * so what the user hung on it goes along: the recording (its series stays under the old id), the value, the aliases
+   * that point at it, its rooms and functions. The old object is written whole over the `info.tier` the build created
+   * (the definition of `tier` is the same as in 3.2.1), then the old datapoint is deleted. A no-op once moved.
    *
    * @param prefix The device prefix (`devices.<id>`)
    */
   private async moveTierToInfo(prefix: string): Promise<void> {
-    const oldId = `${prefix}.diag.tier`;
-    const old = await this.adapter.getObjectAsync(oldId).catch(() => null);
-    if (!old) {
-      return;
-    }
-    const newId = `${prefix}.info.tier`;
-    const oldFull = `${this.adapter.namespace}.${oldId}`;
-    const newFull = `${this.adapter.namespace}.${newId}`;
-    const custom = carriedRecording(old.common, oldFull);
-    if (custom) {
-      const target = await this.adapter.getObjectAsync(newId).catch(() => null);
-      if (target && carriedRecording(target.common, newFull) === undefined) {
-        await this.adapter.extendObject(newId, { common: { custom } }).catch(() => undefined);
-      }
-    }
-    const aliases = await this.adapter.getForeignObjectsAsync("alias.*", "state").catch(() => null);
-    await retargetAliases(
-      aliases ?? {},
-      id => (id === oldFull ? newFull : undefined),
-      (id, obj) => this.adapter.setForeignObject(id, obj),
-    ).catch(() => 0);
-    await moveWithEnums(this.adapter, oldFull, newFull, () => this.safeDeleteState(oldId), errText);
+    const ns = this.adapter.namespace;
+    await moveDatapoints(
+      this.movePort(),
+      `${ns}.${prefix}.diag.tier`,
+      `${ns}.${prefix}.info.tier`,
+      errText,
+      async ids => {
+        for (const id of ids) {
+          const local = id.slice(ns.length + 1);
+          this.ensuredStates.delete(local);
+          this.forgetReadOnly(local);
+          await this.adapter.delForeignObjectAsync(id);
+        }
+      },
+    );
+  }
+
+  /**
+   * The adapter as the fleet's move master (`datapoint-move.ts`) reads it — each member the adapter's own; `setState`
+   * takes the moved value as the state it writes, the value the old state held.
+   */
+  private movePort(): DatapointMoveAdapter {
+    const a = this.adapter;
+    return {
+      namespace: a.namespace,
+      log: a.log,
+      getObjectListAsync: params => a.getObjectListAsync(params),
+      extendForeignObjectAsync: (id, part) => a.extendForeignObjectAsync(id, part),
+      getStateAsync: id => a.getStateAsync(id),
+      setState: (id, state) => a.setState(id, state as ioBroker.SettableState),
+      delForeignObjectAsync: id => a.delForeignObjectAsync(id),
+      getForeignObjectsAsync: (pattern, type) => a.getForeignObjectsAsync(pattern, type),
+      getForeignObjectAsync: id => a.getForeignObjectAsync(id),
+      setForeignObject: (id, obj) => a.setForeignObject(id, obj as ioBroker.SettableObject),
+    };
   }
 
   /**
@@ -912,12 +915,12 @@ export class StateManager {
         endkey: `${this.adapter.namespace}.${prefix}.${SORT_KEY_END}`,
       })
       .then(
-        view => view?.rows?.length ?? 0,
+        view => new Set((view?.rows ?? []).map(row => row.id)),
         () => null,
       );
-    await this.adapter.delObjectAsync(prefix, { recursive: true });
+    const { removed } = await this.remove(prefix, true);
     this.forgetPrefix(prefix);
-    return datapoints;
+    return datapoints === null ? null : removed.filter(id => datapoints.has(id)).length;
   }
 
   /**
@@ -1110,7 +1113,7 @@ export class StateManager {
         }
         // Groups never had a `diag` channel — drop any leftover from migrated installs.
         this.forgetReadOnly(`${prefix}.diag`);
-        await this.adapter.delObjectAsync(`${prefix}.diag`, { recursive: true }).catch(() => {});
+        await this.remove(`${prefix}.diag`, true).catch(() => undefined);
       }
     }
   }
@@ -1470,7 +1473,7 @@ export class StateManager {
         // (`_deleteObjects`) deletes the state of every state object it
         // removes and drops its enum memberships — nothing resurrects into a
         // re-created segment after a length change.
-        await this.adapter.delObjectAsync(localId, { recursive: true });
+        await this.remove(localId, true);
       }
     }
   }
@@ -1717,7 +1720,7 @@ export class StateManager {
           // tree and drops its enum memberships. A separate pass over the
           // state table (until 2.38.1) was a second mechanism for the same
           // guarantee, N extra database calls per removed device.
-          await this.adapter.delObjectAsync(localId, { recursive: true });
+          await this.remove(localId, true);
           this.forgetPrefix(localId);
           removed.push(localId);
         }
@@ -1756,7 +1759,7 @@ export class StateManager {
         const localId = row.id.replace(`${this.adapter.namespace}.`, "");
         // The recursive delete removes the values with the objects (js-controller
         // 7.2.2, `_deleteObjects`) — a removed pseudo-device keeps no data.
-        await this.adapter.delObjectAsync(localId, { recursive: true }).catch(() => undefined);
+        await this.remove(localId, true).catch(() => undefined);
         this.forgetPrefix(localId);
         this.adapter.log.info(`Removed a leftover ${sku} pseudo-device (${localId})`);
         removed.push(localId);
@@ -1849,9 +1852,12 @@ export class StateManager {
         this.ensuredStates.delete(localId);
         this.forgetReadOnly(localId);
         // Deleting a state object deletes its value too (js-controller 7.2.2,
-        // `_delForeignObject`: `delForeignState` for `type: "state"`).
-        await this.adapter.delObjectAsync(localId);
-        totals.deleted++;
+        // `_delForeignObject`: `delForeignState` for `type: "state"`). A datapoint the user's deletion option keeps
+        // is not counted — its channel stays with it.
+        const { removed } = await this.remove(localId);
+        if (removed.length > 0) {
+          totals.deleted++;
+        }
       }
       totalsPerChannel.set(channel, totals);
     }
@@ -1863,7 +1869,7 @@ export class StateManager {
       if (totals.deleted > 0 && totals.deleted === totals.seen) {
         this.adapter.log.debug(`Removing empty channel: ${prefix}.${channel}`);
         this.ensuredStates.delete(`${prefix}.${channel}`);
-        await this.adapter.delObjectAsync(`${prefix}.${channel}`).catch(() => undefined);
+        await this.remove(`${prefix}.${channel}`).catch(() => undefined);
       }
     }
     return deletedTotal;

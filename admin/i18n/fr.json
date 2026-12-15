@@ -242,5 +242,11 @@
   "discoveryTooltip": "Comment l’adaptateur trouve les lampes Govee. La recherche réseau interroge toutes les lampes à la fois et, avec un compte Govee, aussi l’adresse que le compte connaît pour chaque lampe. Là où le réseau ou Docker bloque la recherche, saisissez les lampes par leur adresse IP dans la liste des appareils.",
   "discoveryMixed": "Recherche réseau et adresses saisies",
   "discoveryManual": "Uniquement les adresses saisies",
-  "discoverySearch": "Uniquement la recherche réseau"
+  "discoverySearch": "Uniquement la recherche réseau",
+  "removalHeader": "Suppression des points de données",
+  "removalInfo": "Lorsque l'adaptateur ne fournit plus un point de données, il le supprime. Ces deux options déterminent ce qui arrive à un point de données que vous enregistrez (history, sql, influxdb). Le journal compte les points de données conservés.",
+  "deleteRecordedStates": "Supprimer les points de données enregistrés",
+  "deleteRecordedStatesHelp": "Désactivé : un point de données enregistré est conservé et compté dans le journal — vérifiez-le manuellement",
+  "deleteRecordedHistory": "Supprimer aussi les données enregistrées",
+  "deleteRecordedHistoryHelp": "Chaque instance d'enregistrement supprime d'abord les données du point de données"
 }

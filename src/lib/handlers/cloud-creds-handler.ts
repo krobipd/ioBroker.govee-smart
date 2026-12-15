@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { errText, type PersistedMqttCredentials } from "../types";
 import { readDataFile, writeDataFile } from "../data-file";
 import { deriveGoveeClientId } from "../govee-constants";
+import { removeObject, type RemovalAdapter } from "../object-removal";
 
 /**
  * Adapter surface required by the cloud-creds handler — only the ioBroker
@@ -10,7 +11,7 @@ import { deriveGoveeClientId } from "../govee-constants";
  * the structural-typing match against utils.Adapter holds across types
  * versions.
  */
-export interface CloudCredsAdapter {
+export interface CloudCredsAdapter extends RemovalAdapter {
   /** The adapter log. */
   readonly log: ioBroker.Logger;
   /** The instance namespace, e.g. `govee-smart.0`. */
@@ -21,8 +22,6 @@ export interface CloudCredsAdapter {
   readFileAsync(meta: string, name: string): Promise<{ file: Buffer | string; mimeType?: string }>;
   /** Delete a file from a meta.user object — one-shot legacy migration cleanup. */
   delFileAsync(meta: string, name: string): Promise<void>;
-  /** Delete an object — used to drop the migrated-away credentials state/meta objects. */
-  delObjectAsync(id: string, options?: unknown): Promise<void>;
   /** Encrypt a value with the instance's secret. */
   encrypt(value: string): string;
   /** Decrypt a value encrypted with the instance's secret. */
@@ -238,7 +237,7 @@ export async function loadPersistedCreds(
       if (blob !== undefined) {
         writeDataFile(dataDir, CREDENTIALS_FILE, blob);
       }
-      await adapter.delObjectAsync("info.mqttCredentials").catch(() => undefined);
+      await removeObject(adapter, "info.mqttCredentials").catch(() => undefined);
       adapter.log.debug("Migrated persisted MQTT credentials from state to the credentials store");
     } catch (e) {
       adapter.log.debug(`Credentials file write failed — keeping legacy state for next start: ${errText(e)}`);
@@ -332,6 +331,6 @@ export async function migrateCredentialsMetaOnce(adapter: CloudCredsAdapter, dat
     } catch {
       // file already gone
     }
-    await adapter.delObjectAsync("credentials").catch(() => undefined);
+    await removeObject(adapter, "credentials").catch(() => undefined);
   }
 }

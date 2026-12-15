@@ -438,11 +438,16 @@ class GoveeAdapter extends utils.Adapter {
     method("readFileAsync", (meta: string, name: string) => this.readFileAsync(meta, name));
     method("delFileAsync", (meta: string, name: string) => this.delFileAsync(meta, name));
     method("readDirAsync", (meta: string, path: string) => this.readDirAsync(meta, path));
-    method("delObjectAsync", (id: string) => this.delObjectAsync(id));
+    method("delObjectAsync", (id: string, options?: { recursive?: boolean }) => this.delObjectAsync(id, options));
+    // what the fleet's removal (object-removal.ts) reads besides: the objects below an id, and the recording instances
+    method("getObjectListAsync", (params: { startkey: string; endkey: string }) => this.getObjectListAsync(params));
+    method("sendToAsync", (instance: string, command: string, message: unknown, options: { timeout: number }) =>
+      this.sendToAsync(instance, command, message as ioBroker.MessagePayload, options),
+    );
     method("encrypt", (value: string) => this.encrypt(value));
     method("decrypt", (value: string) => this.decrypt(value));
     method("setTimeout", (cb: () => void, ms: number) => this.setTimeout(cb, ms));
-    method("clearTimeout", (h: ioBroker.Timeout) => this.clearTimeout(h));
+    method("clearTimeout", (h: ioBroker.Timeout | undefined) => this.clearTimeout(h));
     method("lanDiscovered", (lanDevice: LanDevice) => this.onLanDiscovery(lanDevice));
     // Runtime collaborators (read-only for the handlers)
     read("deviceRegistry", () => this.deviceRegistry);

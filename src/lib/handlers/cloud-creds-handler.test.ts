@@ -47,9 +47,23 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
     const metaFiles = new Map<string, string>();
     const deletedObjects: string[] = [];
     const deletedMetaFiles: string[] = [];
+    let metaObjectGone = false;
     const adapter: CloudCredsAdapter = {
       log: noopLog,
       namespace: "govee-smart.0",
+      config: {},
+      // what the migration removes: the legacy state while the test holds it, and the meta object an upgraded
+      // install carries until it is deleted
+      getObjectListAsync: ({ startkey, endkey }) =>
+        Promise.resolve({
+          rows: [...states.keys(), ...(metaObjectGone ? [] : ["credentials"])]
+            .map(id => `govee-smart.0.${id}`)
+            .filter(id => id >= startkey && id <= endkey)
+            .map(id => ({ id, value: { type: "state" } })),
+        }),
+      sendToAsync: () => Promise.resolve({ success: true }),
+      setTimeout: () => undefined,
+      clearTimeout: () => undefined,
       getStateAsync: id => Promise.resolve(states.has(id) ? ({ val: states.get(id) } as ioBroker.State) : null),
       readFileAsync: (meta, name) => {
         const key = `${meta}/${name}`;
@@ -70,6 +84,7 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
       delObjectAsync: id => {
         deletedObjects.push(id);
         states.delete(id);
+        metaObjectGone ||= id === "credentials";
         return Promise.resolve();
       },
       // reversible stand-in for the real system-secret crypto
@@ -334,9 +349,9 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
     it("with nothing stored it only drops the meta object (idempotent, no file created)", async () => {
       const { adapter, deletedObjects } = makeCredAdapter();
       await migrateCredentialsMetaOnce(adapter, dataDir);
-      await migrateCredentialsMetaOnce(adapter, dataDir); // second run = same no-op
+      await migrateCredentialsMetaOnce(adapter, dataDir); // second run: the object is gone, nothing to remove
       expect(fs.existsSync(credsFile())).toBe(false);
-      expect(deletedObjects.filter(id => id === "credentials")).toHaveLength(2);
+      expect(deletedObjects.filter(id => id === "credentials")).toHaveLength(1);
     });
   });
 });

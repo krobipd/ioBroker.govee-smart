@@ -242,5 +242,11 @@
   "discoveryTooltip": "适配器查找 Govee 灯具的方式。网络搜索会同时询问所有灯具；有 Govee 账户时，还会询问账户为每盏灯记录的地址。如果网络或 Docker 阻止了搜索，请在设备列表中按 IP 地址添加灯具。",
   "discoveryMixed": "网络搜索和已输入的地址",
   "discoveryManual": "仅已输入的地址",
-  "discoverySearch": "仅网络搜索"
+  "discoverySearch": "仅网络搜索",
+  "removalHeader": "删除数据点",
+  "removalInfo": "当适配器不再提供某个数据点时，会将其删除。这两个选项决定您记录的数据点（history、sql、influxdb）如何处理。日志会统计保留的数据点数量。",
+  "deleteRecordedStates": "删除有记录的数据点",
+  "deleteRecordedStatesHelp": "关闭：有记录的数据点保留并计入日志——请手动检查",
+  "deleteRecordedHistory": "同时删除已记录的数据",
+  "deleteRecordedHistoryHelp": "每个记录实例先删除该数据点的数据"
 }

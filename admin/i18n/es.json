@@ -242,5 +242,11 @@
   "discoveryTooltip": "Cómo encuentra el adaptador las lámparas Govee. La búsqueda en la red pregunta a todas las lámparas a la vez y, con una cuenta Govee, también a la dirección que la cuenta conoce de cada lámpara. Donde la red o Docker bloquean la búsqueda, introduce las lámparas por su dirección IP en la lista de dispositivos.",
   "discoveryMixed": "Búsqueda en la red y direcciones introducidas",
   "discoveryManual": "Solo direcciones introducidas",
-  "discoverySearch": "Solo búsqueda en la red"
+  "discoverySearch": "Solo búsqueda en la red",
+  "removalHeader": "Eliminar puntos de datos",
+  "removalInfo": "Cuando el adaptador deja de proporcionar un punto de datos, lo elimina. Estas dos opciones deciden qué ocurre con un punto de datos que registras (history, sql, influxdb). El log cuenta los puntos de datos conservados.",
+  "deleteRecordedStates": "Eliminar puntos de datos con registro",
+  "deleteRecordedStatesHelp": "Desactivado: un punto de datos con registro se conserva y se cuenta en el log — revísalo manualmente",
+  "deleteRecordedHistory": "Eliminar también los datos registrados",
+  "deleteRecordedHistoryHelp": "Cada instancia de registro elimina primero los datos del punto de datos"
 }

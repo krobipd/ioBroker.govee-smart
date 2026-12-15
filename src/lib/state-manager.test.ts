@@ -127,7 +127,7 @@ function createMockAdapter(): {
     },
     setState: (id: string, val: Record<string, unknown>) => {
       calls.push({ method: "setState", args: [id, val] });
-      states.set(id, val as unknown as ioBroker.State);
+      states.set(id.replace("govee-smart.0.", ""), val as unknown as ioBroker.State);
       return Promise.resolve();
     },
     setStateChangedAsync: (id: string, val: Record<string, unknown>) => {
@@ -141,7 +141,7 @@ function createMockAdapter(): {
     },
     getStateAsync: (id: string) => {
       calls.push({ method: "getStateAsync", args: [id] });
-      return Promise.resolve(structuredClone(states.get(id) ?? null));
+      return Promise.resolve(structuredClone(states.get(id.replace("govee-smart.0.", "")) ?? null));
     },
     getObjectAsync: (id: string) => {
       calls.push({ method: "getObjectAsync", args: [id] });
@@ -151,15 +151,45 @@ function createMockAdapter(): {
       calls.push({ method: "delObjectAsync", args: opts === undefined ? [id] : [id, opts] });
       // Remove all matching keys — and, like js-controller 7.2.2
       // (`_delForeignObject` / `_deleteObjects`), the value of every state
-      // object that goes with them.
+      // object that goes with them. A full own id is the same object (`fixId`).
+      const own = id.replace("govee-smart.0.", "");
       for (const key of objects.keys()) {
-        if (key === id || key.startsWith(`${id}.`)) {
+        if (key === own || key.startsWith(`${own}.`)) {
           objects.delete(key);
           states.delete(key);
         }
       }
       return Promise.resolve();
     },
+    // what the fleet's move (datapoint-move.ts) writes besides: the journal on the old root, the delete of each old id
+    extendForeignObjectAsync: (id: string, obj: Record<string, unknown>): Promise<void> => {
+      calls.push({ method: "extendForeignObjectAsync", args: [id, obj] });
+      return adapter.extendObject(id.replace("govee-smart.0.", ""), obj);
+    },
+    delForeignObjectAsync: (id: string) => {
+      calls.push({ method: "delForeignObjectAsync", args: [id] });
+      const own = id.replace("govee-smart.0.", "");
+      objects.delete(own);
+      states.delete(own);
+      return Promise.resolve();
+    },
+    // what the fleet's removal (object-removal.ts) reads besides: the settings with the two deletion options, the
+    // objects below an id (js-controller's object list: both keys included, sorted), the recording instances
+    config: {} as Record<string, unknown>,
+    getObjectListAsync: (params: { startkey: string; endkey: string }) => {
+      calls.push({ method: "getObjectListAsync", args: [params] });
+      const rows = [...objects.entries()]
+        .map(([key, obj]) => ({ id: `govee-smart.0.${key}`, value: structuredClone(obj) }))
+        .filter(row => row.id >= params.startkey && row.id <= params.endkey)
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      return Promise.resolve({ rows });
+    },
+    sendToAsync: (instance: string, command: string, message: unknown) => {
+      calls.push({ method: "sendToAsync", args: [instance, command, message] });
+      return Promise.resolve({ success: true });
+    },
+    setTimeout: () => undefined,
+    clearTimeout: () => undefined,
     delStateAsync: (id: string) => {
       calls.push({ method: "delStateAsync", args: [id] });
       states.delete(id);
@@ -198,6 +228,18 @@ function createMockAdapter(): {
     },
   };
   return { adapter, calls, objects, states };
+}
+
+/**
+ * How often the fleet's removal listed one own id — its existence check before a delete.
+ *
+ * @param calls The recorded calls of the mock adapter
+ * @param id The own id
+ */
+function listReads(calls: CallRecord[], id: string): number {
+  return calls.filter(
+    c => c.method === "getObjectListAsync" && (c.args[0] as { startkey: string }).startkey === `govee-smart.0.${id}`,
+  ).length;
 }
 
 /**
@@ -606,6 +648,24 @@ describe("StateManager", () => {
       await sm.createInfoStates(device);
       expect(await sm.deleteDeviceTree(device)).toBeNull();
       expect(calls.filter(c => c.method === "delObjectAsync")).toHaveLength(1);
+    });
+
+    it("keeps a recorded datapoint with every object above it while the user's option says so — the count names what went", async () => {
+      // the fleet's deletion options (object-removal.ts, krobi 2026-11-17): with `deleteRecordedStates` off a datapoint
+      // a user records stays, with its channel and device; everything else of the tree goes
+      const { adapter, objects } = createMockAdapter();
+      (adapter.config as Record<string, unknown>).deleteRecordedStates = false;
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      await sm.createInfoStates(device);
+      const prefix = sm.devicePrefix(device);
+      const datapoints = under(objects, prefix).filter(key => objects.get(key)?.type === "state").length;
+      const recorded = `${prefix}.info.online`;
+      const obj = objects.get(recorded) as { common: Record<string, unknown> };
+      obj.common.custom = { "influxdb.0": { enabled: true } };
+
+      expect(await sm.deleteDeviceTree(device)).toBe(datapoints - 1);
+      expect(under(objects, prefix)).toEqual([prefix, `${prefix}.info`, recorded]);
     });
 
     it("a LAN or broker value for a device that went writes nothing — its tree is gone", async () => {
@@ -1071,7 +1131,7 @@ describe("StateManager", () => {
 
       // Once-guard: a repeat call skips even the existence-check (no per-poll round-trip)
       await sm.removeSyntheticStateOnce("devices.h5109-1a", "humidity");
-      expect(calls.filter(c => c.method === "getObjectAsync" && c.args[0] === path)).toHaveLength(1);
+      expect(listReads(calls, path)).toBe(1);
       expect(calls.filter(c => c.method === "delObjectAsync" && c.args[0] === path)).toHaveLength(1);
     });
 
@@ -1092,7 +1152,7 @@ describe("StateManager", () => {
       await sm.removeInfoStateOnce("devices.h5109-001a", "ip");
       expect(objects.has(id)).toBe(false);
       await sm.removeInfoStateOnce("devices.h5109-001a", "ip");
-      expect(calls.filter(c => c.method === "getObjectAsync" && c.args[0] === id)).toHaveLength(1);
+      expect(listReads(calls, id)).toBe(1);
     });
   });
 
@@ -1849,8 +1909,7 @@ describe("StateManager", () => {
       objects.set("groups.basegroup-1280.info.model", { type: "state" });
       await sm.createInfoStates(group);
       expect(objects.has("groups.basegroup-1280.info.model")).toBe(false);
-      const reads = (): number =>
-        calls.filter(c => c.method === "getObjectAsync" && c.args[0] === "groups.basegroup-1280.info.model").length;
+      const reads = (): number => listReads(calls, "groups.basegroup-1280.info.model");
       expect(reads()).toBe(1);
       await sm.createInfoStates(group);
       expect(reads()).toBe(1);
@@ -1997,12 +2056,9 @@ describe("StateManager", () => {
       await createAllStatesForTest(sm, dev, []);
 
       const delCalls = calls.filter(c => c.method === "delObjectAsync").map(c => c.args[0] as string);
-      // safeDeleteState skips the delete because getObjectAsync returns null
-      expect(delCalls).not.toContain("groups.basegroup-1311.info.diagnostics_export");
-      expect(delCalls).not.toContain("groups.basegroup-1311.info.diagnostics_result");
-      expect(delCalls).not.toContain("groups.basegroup-1311.info.diagnostics_tier");
-      // diag-channel-recursive stays — operates on the known "groups have no diag" convention
-      expect(delCalls).toContain("groups.basegroup-1311.diag");
+      // the fleet's removal (object-removal.ts) reads first and deletes only what exists
+      expect(delCalls.filter(id => id.startsWith("groups.basegroup-1311"))).toEqual([]);
+      expect(listReads(calls, "groups.basegroup-1311.diag")).toBe(1);
     });
   });
 
@@ -3545,8 +3601,7 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
     it("asks once per run and tree — a second build reads nothing (audit YAGNI-8)", async () => {
       const { adapter, calls } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);
-      const reads = (): number =>
-        calls.filter(c => c.method === "getObjectAsync" && c.args[0] === "devices.h6160-0011.diag.result").length;
+      const reads = (): number => listReads(calls, "devices.h6160-0011.diag.result");
       await sm.migrateLegacyDiagnostics(createTestDevice());
       expect(reads()).toBe(1);
       await sm.migrateLegacyDiagnostics(createTestDevice());
@@ -3645,7 +3700,10 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
       expect(sm.resolveStatePath("devices.h6160-0011", "tier")).toBe("devices.h6160-0011.info.tier");
     });
 
-    it("keeps a recording the user already set on info.tier — the old one does not overwrite it", async () => {
+    it("the moved datapoint replaces an info.tier that stands already — the fleet move writes the old object whole", async () => {
+      // datapoint-move.ts writes the old object under the new id as it is; its recording keeps the series under the
+      // old id. The adapter's own move before the master kept a recording set on info.tier instead — that was this
+      // adapter's choice (2026-10-27), not a rule.
       const { adapter, objects } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);
       objects.set("devices.h6160-0011.diag.tier", {
@@ -3660,7 +3718,7 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
       await sm.migrateLegacyDiagnostics(createTestDevice());
 
       expect((objects.get("devices.h6160-0011.info.tier")?.common as { custom?: unknown }).custom).toEqual({
-        "history.0": { enabled: true },
+        "influxdb.0": { enabled: true, aliasId: "govee-smart.0.devices.h6160-0011.diag.tier" },
       });
       expect(objects.has("devices.h6160-0011.diag.tier")).toBe(false);
     });

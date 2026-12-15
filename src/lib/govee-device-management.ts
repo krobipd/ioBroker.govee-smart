@@ -8,6 +8,7 @@ import {
   type InstanceDetails,
   type JsonFormSchema,
 } from "@iobroker/dm-utils";
+import { deviceManagerLog } from "./dm-log";
 import { errText } from "./err-text";
 import type { ExcludedDevice } from "./excluded-devices";
 import { discoveryModeOf, type DiscoveryMode } from "./govee-lan-client";
@@ -100,6 +101,14 @@ export class GoveeDeviceManagement extends DeviceManagement<AdapterInstance> {
     private readonly host: DeviceCardsHost,
   ) {
     super(adapter);
+  }
+
+  /**
+   * dm-utils logs every message it receives whole at debug — a dialog's answer with what the user typed into it. The
+   * fleet master `dm-log.ts` keeps the command and drops the message.
+   */
+  protected override get log(): ioBroker.Logger {
+    return deviceManagerLog(this.adapter.log);
   }
 
   /**

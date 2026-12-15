@@ -242,5 +242,11 @@
   "discoveryTooltip": "Jak adapter znajduje lampy Govee. Wyszukiwanie w sieci odpytuje wszystkie lampy naraz, a z kontem Govee także adres, który konto zna dla każdej lampy. Tam, gdzie sieć lub Docker blokuje wyszukiwanie, wpisz lampy po adresie IP na liście urządzeń.",
   "discoveryMixed": "Wyszukiwanie w sieci i wpisane adresy",
   "discoveryManual": "Tylko wpisane adresy",
-  "discoverySearch": "Tylko wyszukiwanie w sieci"
+  "discoverySearch": "Tylko wyszukiwanie w sieci",
+  "removalHeader": "Usuwanie punktów danych",
+  "removalInfo": "Gdy adapter przestaje udostępniać punkt danych, usuwa go. Te dwie opcje decydują, co dzieje się z punktem danych, który rejestrujesz (history, sql, influxdb). Dziennik liczy zachowane punkty danych.",
+  "deleteRecordedStates": "Usuwaj punkty danych z rejestracją",
+  "deleteRecordedStatesHelp": "Wyłączone: punkt danych z rejestracją pozostaje i jest liczony w dzienniku — sprawdź go ręcznie",
+  "deleteRecordedHistory": "Usuwaj także zarejestrowane dane",
+  "deleteRecordedHistoryHelp": "Każda instancja rejestrująca najpierw usuwa dane punktu danych"
 }

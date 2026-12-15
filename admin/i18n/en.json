@@ -242,5 +242,11 @@
   "discoveryTooltip": "How the adapter finds Govee lights. The network search asks every light at once, and with a Govee account also the address the account knows for each light. Where the network or Docker blocks the search, enter the lights by their IP address in the device list.",
   "discoveryMixed": "Network search and entered addresses",
   "discoveryManual": "Only entered addresses",
-  "discoverySearch": "Only network search"
+  "discoverySearch": "Only network search",
+  "removalHeader": "Deleting datapoints",
+  "removalInfo": "When the adapter no longer provides a datapoint, it deletes it. These two options decide what happens to a datapoint you record (history, sql, influxdb). The log counts the datapoints kept.",
+  "deleteRecordedStates": "Delete datapoints with recording",
+  "deleteRecordedStatesHelp": "Off: a datapoint with recording stays and is counted in the log — check it manually",
+  "deleteRecordedHistory": "Delete the recorded data too",
+  "deleteRecordedHistoryHelp": "Each recording instance deletes the data of the datapoint first"
 }

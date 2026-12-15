@@ -242,5 +242,11 @@
   "discoveryTooltip": "Hoe de adapter Govee-lampen vindt. De netwerkzoekopdracht vraagt alle lampen tegelijk aan, met een Govee-account ook het adres dat het account van elke lamp kent. Waar het netwerk of Docker de zoekopdracht blokkeert, voer je de lampen via hun IP-adres in de apparatenlijst in.",
   "discoveryMixed": "Netwerkzoekopdracht en ingevoerde adressen",
   "discoveryManual": "Alleen ingevoerde adressen",
-  "discoverySearch": "Alleen netwerkzoekopdracht"
+  "discoverySearch": "Alleen netwerkzoekopdracht",
+  "removalHeader": "Datapunten verwijderen",
+  "removalInfo": "Als de adapter een datapunt niet meer levert, verwijdert hij het. Deze twee opties bepalen wat er gebeurt met een datapunt dat je registreert (history, sql, influxdb). Het logboek telt de behouden datapunten.",
+  "deleteRecordedStates": "Datapunten met registratie verwijderen",
+  "deleteRecordedStatesHelp": "Uit: een datapunt met registratie blijft en wordt in het logboek geteld — controleer het handmatig",
+  "deleteRecordedHistory": "Ook de geregistreerde gegevens verwijderen",
+  "deleteRecordedHistoryHelp": "Elke registrerende instantie verwijdert eerst de gegevens van het datapunt"
 }

@@ -242,5 +242,11 @@
   "discoveryTooltip": "Come l’adattatore trova le lampade Govee. La ricerca in rete interroga tutte le lampade insieme e, con un account Govee, anche l’indirizzo che l’account conosce per ogni lampada. Dove la rete o Docker bloccano la ricerca, inserisci le lampade tramite indirizzo IP nell’elenco dispositivi.",
   "discoveryMixed": "Ricerca in rete e indirizzi inseriti",
   "discoveryManual": "Solo indirizzi inseriti",
-  "discoverySearch": "Solo ricerca in rete"
+  "discoverySearch": "Solo ricerca in rete",
+  "removalHeader": "Eliminazione dei punti dati",
+  "removalInfo": "Quando l'adattatore non fornisce più un punto dati, lo elimina. Queste due opzioni decidono cosa succede a un punto dati che registri (history, sql, influxdb). Il log conta i punti dati mantenuti.",
+  "deleteRecordedStates": "Elimina i punti dati con registrazione",
+  "deleteRecordedStatesHelp": "Disattivato: un punto dati con registrazione resta ed è contato nel log — controllalo manualmente",
+  "deleteRecordedHistory": "Elimina anche i dati registrati",
+  "deleteRecordedHistoryHelp": "Ogni istanza di registrazione elimina prima i dati del punto dati"
 }

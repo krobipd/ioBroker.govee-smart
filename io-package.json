@@ -534,7 +534,9 @@
     "port": 4002,
     "bind": "0.0.0.0",
     "discovery": "mixed",
-    "mqttVerificationCode": ""
+    "mqttVerificationCode": "",
+    "deleteRecordedStates": true,
+    "deleteRecordedHistory": false
   },
   "notifications": [
     {

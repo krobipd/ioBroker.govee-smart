@@ -150,10 +150,12 @@ function partsOf(adapter: DeviceCardsAdapter): {
  *    A list that cannot be written deletes nothing (the write throws, the dialog says it) — the next list would bring
  *    the device back.
  * 2. The device leaves the device map, its cache file and its diagnostics buffers.
- * 3. Its tree goes, with every value, recording and room membership in it; a build running right now first, every
- *    later one is skipped.
+ * 3. Its tree goes through the fleet's removal (`object-removal.ts`): a datapoint the user records stays, with every
+ *    object above it, while the deletion option `deleteRecordedStates` is off — otherwise it goes too, with
+ *    `deleteRecordedHistory` its recorded data first. A build running right now finishes first, every later one is
+ *    skipped.
  *
- * One info line names the device and the number of datapoints. A member of an app group simply drops out of the
+ * One info line names the device and the number of datapoints that went. A member of an app group simply drops out of the
  * group: a group resolves its members against the device map.
  *
  * @param adapter Adapter surface
