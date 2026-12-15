@@ -506,6 +506,20 @@ describe("MessageRouter", () => {
       expect(responses).toHaveLength(0);
     });
 
+    it("leaves the device manager's dm:* messages to dm-utils — a second answer would race its own", async () => {
+      const { host, responses } = makeHost({});
+      const router = new MessageRouter(host);
+      for (const command of ["dm:instanceInfo", "dm:loadDevices", "dm:deviceAction", "dm:somethingNew"]) {
+        router.onMessage(makeMessage(command));
+      }
+      await new Promise(r => setTimeout(r, 0));
+      expect(responses).toHaveLength(0);
+      // Only the prefix is the device manager's: a command that merely contains it is still answered.
+      router.onMessage(makeMessage("xdm:loadDevices"));
+      await new Promise(r => setTimeout(r, 0));
+      expect(responses[0].data).toEqual({ error: "Unknown command 'xdm:loadDevices'" });
+    });
+
     it("returns 'Unknown action' for unknown mqttAuth action", async () => {
       const { host, responses } = makeHost({ probe: makeProbe({ connected: true }) });
       const router = new MessageRouter(host);

@@ -4,6 +4,8 @@ import * as path from "node:path";
 import { ActionableProblems } from "./lib/actionable-problems";
 import { DeviceRegistry } from "./lib/device-registry";
 import { ExcludedDevices } from "./lib/excluded-devices";
+import { GoveeDeviceManagement } from "./lib/govee-device-management";
+import type * as deviceCards from "./lib/handlers/device-cards";
 import { brokerStatusRequester, DeviceManager } from "./lib/device-manager";
 import { effectiveSegmentCount, resolveDeviceReachability } from "./lib/device-manager/lookups";
 import { GoveeApiClient } from "./lib/govee-api-client";
@@ -94,7 +96,8 @@ type AdapterHost = cloudCreds.CloudCredsAdapter &
   diagnosticsReport.DiagnosticsReportAdapter &
   legacyCleanup.LegacyCleanupAdapter &
   accountHandler.AccountHandlerAdapter &
-  onlineSync.OnlineSyncAdapter;
+  onlineSync.OnlineSyncAdapter &
+  deviceCards.DeviceCardsAdapter;
 
 /** What the start phases of onReady hand each other. */
 interface StartContext {
@@ -151,6 +154,8 @@ class GoveeAdapter extends utils.Adapter {
     { drop: "scanTargets" },
     // The experimental switch is gone (GV-25, krobi 2026-11-03): every catalog correction applies to its model.
     { drop: "experimentalQuirks" },
+    // Since 3.3.0 `supportedMessages` declares what the adapter receives; the host no longer reads `messagebox`.
+    { commonDrop: "messagebox" },
     { commonDrop: "encryptedNative" },
     { commonDrop: "protectedNative" },
   ];
@@ -511,16 +516,24 @@ class GoveeAdapter extends utils.Adapter {
   }
 
   /**
-   * Clear a leftover `supportedMessages.stopInstance` from THIS instance's object.
+   * Clear a leftover `supportedMessages.stopInstance: true` from THIS instance's object.
    *
    * The entry lives in two places: in the adapter's manifest, and as a copy in the
    * instance object in the database. An update merges the manifest into that copy —
-   * it never removes a field. Without this correction the host keeps killing the
-   * process outright on every installation that ever ran a version carrying the
-   * entry, `onUnload` never runs, and every state written there is dead code.
+   * it never removes a field (js-controller v7.2.5 `setupUpload.ts` `extendCommon`).
+   * Without this correction the host keeps killing the process outright on every
+   * installation that jumped here from a version carrying the entry, `onUnload` never
+   * runs, and every state written there is dead code.
+   *
+   * Since 3.3.0 the manifest declares the list itself (`custom`, `deviceManager` — the
+   * device cards), and the update merges it into the instance object: the list is what
+   * switches message reception on, so only the one entry is set to `false`. Deleting the
+   * key (`null`, the correction up to 3.2.1) would delete the list with it and close the
+   * message box (package check `messagebox-repair`, an adapter whose manifest declares the
+   * list). A `false` entry beside `custom: true` closes nothing.
    *
    * Writing the instance object makes the host restart this instance once — that is
-   * the price, and it happens exactly once because the condition is false afterwards.
+   * the price, and it happens exactly once: the written `false` never triggers again.
    *
    * @returns true when the correction was written and the restart is coming; the
    *   caller has to stop right there, or it arms timers of a process the host is
@@ -530,24 +543,11 @@ class GoveeAdapter extends utils.Adapter {
     const id = `system.adapter.${this.namespace}`;
     try {
       const obj = await this.getForeignObjectAsync(id);
-      const supported = obj?.common?.supportedMessages;
-      // Correct as soon as the key EXISTS AT ALL, not just when stopInstance is
-      // true. The earlier fix wrote `{ stopInstance: false }` here, and that is
-      // its own defect: once `supportedMessages` is an object, the host stops
-      // looking at `common.messagebox`, and an object whose values are all
-      // false means "this adapter takes no messages". Every sendTo from the
-      // admin UI then goes nowhere — the diagnostics card reports no devices,
-      // the connection test does nothing. The old guard also made that state
-      // permanent: with `false` written, it never matched again.
-      if (supported === undefined || supported === null) {
+      if (obj?.common?.supportedMessages?.stopInstance !== true) {
         return false;
       }
       this.log.info("Correcting a leftover setting from an earlier version — this instance restarts once");
-      // null is what the guard above treats as "gone": the extend STORES the null
-      // (it does not drop the key — measured 2026-09-15 on the instance object),
-      // so the host reads no object and the message box stays open; anything
-      // else leaves an object behind and keeps it shut.
-      await this.extendForeignObjectAsync(id, { common: { supportedMessages: null } });
+      await this.extendForeignObjectAsync(id, { common: { supportedMessages: { stopInstance: false } } });
       return true;
     } catch (e) {
       this.log.debug(`Could not check the instance object: ${errText(e)}`);
@@ -604,6 +604,8 @@ class GoveeAdapter extends utils.Adapter {
   private async prepareInstance(): Promise<StartContext | null> {
     // The translations first: every message answer may translate (fleet check i18n-before-messages).
     await I18n.init(path.join(this.adapterDir, "admin"), this);
+    // The device cards — dm-utils registers itself for the admin's `dm:*` messages in its constructor.
+    new GoveeDeviceManagement(this, this.handlerHost);
     this.on("message", this.onMessage.bind(this));
     // The windows of every limiter as the previous process left them, before any call goes out: a restart within a
     // window must not hand a counterpart a second window's worth (limit-memory.ts).
@@ -1402,6 +1404,10 @@ class GoveeAdapter extends utils.Adapter {
 
   private onMessage(obj: ioBroker.Message): void {
     try {
+      // dm-utils answers the device manager's own `dm:*` messages — a second answer from here would race it.
+      if (typeof obj?.command === "string" && obj.command.startsWith("dm:")) {
+        return;
+      }
       // Before onReady built the router a message would go unanswered and the
       // card's sendTo hang until its timeout (audit B8) — answer with an error,
       // never an empty list (DeviceListError rule).

@@ -122,7 +122,8 @@ export class MessageRouter {
    * @param obj Incoming ioBroker message
    */
   onMessage(obj: ioBroker.Message): void {
-    if (!obj?.command) {
+    // The device manager's `dm:*` messages belong to dm-utils (GoveeDeviceManagement), which answers them itself.
+    if (!obj?.command || obj.command.startsWith("dm:")) {
       return;
     }
     this.handleMessage(obj).catch(e => {

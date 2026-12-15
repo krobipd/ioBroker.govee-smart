@@ -45,6 +45,20 @@
           "lg": 12,
           "xl": 12
         },
+        "_devicesHeader": {
+          "newLine": true,
+          "type": "header",
+          "text": "devicesHeader",
+          "size": 5
+        },
+        "_deviceManager": {
+          "type": "deviceManager",
+          "xs": 12,
+          "sm": 12,
+          "md": 12,
+          "lg": 12,
+          "xl": 12
+        },
         "_advancedHeader": {
           "newLine": true,
           "type": "header",

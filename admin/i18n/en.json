@@ -203,5 +203,17 @@
   "optHeat": "Heat",
   "descColorRgb": "Colour of the light as #rrggbb; empty while the light is in colour-temperature mode.",
   "descColorTemperature": "Colour temperature in Kelvin; empty while the light shows a colour instead of a white tone.",
-  "connectionTestFailed": "Govee account login failed: %s"
+  "connectionTestFailed": "Govee account login failed: %s",
+  "devicesHeader": "Devices",
+  "dmIpLabel": "IP",
+  "dmWayLan": "LAN",
+  "dmWayLanTooltip": "Reached directly in the local network",
+  "dmWayAccount": "Govee account",
+  "dmWayAccountTooltip": "Reached over the Govee account (e-mail and password)",
+  "dmWayApi": "API",
+  "dmWayApiTooltip": "Reached over the API key",
+  "dmDetailsModel": "Model: %s",
+  "dmDetailsDeviceId": "Govee device ID: %s",
+  "dmDetailsTree": "Object ID: %s",
+  "dmDetailsAddress": "IP address: %s"
 }

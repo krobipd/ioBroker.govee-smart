@@ -203,5 +203,17 @@
   "optHeat": "Verwarmen",
   "descColorRgb": "Kleur van het licht als #rrggbb; leeg zolang het licht in kleurtemperatuurmodus staat.",
   "descColorTemperature": "Kleurtemperatuur in Kelvin; leeg zolang het licht een kleur toont in plaats van een wittint.",
-  "connectionTestFailed": "Aanmelden bij het Govee-account mislukt: %s"
+  "connectionTestFailed": "Aanmelden bij het Govee-account mislukt: %s",
+  "devicesHeader": "Apparaten",
+  "dmIpLabel": "IP",
+  "dmWayLan": "LAN",
+  "dmWayLanTooltip": "Direct bereikt in het lokale netwerk",
+  "dmWayAccount": "Govee-account",
+  "dmWayAccountTooltip": "Bereikt via het Govee-account (e-mail en wachtwoord)",
+  "dmWayApi": "API",
+  "dmWayApiTooltip": "Bereikt via de API-sleutel",
+  "dmDetailsModel": "Model: %s",
+  "dmDetailsDeviceId": "Govee-apparaat-ID: %s",
+  "dmDetailsTree": "Object-ID: %s",
+  "dmDetailsAddress": "IP-adres: %s"
 }

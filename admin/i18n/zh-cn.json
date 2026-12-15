@@ -203,5 +203,17 @@
   "optHeat": "加热",
   "descColorRgb": "灯光颜色，格式为 #rrggbb；灯处于色温模式时为空。",
   "descColorTemperature": "色温（开尔文）；灯显示彩色而非白色调时为空。",
-  "connectionTestFailed": "登录 Govee 账户失败：%s"
+  "connectionTestFailed": "登录 Govee 账户失败：%s",
+  "devicesHeader": "设备",
+  "dmIpLabel": "IP",
+  "dmWayLan": "LAN",
+  "dmWayLanTooltip": "直接在本地网络中连接",
+  "dmWayAccount": "Govee 账户",
+  "dmWayAccountTooltip": "通过 Govee 账户（电子邮件和密码）连接",
+  "dmWayApi": "API",
+  "dmWayApiTooltip": "通过 API 密钥连接",
+  "dmDetailsModel": "型号：%s",
+  "dmDetailsDeviceId": "Govee 设备 ID：%s",
+  "dmDetailsTree": "对象 ID：%s",
+  "dmDetailsAddress": "IP 地址：%s"
 }

@@ -6512,3 +6512,61 @@ describe("a device the user deleted on its card never comes back (yamaha's way, 
     expect(plain.handleLanDiscovery({ ip: "192.168.1.60", device: "AABBCCDDEEFF1234", sku: "H6008" })).toBe(true);
   });
 });
+
+describe("the ways a device card shows (device manager, 2026-12-15)", () => {
+  const LAMP = { sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:12:34" };
+  const lamp = (o: Partial<GoveeDevice> = {}): GoveeDevice =>
+    createTestDevice({ ...LAMP, lanIp: undefined, channels: { lan: false, mqtt: false, cloud: false }, ...o });
+  const holding = (device: GoveeDevice): DeviceManager => {
+    const dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+    (dm as any).devices.set((dm as any).deviceKey(device.sku, device.deviceId), device);
+    return dm;
+  };
+
+  it("holds is true only for the very object the map runs — a copy or a dropped device is not held", () => {
+    const device = lamp();
+    const dm = holding(device);
+    expect(dm.holds(device)).toBe(true);
+    expect(dm.holds({ ...device })).toBe(false);
+    expect(dm.holds(lamp({ deviceId: "AA:BB:CC:DD:EE:FF:99:99" }))).toBe(false);
+  });
+
+  it("LAN only with an address of this session", () => {
+    expect(holding(lamp({ lanIp: "192.168.1.20" })).waysOf(lamp({ lanIp: "192.168.1.20" })).lan).toBe(true);
+    expect(holding(lamp()).waysOf(lamp()).lan).toBe(false);
+    expect(holding(lamp({ lanIp: "" })).waysOf(lamp({ lanIp: "" })).lan).toBe(false);
+  });
+
+  it("the Govee account: the broker carries the device, or an app or group list that answered names it", () => {
+    const pushed = lamp({ channels: { lan: false, mqtt: true, cloud: false } });
+    expect(holding(pushed).waysOf(pushed).account).toBe(true);
+
+    const device = lamp();
+    const dm = holding(device);
+    expect(dm.waysOf(device).account).toBe(false);
+    (dm as any).lastAppList = (dm as any).listSource(false, [LAMP]);
+    expect(dm.waysOf(device).account).toBe(false);
+    (dm as any).lastAppList = (dm as any).listSource(true, [LAMP]);
+    expect(dm.waysOf(device).account).toBe(true);
+
+    const group = lamp({ sku: "BaseGroup", deviceId: "1234567" });
+    const groups = holding(group);
+    (groups as any).lastGroupList = (groups as any).listSource(true, [{ sku: "BaseGroup", deviceId: "1234567" }]);
+    expect(groups.waysOf(group).account).toBe(true);
+  });
+
+  it("the API: the cloud list that answered decides, before it the cloud channel of a running client", () => {
+    const device = lamp({ channels: { lan: false, mqtt: false, cloud: true } });
+    const dm = holding(device);
+    expect(dm.waysOf(device).api).toBe(false);
+    dm.setCloudClient({ getDevices: () => Promise.resolve([]) } as never);
+    expect(dm.waysOf(device).api).toBe(true);
+    (dm as any).lastCloudList = (dm as any).listSource(true, [{ sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:99:99" }]);
+    expect(dm.waysOf(device).api).toBe(false);
+    (dm as any).lastCloudList = (dm as any).listSource(true, [LAMP]);
+    expect(dm.waysOf(device).api).toBe(true);
+    // A cloud list that did not answer plausibly decides nothing — the client's channel counts again.
+    (dm as any).lastCloudList = (dm as any).listSource(false, []);
+    expect(dm.waysOf(device).api).toBe(true);
+  });
+});

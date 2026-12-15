@@ -127,6 +127,16 @@ function cloudListFailure(err: unknown): Exclude<CloudLoadResult, { ok: true }> 
   return { ok: false, reason: "transient" };
 }
 
+/** The ways the adapter reaches a device — see {@link DeviceManager.waysOf}. */
+export interface DeviceWays {
+  /** Over the local network. */
+  lan: boolean;
+  /** Over the Govee account (e-mail and password). */
+  account: boolean;
+  /** Over the API key. */
+  api: boolean;
+}
+
 /**
  * The status request over the account broker (GV-09): the device's own topic, the request version the catalog names —
  * the DeviceManager decides WHOM to ask, the account client only publishes.
@@ -941,6 +951,35 @@ export class DeviceManager {
   /** Get all known devices */
   getDevices(): GoveeDevice[] {
     return Array.from(this.devices.values());
+  }
+
+  /**
+   * Whether this very device object is the one the adapter runs — false once the device left the map (deleted on its
+   * card, removed from the account) or was taken in again as a new object. A job that still holds the old object
+   * neither saves it nor builds its tree.
+   *
+   * @param device The device object a job holds
+   */
+  holds(device: GoveeDevice): boolean {
+    return this.devices.get(this.deviceKey(device.sku, device.deviceId)) === device;
+  }
+
+  /**
+   * The ways the adapter reaches a device in this session — what its card in the device manager shows. LAN: the light
+   * answered the search, commands go to that address. Govee-Account: an account list named it, or it pushed over the
+   * account broker. API: the API key's device list named it; before that list answered this session (a cache start),
+   * the mark the cache carries, while an API key is set.
+   *
+   * @param device The device
+   */
+  waysOf(device: GoveeDevice): DeviceWays {
+    const key = this.deviceKey(device.sku, device.deviceId);
+    const named = (source: ReconcileSource | null): boolean => source?.ok === true && source.keys.has(key);
+    return {
+      lan: typeof device.lanIp === "string" && device.lanIp !== "",
+      account: device.channels.mqtt || named(this.lastAppList) || named(this.lastGroupList),
+      api: this.lastCloudList?.ok ? named(this.lastCloudList) : device.channels.cloud && this.cloudClient !== null,
+    };
   }
 
   /**

@@ -1503,12 +1503,12 @@ describe("GoveeAdapter onReady — timers", () => {
   it("a leftover stopInstance flag is corrected once and the startup stops there", async () => {
     // The entry lives in the manifest AND as a copy in the instance object; an update
     // merges and never removes, so without this the whole shutdown path stays dead on
-    // every installation that once ran a version carrying it. Writing the object makes
-    // the host restart us — carrying on would arm timers of a dying process.
+    // every installation that jumped here from a version carrying it. Writing the object
+    // makes the host restart us — carrying on would arm timers of a dying process.
     const { adapter } = await setupReady();
     const i = internalOf(adapter);
     i.getForeignObjectAsync.mockResolvedValueOnce({
-      common: { supportedMessages: { stopInstance: true } },
+      common: { supportedMessages: { stopInstance: true, custom: true, deviceManager: true } },
     });
     i.extendForeignObjectAsync.mockClear();
     i.setInterval.mockClear();
@@ -1516,46 +1516,47 @@ describe("GoveeAdapter onReady — timers", () => {
 
     await i.onReady();
 
+    // Only the entry — the list beside it switches message reception on (the device cards, the admin's cards).
     expect(i.extendForeignObjectAsync).toHaveBeenCalledWith(`system.adapter.${i.namespace}`, {
-      common: { supportedMessages: null },
+      common: { supportedMessages: { stopInstance: false } },
     });
     expect(i.setInterval).not.toHaveBeenCalled();
     // The start ENDS here — no phase runs into the missing runtime and logs a failure.
     expect(i.log.error).not.toHaveBeenCalled();
   });
 
-  it("an instance already carrying { stopInstance: false } is corrected too", async () => {
-    // This is the state the earlier fix LEFT BEHIND, and it is worse than what it
-    // replaced: once supportedMessages is an object, the host ignores
-    // common.messagebox, and an object with only false values means "takes no
-    // messages" — every sendTo from the admin UI is dropped. Measured on the live
-    // system 2026-09-03: the diagnostics card reported "no devices" for an
-    // instance running ten of them, and the connection test did nothing.
-    // The old guard (`if (!supported?.stopInstance) return`) never matched this
-    // state, so the instance stayed deaf forever.
-    const { adapter } = await setupReady();
-    const i = internalOf(adapter);
-    i.getForeignObjectAsync.mockResolvedValueOnce({
-      common: { supportedMessages: { stopInstance: false } },
-    });
-    i.extendForeignObjectAsync.mockClear();
-    i.setInterval.mockClear();
+  it("the list the manifest declares is never deleted — a false stopInstance beside it closes nothing", async () => {
+    // Up to 3.2.1 the correction deleted the whole key (`null`): the manifest declared no list then, and the host
+    // fell back to common.messagebox. Since 3.3.0 the update merges `custom` and `deviceManager` into the instance
+    // object — deleting the key now would close the message box for good. A `{ stopInstance: false }` that the
+    // correction of 2.27.0–2.30.0 left behind sits beside `custom: true` after the update and is harmless.
+    for (const supportedMessages of [
+      { custom: true, deviceManager: true },
+      { stopInstance: false, custom: true, deviceManager: true },
+    ]) {
+      const { adapter } = await setupReady();
+      const i = internalOf(adapter);
+      i.getForeignObjectAsync.mockResolvedValueOnce(structuredClone({ common: { supportedMessages } }));
+      i.extendForeignObjectAsync.mockClear();
 
-    await i.onReady();
+      await i.onReady();
 
-    expect(i.extendForeignObjectAsync).toHaveBeenCalledWith(`system.adapter.${i.namespace}`, {
-      common: { supportedMessages: null },
-    });
-    expect(i.setInterval).not.toHaveBeenCalled();
+      expect(i.extendForeignObjectAsync).not.toHaveBeenCalledWith(
+        `system.adapter.${i.namespace}`,
+        expect.objectContaining({ common: expect.objectContaining({ supportedMessages: expect.anything() }) }),
+      );
+    }
   });
 
-  it("writing null must not loop: an already-cleared instance is left alone", async () => {
-    // After the correction the key is null. If the guard treated null as "still
+  it("the written correction must not loop: an instance carrying it is left alone", async () => {
+    // After the correction the entry is false. If the guard treated that as "still
     // there", every start would write the object again and the host would restart
     // the instance every start.
     const { adapter } = await setupReady();
     const i = internalOf(adapter);
-    i.getForeignObjectAsync.mockResolvedValueOnce({ common: { supportedMessages: null } });
+    i.getForeignObjectAsync.mockResolvedValueOnce({
+      common: { supportedMessages: { stopInstance: false, custom: true, deviceManager: true } },
+    });
     i.extendForeignObjectAsync.mockClear();
 
     await i.onReady();
@@ -2043,6 +2044,51 @@ describe("GoveeAdapter — message handling", () => {
       { error: "Adapter is starting" },
       { id: 1 },
     );
+  });
+
+  it("the device manager answers its dm:* messages over the REAL host — once, and never 'Adapter is starting'", async () => {
+    // js-controller hands every message to every `message` listener: dm-utils' own, registered in its constructor
+    // in prepareInstance, and the adapter's router. The cards read the host `buildHost()` assembles; a reader
+    // missing there throws only at runtime (Fallstricke: buildHost), so this drives the real one.
+    const { adapter } = await setupReady();
+    const i = internalOf(adapter);
+    const lamp = makeDevice({ sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11", name: "Desk", lanIp: "10.0.0.5" });
+    (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6172_aabbccddee11", lamp);
+    const listeners = (adapter as unknown as { on: Mock }).on.mock.calls
+      .filter(([event]) => event === "message")
+      .map(([, listener]) => listener as (obj: unknown) => void);
+    expect(listeners).toHaveLength(2);
+
+    i.sendTo.mockClear();
+    const message = { command: "dm:loadDevices", from: "system.adapter.admin.0", callback: { id: 7 }, _id: 7 };
+    for (const listener of listeners) {
+      listener(message);
+    }
+    await settle();
+
+    expect(i.sendTo).toHaveBeenCalledTimes(1);
+    const [to, command, reply] = i.sendTo.mock.calls[0] as [string, string, { add: Array<Record<string, unknown>> }];
+    expect([to, command]).toEqual(["system.adapter.admin.0", "dm:loadDevices"]);
+    const prefix = i.stateManager!.devicePrefix(lamp);
+    expect(reply.add).toEqual([
+      expect.objectContaining({
+        id: prefix,
+        name: "Desk",
+        model: "H6172",
+        identifier: "10.0.0.5",
+        status: expect.objectContaining({
+          connection: expect.objectContaining({ stateId: `govee-smart.0.${prefix}.info.online` }),
+        }),
+      }),
+    ]);
+    expect((reply.add[0].indicators as Array<{ id: string }>).map(badge => badge.id)).toEqual(["way-lan"]);
+  });
+
+  it("the adapter's own handler leaves a dm:* message to dm-utils even before the router stands — no 'Adapter is starting'", () => {
+    const { adapter } = setup();
+    const i = internalOf(adapter);
+    i.onMessage({ command: "dm:loadDevices", from: "system.adapter.admin.0", callback: { id: 1 } });
+    expect(i.sendTo).not.toHaveBeenCalled();
   });
 
   it("stays silent when the message carries no callback (broadcast)", async () => {

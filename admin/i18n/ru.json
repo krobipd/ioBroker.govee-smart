@@ -203,5 +203,17 @@
   "optHeat": "Нагрев",
   "descColorRgb": "Цвет света в формате #rrggbb; пусто, пока свет в режиме цветовой температуры.",
   "descColorTemperature": "Цветовая температура в кельвинах; пусто, пока свет показывает цвет вместо оттенка белого.",
-  "connectionTestFailed": "Не удалось войти в аккаунт Govee: %s"
+  "connectionTestFailed": "Не удалось войти в аккаунт Govee: %s",
+  "devicesHeader": "Устройства",
+  "dmIpLabel": "IP",
+  "dmWayLan": "LAN",
+  "dmWayLanTooltip": "Доступно напрямую в локальной сети",
+  "dmWayAccount": "Аккаунт Govee",
+  "dmWayAccountTooltip": "Доступно через аккаунт Govee (e-mail и пароль)",
+  "dmWayApi": "API",
+  "dmWayApiTooltip": "Доступно через ключ API",
+  "dmDetailsModel": "Модель: %s",
+  "dmDetailsDeviceId": "ID устройства Govee: %s",
+  "dmDetailsTree": "ID объекта: %s",
+  "dmDetailsAddress": "IP-адрес: %s"
 }

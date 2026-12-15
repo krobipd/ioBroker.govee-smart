@@ -203,5 +203,17 @@
   "optHeat": "Calefacción",
   "descColorRgb": "Color de la luz como #rrggbb; vacío mientras la luz está en modo de temperatura de color.",
   "descColorTemperature": "Temperatura de color en Kelvin; vacío mientras la luz muestra un color en lugar de un tono de blanco.",
-  "connectionTestFailed": "Error al iniciar sesión en la cuenta de Govee: %s"
+  "connectionTestFailed": "Error al iniciar sesión en la cuenta de Govee: %s",
+  "devicesHeader": "Dispositivos",
+  "dmIpLabel": "IP",
+  "dmWayLan": "LAN",
+  "dmWayLanTooltip": "Alcanzado directamente en la red local",
+  "dmWayAccount": "Cuenta Govee",
+  "dmWayAccountTooltip": "Alcanzado a través de la cuenta Govee (correo y contraseña)",
+  "dmWayApi": "API",
+  "dmWayApiTooltip": "Alcanzado a través de la clave API",
+  "dmDetailsModel": "Modelo: %s",
+  "dmDetailsDeviceId": "ID de dispositivo Govee: %s",
+  "dmDetailsTree": "ID de objeto: %s",
+  "dmDetailsAddress": "Dirección IP: %s"
 }
