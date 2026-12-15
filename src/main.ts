@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { ActionableProblems } from "./lib/actionable-problems";
 import { DeviceRegistry } from "./lib/device-registry";
 import { ExcludedDevices } from "./lib/excluded-devices";
+import { failStart } from "./lib/start-failure";
 import { GoveeDeviceManagement } from "./lib/govee-device-management";
 import type * as deviceCards from "./lib/handlers/device-cards";
 import { brokerStatusRequester, DeviceManager } from "./lib/device-manager";
@@ -594,12 +595,16 @@ class GoveeAdapter extends utils.Adapter {
         }
       }
     } catch (error) {
-      // One clear line for the user; the stack stays on debug (fleet rule —
-      // Node-internal frames in an error line are noise, not diagnosis).
-      this.log.error(`onReady failed: ${errText(error)}`);
+      // The fleet's start-failure standard (start-failure.ts): one error line, the cleanup `onUnload` takes, then the
+      // end with the exit code the controller acts on — never an empty shell that runs on. The stack stays on debug
+      // (Node-internal frames in an error line are noise, not diagnosis).
       if (error instanceof Error && error.stack) {
         this.log.debug(error.stack);
       }
+      await failStart(this, error, {
+        stopping: this.unloading,
+        cleanup: () => new Promise<void>(resolve => this.onUnload(resolve)),
+      });
     }
   }
 
@@ -761,8 +766,7 @@ class GoveeAdapter extends utils.Adapter {
     try {
       await this.stateManager.migrateDeviceIds();
     } catch (e) {
-      this.log.error(`Device id migration failed — the adapter does not start: ${errText(e)}; restart the instance`);
-      return false;
+      throw new Error(`Device id migration failed: ${errText(e)}`);
     }
     // Nothing has been asked yet, so nothing may still claim to be reachable from
     // the previous run — least of all after a crash, where no shutdown code ran at

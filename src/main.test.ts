@@ -91,6 +91,8 @@ vi.mock("@iobroker/adapter-core", () => {
     public subscribeStatesAsync = vi.fn(async () => {});
     public sendTo = vi.fn();
     public registerNotification = vi.fn(async () => {});
+    /** js-controller ends the process here; the test records the end instead. */
+    public terminate = vi.fn();
     public setInterval = vi.fn(() => ({}));
     public clearInterval = vi.fn();
     public setTimeout = vi.fn(() => ({}));
@@ -888,14 +890,16 @@ describe("GoveeAdapter onReady — channel wiring", () => {
     expect(i.objects.has("info.manual_sync_devices")).toBe(false);
   });
 
-  it("logs the boot failure instead of crashing when a step throws", async () => {
+  it("a step that throws ends the start the fleet's way: one error line, the cleanup, exit code 6 (start-failure.ts)", async () => {
     const { adapter, f } = setup();
     const i = internalOf(adapter);
     f.lan.start.mockImplementation(() => {
       throw new Error("socket exploded");
     });
     await i.onReady();
-    expect(i.log.error).toHaveBeenCalledWith(expect.stringContaining("onReady failed"));
+    expect(i.log.error).toHaveBeenCalledWith("Start failed: socket exploded");
+    expect(i.unloading).toBe(true);
+    expect((adapter as unknown as { terminate: Mock }).terminate).toHaveBeenCalledWith("socket exploded", 6);
   });
 });
 
@@ -1213,7 +1217,7 @@ describe("GoveeAdapter onReady — timers", () => {
     }
   });
 
-  it("an id move that cannot read the object tree stops the start with one error line (M8, 3.1.0)", async () => {
+  it("an id move that cannot read the object tree ends the start with one error line (M8, 3.1.0)", async () => {
     const { adapter, f } = setup({ apiKey: "12345678-1234-1234-1234-123456789abc" });
     const i = internalOf(adapter);
     const errors: string[] = [];
@@ -1222,11 +1226,13 @@ describe("GoveeAdapter onReady — timers", () => {
     try {
       await i.onReady();
       // ONE error line: the start ends here, no later phase runs into the missing runtime.
-      expect(errors).toEqual([
-        expect.stringContaining("Device id migration failed — the adapter does not start: db down"),
-      ]);
+      expect(errors).toEqual(["Start failed: Device id migration failed: db down"]);
       expect(f.lan.start).not.toHaveBeenCalled();
       expect(i.statesReady).toBe(false);
+      expect((adapter as unknown as { terminate: Mock }).terminate).toHaveBeenCalledWith(
+        "Device id migration failed: db down",
+        6,
+      );
     } finally {
       spy.mockRestore();
     }
