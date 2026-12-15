@@ -130,7 +130,14 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: each device shows its test status in info.tier; the separate diag folder is gone
 - Changed: a verification code stays in the settings after use; the adapter no longer clears the field and restarts itself
 - Changed: Govee's Cloud limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
-- Changed: needs js-controller 7.2.5 and Admin 8.3.5
+- Changed: needs js-controller 7.2.5 and Admin 8.3.15
+- New: every device shows as a card in the admin's device manager, with its connection ways LAN, Govee account and API
+- New: add a light by its IP address, and change a light's address on its card
+- New: setting "Find lights": network search and entered addresses, only the network search, or only entered addresses
+- New: with a Govee account, the network search also asks the address the account knows for each light
+- New: delete a device on its card; it stays out until it is admitted again from the excluded devices
+- New: two settings decide whether a deleted datapoint with a recording goes, and whether its recorded data goes with it
+- Fixed: a start that fails ends with an error line, and ioBroker starts the instance again
 
 ### 3.2.1 (2026-10-15)
 

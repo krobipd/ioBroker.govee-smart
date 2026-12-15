@@ -35,6 +35,25 @@ dauert aber einige Sekunden je Befehl und ist von Govee mengenmäßig begrenzt.
    auf dieselben vier Zeichen, bekommt das zweite seine ganze Kennung. In der Govee-App angelegte
    Gruppen erscheinen unter `groups.`.
 
+## Deine Geräte
+
+Die Einstellungsseite zeigt jedes Gerät als Karte: Modell, Adresse, ob es erreichbar ist, und die
+Wege, über die es läuft — LAN, Govee-Account, API.
+
+- **Lampen finden** legt fest, wohin die Suche nach Lampen geht: Netzwerksuche und eingetragene
+  Adressen, nur die Netzwerksuche oder nur die eingetragenen Adressen. Mit Govee-Konto fragt die
+  Netzwerksuche zusätzlich die Adresse, die das Konto für jede Lampe kennt.
+- **Lampe per IP-Adresse hinzufügen**, wenn die Netzwerksuche sie nicht erreicht — etwa wenn ioBroker
+  im Docker läuft oder die Lampe in einem anderen Netz steht. Der Adapter fragt die Adresse einmal,
+  die Lampe antwortet mit ihrem Modell. Auf der Karte einer Lampe lässt sich die Adresse ändern oder
+  entfernen.
+- **Löschen** auf einer Karte entfernt das Gerät samt Datenpunkten. Es bleibt draußen, auch wenn Govee
+  oder die Netzwerksuche es wieder meldet, bis du es unter **Ausgeschlossene Geräte…** anhakst oder
+  seine Adresse wieder einträgst.
+- Geht ein Gerät oder ein Datenpunkt, bleibt ein Datenpunkt, den du aufzeichnest (History, InfluxDB,
+  SQL) — außer **Datenpunkte mit Aufzeichnung löschen** ist an. Mit **Auch die aufgezeichneten Daten
+  löschen** gehen auch seine aufgezeichneten Daten.
+
 ## Umstieg von 2.x
 
 Version 3.0.0 gibt jedem Gerät einmal eine neue Objekt-ID: aus `devices.h61be_525f` wird

@@ -34,6 +34,24 @@ seconds per command and is rate-limited by Govee.
    four characters, the second one gets its whole ID. Groups you created in the Govee app appear
    under `groups.`.
 
+## Your devices
+
+The settings page shows every device as a card: model, address, whether it is reachable, and the ways
+it runs over — LAN, Govee account, API.
+
+- **Find lights** decides where the search for lights goes: the network search and the addresses you
+  entered, only the network search, or only the addresses you entered. With a Govee account the
+  network search also asks the address the account knows for each light.
+- **Add a light by its IP address** when the network search does not reach it — for example when
+  ioBroker runs in Docker or the light sits in another network. The adapter asks that address once and
+  the light answers with its model. A light's card changes or removes the address.
+- **Delete** on a card removes the device with its datapoints. It stays out, even when Govee or the
+  network search lists it again, until you tick it under **Excluded devices…** or add its address
+  again.
+- When a device or datapoint goes, a datapoint you record (History, InfluxDB, SQL) stays — unless
+  **Delete datapoints with recording** is on. With **Delete the recorded data too** its recorded
+  data goes as well.
+
 ## Updating from 2.x
 
 Version 3.0.0 gives every device a new object ID once: `devices.h61be_525f` becomes
