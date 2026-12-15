@@ -171,6 +171,11 @@ export class StateManager {
   private readonly readOnlyValues = new Map<string, ioBroker.StateValue>();
   /** Whether `primeReadOnly` read the stored values — from then on a state not in memory has no value yet. */
   private readOnlyPrimed = false;
+  /**
+   * The whole state of every `diag.tier` from the start's bulk read, by full id — the value {@link moveTierToInfo}
+   * carries along with its `ack`, `ts`, `lc` and `q`, so the move reads no read-only state one by one.
+   */
+  private readonly tierMoveStates = new Map<string, ioBroker.State>();
   /** Device reports that came before the tree was ready, merged per device ({@link holdDeviceState}). */
   private readonly heldDeviceStates = new Map<string, { device: GoveeDevice; state: Partial<DeviceState> }>();
   /** The read-only states this run created from its definitions (`common.write: false`). */
@@ -581,6 +586,9 @@ export class StateManager {
     for (const [fullId, state] of Object.entries(states)) {
       if (state && fullId.startsWith(ns)) {
         this.readOnlyValues.set(fullId.slice(ns.length), state.val);
+        if (fullId.endsWith(".diag.tier")) {
+          this.tierMoveStates.set(fullId, state);
+        }
       }
     }
     this.readOnlyPrimed = true;
@@ -702,8 +710,9 @@ export class StateManager {
   /**
    * Move `diag.tier` to `info.tier` through the fleet master `datapoint-move.ts` — the same datapoint under a new id,
    * so what the user hung on it goes along: the recording (its series stays under the old id), the value, the aliases
-   * that point at it, its rooms and functions. The old object is written whole over the `info.tier` the build created
-   * (the definition of `tier` is the same as in 3.2.1), then the old datapoint is deleted. A no-op once moved.
+   * that point at it, its rooms and functions. The old object is written whole under `info.tier`, then the old
+   * datapoint is deleted; the build runs after the move (`onCloudDataReady`) and writes today's definition over it —
+   * the seed label is not the one of 3.2.1. A no-op once moved.
    *
    * @param prefix The device prefix (`devices.<id>`)
    */
@@ -719,6 +728,7 @@ export class StateManager {
           const local = id.slice(ns.length + 1);
           this.ensuredStates.delete(local);
           this.forgetReadOnly(local);
+          this.tierMoveStates.delete(id);
           await this.adapter.delForeignObjectAsync(id);
         }
       },
@@ -727,7 +737,8 @@ export class StateManager {
 
   /**
    * The adapter as the fleet's move master (`datapoint-move.ts`) reads it — each member the adapter's own; `setState`
-   * takes the moved value as the state it writes, the value the old state held.
+   * takes the moved value as the state it writes, the value the old state held. The old value comes from the start's
+   * bulk read ({@link tierMoveStates}); only a start whose bulk read failed asks the database for it.
    */
   private movePort(): DatapointMoveAdapter {
     const a = this.adapter;
@@ -736,7 +747,8 @@ export class StateManager {
       log: a.log,
       getObjectListAsync: params => a.getObjectListAsync(params),
       extendForeignObjectAsync: (id, part) => a.extendForeignObjectAsync(id, part),
-      getStateAsync: id => a.getStateAsync(id),
+      getStateAsync: id =>
+        this.readOnlyPrimed ? Promise.resolve(this.tierMoveStates.get(id) ?? null) : a.getStateAsync(id),
       setState: (id, state) => a.setState(id, state as ioBroker.SettableState),
       delForeignObjectAsync: id => a.delForeignObjectAsync(id),
       getForeignObjectsAsync: (pattern, type) => a.getForeignObjectsAsync(pattern, type),

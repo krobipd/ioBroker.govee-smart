@@ -218,8 +218,10 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
       // The device manager settles the count (and stores it on the device); the
       // state manager only builds the tree for that number.
       const segmentCount = adapter.deviceManager?.syncSegmentCount(device) ?? 0;
-      await sm.createCloudStates(device, cloudDefs, segmentCount, undecided);
+      // The move first: it writes the 3.2.1 object of `diag.tier` whole under `info.tier`, and the build after it
+      // writes today's definition over it — the other way round the old texts stayed (the seed label changed in 3.3.0)
       await sm.migrateLegacyDiagnostics(device);
+      await sm.createCloudStates(device, cloudDefs, segmentCount, undecided);
       await sm.updateDeviceTier(device, adapter.deviceRegistry.getTier(device.sku));
     })
     .catch(e => {

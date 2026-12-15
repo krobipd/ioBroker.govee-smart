@@ -3666,11 +3666,19 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
       objects.set("devices.h6160-0011.diag", { type: "channel", common: { name: "Diagnostics" } });
       objects.set("devices.h6160-0011.diag.tier", {
         type: "state",
-        common: { name: "Tier", custom: { "influxdb.0": { enabled: true } } },
+        common: {
+          name: "Tier",
+          states: { seed: "Seed — beta, needs experimental toggle in adapter settings" },
+          custom: { "influxdb.0": { enabled: true } },
+        },
       });
       states.set("devices.h6160-0011.diag.tier", { val: "verified", ack: true } as ioBroker.State);
-      // The build creates info.tier before the migration runs (onCloudDataReady) and maps `tier` to it.
+      objects.set("enum.rooms.living", { type: "enum", common: { members: [old, "other.0.x"] } });
+      objects.set("alias.0.tier", { type: "state", common: { alias: { id: old } } });
       const dev = createTestDevice();
+
+      // onCloudDataReady: the move first, then the build maps `tier` to info.tier and writes today's definition
+      await sm.migrateLegacyDiagnostics(dev);
       await createAllStatesForTest(sm, dev, [
         {
           id: "tier",
@@ -3679,25 +3687,42 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
           role: "text",
           write: false,
           def: "unknown",
+          states: { seed: "Seed — untested" },
           capabilityType: "local",
           capabilityInstance: "diagnosticsTier",
           channel: "info",
         },
       ]);
-      objects.set("enum.rooms.living", { type: "enum", common: { members: [old, "other.0.x"] } });
-      objects.set("alias.0.tier", { type: "state", common: { alias: { id: old } } });
-
-      await sm.migrateLegacyDiagnostics(dev);
 
       expect(objects.has("devices.h6160-0011.diag.tier")).toBe(false);
       expect(states.has("devices.h6160-0011.diag.tier")).toBe(false);
       expect(objects.has("devices.h6160-0011.diag")).toBe(false);
-      expect((objects.get("devices.h6160-0011.info.tier")?.common as { custom?: unknown }).custom).toEqual({
-        "influxdb.0": { enabled: true, aliasId: old },
-      });
+      const tier = objects.get("devices.h6160-0011.info.tier")?.common as { custom?: unknown; states?: unknown };
+      expect(tier.custom).toEqual({ "influxdb.0": { enabled: true, aliasId: old } });
+      // the 3.2.1 label of the moved object gives way to today's
+      expect(tier.states).toEqual({ seed: "Seed — untested" });
       expect((objects.get("enum.rooms.living")?.common as { members: string[] }).members).toEqual(["other.0.x", moved]);
       expect((objects.get("alias.0.tier")?.common as { alias: { id: string } }).alias.id).toBe(moved);
       expect(sm.resolveStatePath("devices.h6160-0011", "tier")).toBe("devices.h6160-0011.info.tier");
+    });
+
+    it("the move carries the value from the start's bulk read — diag.tier is never read one by one", async () => {
+      // inventory, after all: "read-only states read one by one from the database" named every upgraded diag.tier
+      const { adapter, calls, objects, states } = createMockAdapter();
+      objects.set("devices.h6160-0011.diag", { type: "channel", common: { name: "Diagnostics" } });
+      objects.set("devices.h6160-0011.diag.tier", { type: "state", common: { name: "Tier" } });
+      states.set("devices.h6160-0011.diag.tier", { val: "seed", ack: true, ts: 222, lc: 111, q: 0 } as ioBroker.State);
+      adapter.getStatesAsync = () =>
+        Promise.resolve(Object.fromEntries([...states].map(([id, s]) => [`govee-smart.0.${id}`, s])));
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+
+      await sm.migrateLegacyDiagnostics(createTestDevice());
+
+      expect(calls.filter(c => c.method === "getStateAsync" && String(c.args[0]).endsWith(".diag.tier"))).toEqual([]);
+      // positive control: the value went along with its ack and its times
+      expect(states.get("devices.h6160-0011.info.tier")).toMatchObject({ val: "seed", ack: true, ts: 222, lc: 111 });
+      expect(states.has("devices.h6160-0011.diag.tier")).toBe(false);
     });
 
     it("the moved datapoint replaces an info.tier that stands already — the fleet move writes the old object whole", async () => {

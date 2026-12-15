@@ -272,20 +272,21 @@ describe("onLanDeviceReady (phase 1)", () => {
 });
 
 describe("onCloudDataReady (phase 2)", () => {
-  it("runs the full per-device pipeline: info → LAN → Cloud defs → legacy migration → tier", async () => {
+  it("runs the full per-device pipeline: info → LAN → legacy migration → Cloud defs → tier", async () => {
+    // The move of diag.tier writes the 3.2.1 object whole under info.tier — the build after it writes today's
+    // definition; the build before it left the old labels on every upgraded installation (inventory upgrade suite)
     const device = createTestDevice();
     const rig = makeRig({ devices: [device], statesReady: false });
     onCloudDataReady(rig.adapter, device, [device]);
     await Promise.all(rig.queue);
-    expect(rig.calls).toEqual(
-      expect.arrayContaining([
-        "createInfoStates",
-        "createLanStates",
-        "createCloudStates:15",
-        "migrateLegacyDiagnostics",
-        "updateDeviceTier",
-      ]),
-    );
+    const pipeline = [
+      "createInfoStates",
+      "createLanStates",
+      "migrateLegacyDiagnostics",
+      "createCloudStates:15",
+      "updateDeviceTier",
+    ];
+    expect(rig.calls.filter(call => pipeline.includes(call))).toEqual(pipeline);
   });
 
   it("runs its build through the state manager's per-device chain (the cache build and the cloud-list build must not interleave)", async () => {
