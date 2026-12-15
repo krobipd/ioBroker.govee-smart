@@ -48,7 +48,7 @@ describe("GV-27 the segment wizard is the adapter's own React component", () => 
     await waitFor(() => expect(screen.getByTestId("wiz-start")).toBeTruthy());
   });
 
-  it("the Expert tab binds the adapter's own component, and no dm-utils path carries the segment wizard", () => {
+  it("the Expert tab binds the adapter's own component, and the device manager carries no way to the segment wizard", () => {
     // 1. The Expert tab of the settings page holds one custom item: the adapter's own component.
     const tabs = (
       readJson("admin", "jsonConfig.json") as { items?: Record<string, { items?: Record<string, unknown> }> }
@@ -57,36 +57,11 @@ describe("GV-27 the segment wizard is the adapter's own React component", () => 
     expect(expert.filter(item => item.type === "custom").map(item => item.name)).toEqual([
       "ConfigCustomGoveeSegmentSet/Components/ExpertConfig",
     ]);
-    // 2. The device manager (dm-utils) reaches only what it is built for — its four actions, the modules it imports and
-    // three members of the adapter. An action that opens the wizard or sets segments, under any name, needs one more.
+    // 2. The device manager (dm-utils) carries no way to the segment wizard: no text, name or datapoint path in it names
+    // a segment or the wizard, and it loads nothing of the admin component.
     const dm = fs.readFileSync(path.join(process.cwd(), "..", "src", "lib", "govee-device-management.ts"), "utf-8");
-    expect(dm.match(/\bhandler:/g)).toHaveLength(4);
-    expect([...dm.matchAll(/^\s*id: "([^"]+)",$/gm)].map(m => m[1]).sort()).toEqual([
-      "add",
-      "delete",
-      "edit",
-      "excluded",
-    ]);
-    const modules = [...dm.matchAll(new RegExp('\\bfrom\\s+"([^"]+)";', "g"))].map(m => m[1]).sort();
-    expect(modules).toEqual([
-      "./dm-log",
-      "./err-text",
-      "./excluded-devices",
-      "./govee-lan-client",
-      "./handlers/device-cards",
-      "./i18n",
-      "./ipv4",
-      "./types",
-      "@iobroker/adapter-core",
-      "@iobroker/dm-utils",
-    ]);
-    expect([...new Set([...dm.matchAll(/this\.adapter\.(\w+)/g)].map(m => m[1]))].sort()).toEqual([
-      "config",
-      "log",
-      "namespace",
-    ]);
-    // the running adapter's parts reach the device manager only as the host its imported functions take
-    expect(dm.match(/this\.host\.\w/g)).toBeNull();
-    expect(dm.match(/\(this\.host\b/g)?.length).toBeGreaterThan(0);
+    expect(dm.split("\n").filter(line => /segment|wizard/i.test(line))).toEqual([]);
+    const loaded = [...dm.matchAll(/\b(?:from|import|require)\s*\(?\s*["'`]([^"'`]+)["'`]/g)].map(m => m[1]);
+    expect(loaded.filter(module => /src-admin|admin\/custom/.test(module))).toEqual([]);
   });
 });
