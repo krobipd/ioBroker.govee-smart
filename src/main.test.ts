@@ -366,6 +366,7 @@ function internalOf(adapter: GoveeAdapter): {
   stateManager: {
     devicePrefix(d: GoveeDevice): string;
     markAllOffline(): Promise<string[]>;
+    markAllOfflineAtStop(): Promise<string[]>;
     writeDeviceRollup(): Promise<{ total: number; online: number }>;
     [k: string]: unknown;
   } | null;
@@ -1767,7 +1768,7 @@ describe("GoveeAdapter onReady — timers", () => {
     const { adapter } = await setupReady();
     const i = internalOf(adapter);
     const marked = vi.fn(() => Promise.resolve([] as string[]));
-    i.stateManager!.markAllOffline = marked;
+    i.stateManager!.markAllOfflineAtStop = marked;
 
     i.onUnload(() => undefined);
     await new Promise(resolve => setTimeout(resolve, 10));

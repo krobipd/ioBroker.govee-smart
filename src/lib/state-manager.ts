@@ -255,6 +255,10 @@ export class StateManager {
    * @param fresh Plain-string `common.states` map to write.
    */
   private async repairCommonStatesIfBuggy(id: string, fresh: Record<string, string>): Promise<void> {
+    // The build's object write is skipped while stopping (extendIfChanged) — and so is its repair
+    if (this.isUnloading()) {
+      return;
+    }
     const existing = await this.adapter.getObjectAsync(id).catch(() => null);
     if (!existing) {
       return;
@@ -405,15 +409,38 @@ export class StateManager {
    * scan runs and the host's one-second stop budget goes into the writes
    * themselves, which are issued in parallel for the same reason.
    *
+   * This is the start's call: once the instance is stopping it writes nothing — a start that runs on past a stop
+   * would write after the unload callback (fleet suite D4). The stop calls {@link markAllOfflineAtStop}.
+   *
    * @returns the state ids that were set to false
    */
   public async markAllOffline(): Promise<string[]> {
+    return this.markOffline((id, val) => this.writeReadOnly(id, val));
+  }
+
+  /**
+   * {@link markAllOffline} as the stop's own last words — it writes while the instance is stopping; `onUnload` awaits
+   * it before its callback.
+   *
+   * @returns the state ids that were set to false
+   */
+  public async markAllOfflineAtStop(): Promise<string[]> {
+    return this.markOffline((id, val) => this.storeReadOnly(id, val));
+  }
+
+  /**
+   * Set every online marker and the rollup offline through the given writer.
+   *
+   * @param write How a read-only state is written
+   * @returns the state ids that were set to false
+   */
+  private async markOffline(write: (id: string, val: ioBroker.StateValue) => Promise<void>): Promise<string[]> {
     const ids = await this.onlineMarkerIds();
     for (const id of ids) {
       this.resolvedOnline.set(id, false);
     }
-    await Promise.all(ids.map(id => this.storeReadOnly(id, false).catch(() => undefined)));
-    await this.clearDeviceRollup();
+    await Promise.all(ids.map(id => write(id, false).catch(() => undefined)));
+    await this.clearDeviceRollup(write);
     return ids;
   }
 
@@ -519,6 +546,11 @@ export class StateManager {
    * @param patch What `extendObject` would merge
    */
   private async extendIfChanged(id: string, patch: ioBroker.PartialObject): Promise<void> {
+    // Once the instance is stopping only the stop itself writes, and it writes no object — a build or a start that
+    // runs on past the stop would write after the unload callback (fleet suite D4)
+    if (this.isUnloading()) {
+      return;
+    }
     await extendIfChanged(this.adapter, id, patch);
   }
 
@@ -649,16 +681,18 @@ export class StateManager {
    * markers tell. `devicesTotal` deliberately STAYS: how many devices exist did not
    * change just because nobody is looking. Only touches states that already exist,
    * so a fresh install does not get a rollup it never had.
+   *
+   * @param write How a read-only state is written — the start's writer or the stop's
    */
-  public async clearDeviceRollup(): Promise<void> {
+  private async clearDeviceRollup(write: (id: string, val: ioBroker.StateValue) => Promise<void>): Promise<void> {
     // Two targeted existence checks, not a scan of the whole tree: this runs
     // inside the host's one-second stop budget. A state this run created is
     // known from the ensure cache; otherwise one object read decides.
     const exists = async (id: string): Promise<boolean> =>
       this.ensuredStates.has(id) || (await this.adapter.getObjectAsync(id).catch(() => null)) != null;
     await Promise.all([
-      exists("info.devicesOnline").then(ok => (ok ? this.storeReadOnly("info.devicesOnline", 0) : undefined)),
-      exists("info.devicesAllOnline").then(ok => (ok ? this.storeReadOnly("info.devicesAllOnline", false) : undefined)),
+      exists("info.devicesOnline").then(ok => (ok ? write("info.devicesOnline", 0) : undefined)),
+      exists("info.devicesAllOnline").then(ok => (ok ? write("info.devicesAllOnline", false) : undefined)),
     ]).catch(() => undefined);
   }
 
@@ -1993,7 +2027,9 @@ export class StateManager {
     id: string,
     spec: Pick<ioBroker.StateCommon, "name" | "type" | "role" | "def" | "desc">,
   ): Promise<void> {
-    if (this.ensuredStates.has(id)) {
+    // Not ensured while stopping: the object was not written (extendIfChanged), and the rollup's clearing asks the
+    // ensure cache whether a state exists
+    if (this.ensuredStates.has(id) || this.isUnloading()) {
       return;
     }
     // Every datapoint this builds is read-only and has no unit (audit YAGNI-3: the

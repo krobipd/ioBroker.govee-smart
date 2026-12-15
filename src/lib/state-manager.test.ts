@@ -312,6 +312,17 @@ describe("StateManager", () => {
       (sm as any).forgetPrefix("devices.h6160-0011");
       expect(Array.from((sm as any).ensuredStates as Set<string>)).toEqual(["devices.other-9999.info.name"]);
     });
+
+    it("a datapoint ensured once is not looked up again — the 20-second round ensures the rollup on every tick", async () => {
+      const { adapter, calls } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      await sm.ensureDeviceRollupStates();
+      calls.length = 0;
+
+      await sm.ensureDeviceRollupStates();
+
+      expect(calls).toEqual([]);
+    });
   });
 
   describe("markAllOffline", () => {
@@ -363,10 +374,77 @@ describe("StateManager", () => {
       await sm.writeDeviceRollup();
       calls.length = 0;
 
-      const touched = await sm.markAllOffline(); // shutdown
+      const touched = await sm.markAllOfflineAtStop(); // shutdown
 
       expect(touched.sort()).toEqual(["devices.h6160-0011.info.online", "devices.h6160-0099.info.online"]);
       expect(calls.filter(c => c.method === "getObjectViewAsync")).toHaveLength(0);
+      expect(states.get("devices.h6160-0011.info.online")?.val).toBe(false);
+      expect(states.get("info.devicesOnline")?.val).toBe(0);
+      expect(states.get("info.devicesAllOnline")?.val).toBe(false);
+    });
+  });
+
+  describe("once the instance is stopping — only the stop itself writes (fleet suite D4)", () => {
+    /**
+     * Every call that writes an object or a state.
+     *
+     * @param calls The recorded adapter calls
+     */
+    const writesIn = (calls: CallRecord[]): string[] =>
+      calls.filter(c => /^(extend|set|del)/.test(c.method)).map(c => `${c.method} ${String(c.args[0])}`);
+    /** A tree a previous run left: one device marker, the rollup with its numbers, the group marker. */
+    const previousRun = (): ReturnType<typeof createMockAdapter> => {
+      const mock = createMockAdapter();
+      const stored = (val: ioBroker.StateValue): ioBroker.State =>
+        ({ val, ack: true, ts: 0, lc: 0, from: "", q: 0 }) as never;
+      for (const id of ["devices.h6160-0011.info.online", "info.devicesOnline", "info.devicesAllOnline"]) {
+        mock.objects.set(id, { type: "state" });
+      }
+      mock.states.set("devices.h6160-0011.info.online", stored(true));
+      mock.states.set("info.devicesOnline", stored(1));
+      mock.states.set("info.devicesAllOnline", stored(true));
+      return mock;
+    };
+
+    it("a start that runs on past the stop writes nothing — no rollup object, no marker, no group folder", async () => {
+      // Inventory press installations, CI 49609489886: a stop during the start called back, the start went on and
+      // created the rollup datapoints, cleared them and created `groups.info` after the callback — writes the
+      // database never takes, as the process is gone first.
+      const { adapter, calls } = previousRun();
+      let unloading = false;
+      const sm = new StateManager(adapter as never, registry, () => unloading);
+      unloading = true;
+
+      await sm.ensureDeviceRollupStates();
+      await sm.markAllOffline();
+      await sm.createGroupsOnlineState(false);
+
+      expect(writesIn(calls)).toEqual([]);
+    });
+
+    it("a fresh install stopped during its start gets no rollup value — the skipped create leaves nothing to clear", async () => {
+      // The start's create is skipped while stopping; were the datapoints counted as created anyway, the stop would
+      // write values for datapoints that do not exist.
+      const { adapter, states } = createMockAdapter();
+      let unloading = false;
+      const sm = new StateManager(adapter as never, registry, () => unloading);
+      unloading = true;
+
+      await sm.ensureDeviceRollupStates();
+      await sm.markAllOfflineAtStop();
+
+      expect(states.has("info.devicesOnline")).toBe(false);
+      expect(states.has("info.devicesAllOnline")).toBe(false);
+    });
+
+    it("the stop's own last words still go out — every marker offline, the rollup at zero", async () => {
+      const { adapter, states } = previousRun();
+      let unloading = false;
+      const sm = new StateManager(adapter as never, registry, () => unloading);
+      unloading = true;
+
+      expect(await sm.markAllOfflineAtStop()).toEqual(["devices.h6160-0011.info.online"]);
+
       expect(states.get("devices.h6160-0011.info.online")?.val).toBe(false);
       expect(states.get("info.devicesOnline")?.val).toBe(0);
       expect(states.get("info.devicesAllOnline")?.val).toBe(false);
@@ -1267,6 +1345,33 @@ describe("StateManager", () => {
   });
 
   describe("repairCommonStatesIfBuggy (React #31 guard)", () => {
+    it("a build that runs on while the instance is stopping repairs nothing either (fleet suite D4)", async () => {
+      const { adapter, objects, calls } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry, () => true);
+      objects.set("devices.h6160-0011.scenes.light_scene", {
+        type: "state",
+        common: { name: "Scene", type: "string", role: "text", states: { 0: { en: "none" }, 9: { en: "stale" } } },
+        native: {},
+      });
+
+      await createAllStatesForTest(sm, createTestDevice(), [
+        {
+          id: "light_scene",
+          name: "Scene",
+          type: "string",
+          role: "text",
+          write: true,
+          channel: "scenes",
+          capabilityType: "devices.capabilities.dynamic_scene",
+          capabilityInstance: "lightScene",
+          states: { 0: "---", 1: "Aurora" },
+          def: "0",
+        },
+      ]);
+
+      expect(calls.filter(c => /^(extend|set|del)/.test(c.method))).toEqual([]);
+    });
+
     it("replaces a persisted buggy states map COMPLETELY — stale keys with i18n-object values must not survive", async () => {
       const { adapter, objects, calls } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);
@@ -1614,7 +1719,7 @@ describe("StateManager", () => {
       const late = calls.slice(before).filter(c => c.method.startsWith("setState"));
       expect(late).toEqual([]);
 
-      await sm.markAllOffline();
+      await sm.markAllOfflineAtStop();
       expect(states.get("groups.info.online")).toMatchObject({ val: false });
     });
 
@@ -2110,7 +2215,7 @@ describe("StateManager", () => {
       await sm.updateGroupMembersUnreachable(group, [createTestDevice({ state: { online: true } })]);
       expect(states.get("groups.basegroup-1311.info.online")).toMatchObject({ val: true });
 
-      await sm.markAllOffline();
+      await sm.markAllOfflineAtStop();
       expect(states.get("groups.basegroup-1311.info.online")).toMatchObject({ val: false });
     });
 

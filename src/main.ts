@@ -1615,7 +1615,7 @@ class GoveeAdapter extends utils.Adapter {
       ];
       if (this.stateManager) {
         // Covers the per-device markers, the group marker and the rollup.
-        writes.push(this.stateManager.markAllOffline());
+        writes.push(this.stateManager.markAllOfflineAtStop());
       }
       if (limitMemory) {
         writes.push(saveLimitMemory(utils.getAbsoluteInstanceDataDir(this), limitMemory));
