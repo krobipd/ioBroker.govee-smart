@@ -12,6 +12,7 @@ import {
   applyQuirksToStates as applyQuirksToStatesRaw,
   canonicalSyntheticId,
   classifyModeLevels,
+  cloudTemperatureInFahrenheit,
   mapCloudStateValues,
   resolveWorkModeStruct,
   buildCloudStateDefs as buildCloudStateDefsRaw,
@@ -3366,5 +3367,35 @@ describe("targetReadingsToCelsius — a /device/state target temperature in °C 
   it("leaves every other capability alone", () => {
     const other = { type: "devices.capabilities.range", instance: "brightness", state: { value: 77 } };
     expect(targetReadingsToCelsius([other] as never, true)[0]).toBe(other);
+  });
+});
+
+describe("cloudTemperatureInFahrenheit — the unit the cloud's temperature fits next to the account's reading", () => {
+  const now = 1_784_648_400_000;
+  const reading = (value: unknown): CloudStateCapability[] => [
+    { type: "devices.capabilities.property", instance: "sensorTemperature", state: { value } },
+  ];
+  const account = (celsius: number): { celsius: number; at: number; uploadRate: number } => ({
+    celsius,
+    at: now - 60_000,
+    uploadRate: 10,
+  });
+
+  it("°F where the number is the account's reading in °F (homebridge-govee #1269: tem 3050 beside 86.9)", () => {
+    expect(cloudTemperatureInFahrenheit(reading(86.9), account(30.5), now)).toBe(true);
+  });
+
+  it("not where both units read alike (−40)", () => {
+    expect(cloudTemperatureInFahrenheit(reading(-40), account(-40), now)).toBe(false);
+  });
+
+  it("not where °F fits only a little better than °C — near −40 a tenth of a degree decides nothing", () => {
+    // −39 read as °F is −39.44 °C, 0.14 from the account's −39.3; read as °C it is 0.3 away.
+    expect(cloudTemperatureInFahrenheit(reading(-39), account(-39.3), now)).toBe(false);
+  });
+
+  it("not without a number in the answer", () => {
+    expect(cloudTemperatureInFahrenheit(reading(""), account(30.5), now)).toBe(false);
+    expect(cloudTemperatureInFahrenheit([], account(30.5), now)).toBe(false);
   });
 });

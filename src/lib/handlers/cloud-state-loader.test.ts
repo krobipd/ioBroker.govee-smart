@@ -465,6 +465,67 @@ describe("a model whose platform API reports °F (catalog quirk platformTempUnit
   });
 });
 
+describe("a model without the °F quirk: the account's own reading tells the unit of the cloud's number", () => {
+  // One sensor at one moment (homebridge-govee #1269, the log of 2026-07-21, app set to °F): the account list
+  // carried `tem: 3050` (30.5 °C), the OpenAPI `sensorTemperature: 86.9` — the same reading in °F.
+  const sensor = (reference?: GoveeDevice["accountTemperature"]): GoveeDevice =>
+    createTestDevice({
+      sku: "H9998",
+      deviceId: "AA:BB:CC:DD:EE:FF:99:98",
+      type: "devices.types.thermometer",
+      lanIp: undefined,
+      channels: { lan: false, mqtt: false, cloud: true },
+      capabilities: [{ type: "devices.capabilities.property", instance: "sensorTemperature", parameters: {} }] as never,
+      accountTemperature: reference,
+    });
+  const fresh = (celsius: number): GoveeDevice["accountTemperature"] => ({
+    celsius,
+    at: Date.now() - 60_000,
+    uploadRate: 10,
+  });
+  const temperature = (value: number): CloudStateCapability => ({
+    type: "devices.capabilities.property",
+    instance: "sensorTemperature",
+    state: { value },
+  });
+  const written = async (device: GoveeDevice, value: number, registry?: DeviceRegistry): Promise<unknown> => {
+    const rig = makeRig([device], registry);
+    rig.setDeviceState(() => Promise.resolve([temperature(value)]));
+    await loadCloudStates(rig.adapter);
+    return rig.writes.find(w => w.id.endsWith(".temperature"))?.val;
+  };
+
+  it("a number that is the account's reading in °F is written in °C", async () => {
+    expect(await written(sensor(fresh(30.5)), 86.9)).toBe(30.5);
+  });
+
+  it("a number that is the account's reading in °C stays as it is", async () => {
+    expect(await written(sensor(fresh(30.5)), 30.5)).toBe(30.5);
+  });
+
+  it("before the account list has answered (the start read) the number stays as it is", async () => {
+    expect(await written(sensor(), 86.9)).toBe(86.9);
+  });
+
+  it("an account reading older than its sensor's upload window decides nothing", async () => {
+    const stale = { celsius: 30.5, at: Date.now() - 2 * 60 * 60_000, uploadRate: 10 };
+    expect(await written(sensor(stale), 86.9)).toBe(86.9);
+  });
+
+  it("a number that fits the account's reading in neither unit decides nothing", async () => {
+    expect(await written(sensor(fresh(10)), 86.9)).toBe(86.9);
+  });
+
+  it("a model with the quirk keeps the catalogue's conversion whatever the account's reading says (GV-11)", async () => {
+    const catalog = new DeviceRegistry({
+      data: {
+        devices: { H9998: { name: "Sensor", type: "sensor", status: "seed", quirks: { platformTempUnit: "F" } } },
+      },
+    });
+    expect(await written(sensor(fresh(21.5)), 21.5, catalog)).toBe(-5.8);
+  });
+});
+
 describe("a reading of a capability the catalog marks as ignored (quirk ignoredCloudCapabilities, audit C-O3)", () => {
   // homebridge-govee lib/utils/device-capabilities.js: on the H8120 "the
   // OpenAPI colorRgb write is accepted but does nothing on this model" — the

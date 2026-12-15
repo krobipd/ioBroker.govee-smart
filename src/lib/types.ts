@@ -343,6 +343,16 @@ export interface SnapshotPackets {
   cmds: string[][];
 }
 
+/** One temperature reading of the account list (App API) — see `GoveeDevice.accountTemperature`. */
+export interface AccountTemperature {
+  /** The reading in °C (`lastData.tem` / 100) */
+  celsius: number;
+  /** Govee's measurement time (`lastData.lastTime`, ms epoch) */
+  at: number;
+  /** The sensor's upload interval in minutes (`settings.uploadRate`) — how long the reading stays current */
+  uploadRate?: number;
+}
+
 /** Unified device representation used by device-manager */
 export interface GoveeDevice {
   /** Product model (e.g. H6160) */
@@ -507,6 +517,12 @@ export interface GoveeDevice {
    * reachability device for anything behind it (2026-09-03).
    */
   gatewayDeviceId?: string;
+  /**
+   * The account list's last temperature of this device (App API `lastData.tem`, always hundredths of °C) with
+   * Govee's measurement time — the yardstick for the unit of the OpenAPI's `sensorTemperature`, which carries
+   * none (`cloudTemperatureInFahrenheit`). In memory only.
+   */
+  accountTemperature?: AccountTemperature;
   /**
    * Timestamp (ms) when device last replied to a LAN-direct probe (multicast
    * discovery or unicast devStatus). Only set by the LAN-Discovery / LAN-Status

@@ -76,6 +76,8 @@ export function snapshotPacketsFromCache(raw: unknown): SnapshotPackets[] | unde
  * - `lastReachabilityRefreshAt`, `lastLanStatusAt`, `lastLanStatusAskedAt` —
  *   attempt stamps; a restart allows one immediate attempt (they were written
  *   to the cache until 3.0.1 although their documentation said otherwise)
+ * - `accountTemperature` — the account list's reading of this session, the
+ *   yardstick for the cloud temperature's unit; a saved one would be stale
  */
 export const RUNTIME_ONLY_KEYS = [
   "state",
@@ -89,6 +91,7 @@ export const RUNTIME_ONLY_KEYS = [
   "unconfirmedSince",
   "lastLanStatusAt",
   "lastLanStatusAskedAt",
+  "accountTemperature",
 ] as const satisfies readonly (keyof GoveeDevice)[];
 
 /** One of {@link RUNTIME_ONLY_KEYS}. */
@@ -168,6 +171,7 @@ export function mergeCachedIntoLive(live: GoveeDevice, cached: CachedDeviceData)
     unconfirmedSince: live.unconfirmedSince,
     lastLanStatusAt: live.lastLanStatusAt,
     lastLanStatusAskedAt: live.lastLanStatusAskedAt,
+    accountTemperature: live.accountTemperature,
   };
   Object.assign(live, restored, kept, {
     name: restored.name || live.name,

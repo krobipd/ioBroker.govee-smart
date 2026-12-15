@@ -119,6 +119,18 @@ describe("cache.cachedToGoveeDevice / goveeDeviceToCached", () => {
       expect(restored.lastLanStatusAt).toBe(undefined);
     });
 
+    it("the account's temperature reading stays in memory — saved never, restored never, kept by a merge", () => {
+      const reading = { celsius: 30.5, at: 1_784_648_336_649, uploadRate: 10 };
+      const cached = goveeDeviceToCached({ ...makeFullDevice(), accountTemperature: reading });
+      expect(cached).not.toHaveProperty("accountTemperature");
+      expect(cachedToGoveeDevice({ ...cached, accountTemperature: reading } as never).accountTemperature).toBe(
+        undefined,
+      );
+      const live = { ...makeFullDevice(), accountTemperature: reading };
+      mergeCachedIntoLive(live, cached);
+      expect(live.accountTemperature).toEqual(reading);
+    });
+
     it("a cache entry merged into a LAN-found light brings every persisted field and keeps the live ones (M4, 3.1.0)", () => {
       const entry = {
         ...goveeDeviceToCached(makeFullDevice()),

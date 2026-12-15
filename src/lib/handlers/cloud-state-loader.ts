@@ -4,6 +4,7 @@ import {
   planCloudCapabilityWrites,
   withCloudColorMode,
   platformReadingsToCelsius,
+  cloudTemperatureInFahrenheit,
   targetReadingsToCelsius,
   targetTemperatureInFahrenheit,
   ignoredCloudCapabilities,
@@ -119,10 +120,13 @@ export async function writeCloudStateValues(
   const ignored = ignoredCloudCapabilities(device.sku, adapter.deviceRegistry);
   const kept = caps.filter(c => !ignored.has(c.instance));
   const platformFahrenheit = adapter.deviceRegistry.getQuirks(device.sku)?.platformTempUnit === "F";
+  // A model without the quirk: the account's own reading of the device shows which unit Govee answered in.
+  const sensorFahrenheit =
+    platformFahrenheit || cloudTemperatureInFahrenheit(kept, device.accountTemperature, Date.now());
   // The target temperature too (GV-11): in °F where Govee says so, or the model's catalog entry does.
   const targetCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
   const readings = targetReadingsToCelsius(
-    platformFahrenheit ? platformReadingsToCelsius(kept) : kept,
+    sensorFahrenheit ? platformReadingsToCelsius(kept) : kept,
     targetTemperatureInFahrenheit(targetCap, platformFahrenheit),
   );
   // One capability can carry two datapoints (work_mode → mode + level),

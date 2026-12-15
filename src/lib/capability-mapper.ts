@@ -1,6 +1,7 @@
 import {
   capMatchesControl,
   deviceLabel,
+  type AccountTemperature,
   errText,
   type CapabilityField,
   type CapabilityOption,
@@ -14,6 +15,7 @@ import { buildUniqueLabelMap } from "./dropdown-labels";
 import { rgbToHex } from "./color";
 import { colorModeOf } from "./color-mode";
 import type { DeviceRegistry } from "./device-registry";
+import { isSensorDataFresh } from "./device-manager/mapping";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE, isAppGroup } from "./govee-constants";
 import { resolveLabel, tDesc, tName, type I18nKey } from "./i18n";
 import { optionLabel } from "./value-labels";
@@ -1862,6 +1864,42 @@ export function platformReadingsToCelsius(caps: CloudStateCapability[]): CloudSt
     }
     return { ...cap, state: { value: fahrenheitToCelsius(f) } };
   });
+}
+
+/** How much better one unit must fit than the other (°C) — homebridge-govee's margin (v11.30.0, #1269). */
+const UNIT_FIT_MARGIN_C = 0.5;
+/**
+ * How far the fitting unit may still lie from the account's reading (°C). Both numbers are Govee's last measurement
+ * of the same sensor; one that is further off is another measurement and proves no unit.
+ */
+const UNIT_FIT_TOLERANCE_C = 2;
+
+/**
+ * Whether a `/device/state` temperature came in °F, judged against the account list's reading of the same device,
+ * which is always °C. Govee's OpenAPI sends `sensorTemperature` in a unit it does not name (homebridge-govee #1269:
+ * `tem: 3050` beside `86.9` at the same moment). °F only when that reading is current, the number fits it in °F
+ * and clearly worse in °C; otherwise the number keeps its unit (GV-11: °C unless the catalogue says °F).
+ *
+ * @param caps      One `/device/state` answer
+ * @param reference The account's reading of the device, if the account list carried one
+ * @param now       Current time (ms epoch)
+ */
+export function cloudTemperatureInFahrenheit(
+  caps: CloudStateCapability[],
+  reference: AccountTemperature | undefined,
+  now: number,
+): boolean {
+  if (!reference || !isSensorDataFresh(reference.at, reference.uploadRate, now)) {
+    return false;
+  }
+  const cap = caps.find(c => c?.type === "devices.capabilities.property" && c.instance === "sensorTemperature");
+  const value = coerceNum(cap?.state?.value);
+  if (value === null) {
+    return false;
+  }
+  const asCelsius = Math.abs(value - reference.celsius);
+  const asFahrenheit = Math.abs(((value - 32) * 5) / 9 - reference.celsius);
+  return asFahrenheit <= UNIT_FIT_TOLERANCE_C && asFahrenheit + UNIT_FIT_MARGIN_C < asCelsius;
 }
 
 /**

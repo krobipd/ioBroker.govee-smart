@@ -2430,6 +2430,24 @@ export class DeviceManager {
       if (typeof gwId === "string" && gwId && device.gatewayDeviceId !== gwId) {
         device.gatewayDeviceId = gwId;
       }
+      // The account's temperature, always °C, with Govee's own measurement time — the yardstick for the unit of the
+      // OpenAPI's number, which carries none (homebridge-govee #1269). Only with that time: the poll's clock would
+      // make a months-old reading look current (#18 carried one from February in June).
+      const last = entry.lastData;
+      if (
+        typeof last?.tem === "number" &&
+        Number.isFinite(last.tem) &&
+        typeof last.lastTime === "number" &&
+        Number.isFinite(last.lastTime) &&
+        last.lastTime > 0
+      ) {
+        const uploadRate = entry.settings?.uploadRate;
+        device.accountTemperature = {
+          celsius: last.tem / 100,
+          at: last.lastTime,
+          uploadRate: typeof uploadRate === "number" && Number.isFinite(uploadRate) ? uploadRate : undefined,
+        };
+      }
       const hasHumidityCap = device.capabilities.some(c => c.instance === "sensorHumidity");
       const caps = buildCapabilitiesFromAppEntryHelper(entry, Date.now(), hasHumidityCap);
       if (caps.length === 0) {

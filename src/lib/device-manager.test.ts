@@ -3476,6 +3476,40 @@ describe("DeviceManager — loadFromCache merge", () => {
       expect(dev.state.online).toBe(false); // stale readings → genuinely offline
     });
 
+    it("keeps the account's temperature with its measurement time — the yardstick for the unit of the cloud's number", async () => {
+      const dm2 = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+      dm2.handleLanDiscovery({ ip: "192.168.1.53", device: "AABBCCDDEEFF110B", sku: "H5109" });
+      const dev = dm2.getDevices()[0];
+      dev.type = "devices.types.thermometer";
+      const lastTime = Date.now() - 60_000;
+      const entry = (lastData: AppDeviceEntry["lastData"]): AppDeviceEntry => ({
+        sku: "H5109",
+        device: "AABBCCDDEEFF110B",
+        deviceName: "Pool",
+        lastData,
+        settings: { uploadRate: 10 },
+      });
+      dm2.setApiClient(makeApiMock({ entries: [entry({ online: true, tem: 3050, lastTime })] }) as never);
+      await dm2.pollAppApi();
+      expect(dev.accountTemperature).toEqual({ celsius: 30.5, at: lastTime, uploadRate: 10 });
+    });
+
+    it("a reading without its measurement time is no yardstick — the poll's own time never stands in for it", async () => {
+      const dm2 = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+      dm2.handleLanDiscovery({ ip: "192.168.1.54", device: "AABBCCDDEEFF110C", sku: "H5109" });
+      const dev = dm2.getDevices()[0];
+      dev.type = "devices.types.thermometer";
+      dm2.setApiClient(
+        makeApiMock({
+          entries: [
+            { sku: "H5109", device: "AABBCCDDEEFF110C", deviceName: "Pool", lastData: { online: true, tem: 3050 } },
+          ],
+        }) as never,
+      );
+      await dm2.pollAppApi();
+      expect(dev.accountTemperature).toBeUndefined();
+    });
+
     it("returns 0 on fetch error and does not throw", async () => {
       const dm2 = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
       // device must need App-API for fetch to be attempted

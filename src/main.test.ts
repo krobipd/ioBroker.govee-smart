@@ -2123,10 +2123,10 @@ describe("GoveeAdapter — message handling", () => {
     expect((reply.add[0].indicators as Array<{ id: string }>).map(badge => badge.id)).toEqual(["way-lan"]);
   });
 
-  it("deleting a card over the REAL host takes the device's tree, keeps it excluded on disk and says so once", async () => {
+  it("deleting a card over the REAL host takes the device's tree, keeps it excluded on disk and says so once — its LAN reply asks nothing", async () => {
     // The delete reads the exclusion list, both managers and the log through `buildHost()` — the same trap as the
     // cards: a reader missing there would only throw when a user deletes.
-    const { adapter } = await setupReady();
+    const { adapter, f } = await setupReady();
     const i = internalOf(adapter);
     const lamp = makeDevice({ sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11", name: "Desk", lanIp: "10.0.0.5" });
     (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6172_aabbccddee11", lamp);
@@ -2162,6 +2162,12 @@ describe("GoveeAdapter — message handling", () => {
     expect(i.log.info.mock.calls.flat().filter(line => String(line).includes("Desk"))).toEqual([
       expect.stringMatching(/^Device Desk \(H6172\) deleted — removed \d+ datapoint\(s\)$/),
     ]);
+    // the deleted light still answers the search: it is neither bound nor asked for its status
+    f.lan.requestStatus.mockClear();
+    const onDiscovery = f.lan.startArgs[0] as (d: { ip: string; device: string; sku: string }) => void;
+    onDiscovery({ ip: "10.0.0.5", device: "AA:BB:CC:DD:EE:11", sku: "H6172" });
+    expect(f.lan.requestStatus).not.toHaveBeenCalled();
+    expect(i.deviceManager!.getDevices()).toEqual([]);
   });
 
   it("a restart hands the LAN search its mode and every entered address before it starts", async () => {
