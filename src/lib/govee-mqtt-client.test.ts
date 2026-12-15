@@ -701,9 +701,11 @@ describe("GoveeMqttClient", () => {
         () => {},
       );
       (first.client as unknown as { client: { connected: boolean } }).client.connected = true;
-      for (let i = 0; i < max; i++) {
+      // the CONNECT holds one place of the window from the moment the client is made — mqtt.js writes it there
+      for (let i = 0; i < max - 1; i++) {
         expect(first.client.publishCommand("GD/x", "turn", { val: i % 2 })).toBe(true);
       }
+      expect(first.client.publishCommand("GD/x", "turn", { val: 1 })).toBe(false);
       const memory = first.client.limitMemory();
       const second = connectedClient();
       second.client.rememberLimits(memory);

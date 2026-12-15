@@ -272,7 +272,8 @@ export abstract class ReconnectingMqttClient {
    * two reconnect loops side by side would each log in.
    *
    * Every packet the client writes counts in the broker's write window (`packetsend`; a publish counts where it is sent,
-   * see {@link countWrite}), and mqtt.js's keepalive ping waits for room like any other write — mqtt.js sends it on its
+   * see {@link countWrite}, the CONNECT where the client is made — mqtt.js writes it before a listener can be attached),
+   * and mqtt.js's keepalive ping waits for room like any other write — mqtt.js sends it on its
    * own clock, not after the last write, so it could otherwise land right behind a publish. The wait stays within the
    * write window (seconds), well inside the half keepalive mqtt.js gives the answer.
    *
@@ -289,6 +290,10 @@ export abstract class ReconnectingMqttClient {
     this.releaseClient();
     if (limits) {
       this.gate.count(limits.connection, limits.host);
+      // mqtt.js writes CONNECT inside its constructor (5.18 `client.js` `connect()` → `_writePacket(connectPacket)`),
+      // before any listener can be attached — it counts here, as it leaves; until then the SUBSCRIBE after CONNACK went
+      // out at once, CONNECT and SUBSCRIBE 10 ms apart at a lowered maximum of 1 in 15 s (inventory press, CI 49609489886)
+      this.gate.count(limits.writes, limits.host);
     }
     const client = connectFn(url, {
       ...opts,
@@ -298,7 +303,9 @@ export abstract class ReconnectingMqttClient {
     this.ownListeners = new Map(client.eventNames().map(name => [name, new Set<unknown>(client.listeners(name))]));
     if (limits) {
       client.on("packetsend", packet => {
-        if (packet.cmd !== "publish") {
+        // a publish counts where it is sent (countWrite), the CONNECT where the client is made — told of here as well, it
+        // does not count twice
+        if (packet.cmd !== "publish" && packet.cmd !== "connect") {
           this.gate.count(limits.writes, limits.host);
         }
       });

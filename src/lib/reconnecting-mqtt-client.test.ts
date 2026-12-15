@@ -182,18 +182,21 @@ describe("ReconnectingMqttClient base scaffolding", () => {
       };
     }
 
-    /** mqtt.js as far as the gate sees it: CONNECT after the socket, `packetsend` for every packet, its own ping. */
+    /**
+     * mqtt.js as far as the gate sees it: CONNECT written inside the constructor — mqtt.js 5.18 `client.js` `connect()`
+     * calls `_writePacket(connectPacket)` before the constructor returns, so no listener attached afterwards hears its
+     * `packetsend` (the inventory's press, installation 24 of CI 49609489886: CONNECT and SUBSCRIBE 10 ms apart at a
+     * lowered maximum of 1 in 15 s) —, CONNACK when the socket is up, `packetsend` for every packet, its own ping.
+     */
     class FakeMqtt extends EventEmitter {
       connected = false;
       constructor(private readonly sent: number[]) {
         super();
+        this.write("connect");
         setTimeout(() => {
-          this.write("connect");
-          setTimeout(() => {
-            this.connected = true;
-            this.emit("connect");
-          }, 20);
-        }, 50);
+          this.connected = true;
+          this.emit("connect");
+        }, 70);
       }
       private write(cmd: string): void {
         this.sent.push(Date.now());
