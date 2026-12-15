@@ -1586,6 +1586,9 @@ class GoveeAdapter extends utils.Adapter {
       this.mqttClient?.disconnect();
       this.openapiMqttClient?.disconnect();
       this.rateLimiter?.stop();
+      // No request leaves after its windows went to the next process — the stop above sets off late loads (the
+      // broker going down), and one let out now is a call the next process never counts
+      this.callGate.close();
       // Every limiter's windows for the next process — a limiter this run never built hands on what it was given
       const limitMemory: LimitMemory | undefined = this.limitMemory && {
         limiter: this.rateLimiter?.memory() ?? this.limitMemory.limiter,

@@ -1467,7 +1467,9 @@ describe("GoveeAdapter onReady — timers", () => {
     f.lan.limitMemory.mockReturnValue(lane(3));
     f.mqtt.limitMemory.mockReturnValue(lane(4));
     f.openapi.limitMemory.mockReturnValue(lane(5));
-    vi.spyOn((i as unknown as { callGate: { memory: () => unknown } }).callGate, "memory").mockReturnValue(lane(2));
+    const callGate = (i as unknown as { callGate: { memory: () => unknown; close: () => void } }).callGate;
+    const gateMemory = vi.spyOn(callGate, "memory").mockReturnValue(lane(2));
+    const gateClose = vi.spyOn(callGate, "close");
     const file = pathReal.join(currentDataDir(), "rate-limits.json");
     let onDiskAtCallback: unknown;
     await new Promise<void>(resolve => {
@@ -1477,6 +1479,8 @@ describe("GoveeAdapter onReady — timers", () => {
       });
     });
     expect(f.limiter.memory.mock.invocationCallOrder[0]).toBeGreaterThan(f.limiter.stop.mock.invocationCallOrder[0]);
+    // the gate is closed before its windows are taken: no request leaves that the next process would not count
+    expect(gateMemory.mock.invocationCallOrder[0]).toBeGreaterThan(gateClose.mock.invocationCallOrder[0]);
     expect(onDiskAtCallback).toEqual({
       limiter: lane(1),
       gate: lane(2),

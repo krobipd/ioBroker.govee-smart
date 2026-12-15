@@ -370,8 +370,10 @@ export class RateLimiter {
     priority = 0,
     budget?: DeviceBudget,
   ): Promise<boolean> {
-    // A full long window refuses in enqueue — its wait is hours, so it never runs here
-    if (this.waitFor(lane, budget) === 0) {
+    // A full long window refuses in enqueue — its wait is hours, so it never runs here; neither does a call after stop(),
+    // which enqueue refuses too: the unload takes the windows for the next process right after the stop, and a call it
+    // let through then (a state load the unload itself set off) is one the next process never hears of
+    if (!this.stopped && this.waitFor(lane, budget) === 0) {
       await this.runSpent(execute, this.spend(lane, budget));
       return true;
     }
@@ -448,8 +450,8 @@ export class RateLimiter {
     priority = 0,
     budget?: DeviceBudget,
   ): Promise<void> {
-    // A full long window refuses in enqueue, which rejects this promise with the reason
-    if (this.waitFor(lane, budget) === 0) {
+    // A full long window refuses in enqueue, which rejects this promise with the reason — and so does a stopped limiter
+    if (!this.stopped && this.waitFor(lane, budget) === 0) {
       await this.runSpent(execute, this.spend(lane, budget));
       return;
     }

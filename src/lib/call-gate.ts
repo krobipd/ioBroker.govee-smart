@@ -41,6 +41,8 @@ export class CallGate {
   private readonly heldUntil = new Map<string, number>();
   /** Admissions waiting for an open request to end — the slot they need frees only after that. */
   private waiting: Array<() => void> = [];
+  /** Set by {@link close}: the windows went to the next process, nothing is admitted any more. */
+  private closed = false;
 
   /**
    * @param delay The adapter's cancellable delay (`TimerAdapter.delay`)
@@ -172,6 +174,9 @@ export class CallGate {
   async admit(call: LimitedCall): Promise<() => void> {
     const windows = this.windowsOf(counterpartsFor(call), call.host, c => deviceOf(call, c.match));
     for (;;) {
+      if (this.closed) {
+        throw new Error("Call gate closed — the instance is stopping");
+      }
       const end = this.take(windows);
       if (end) {
         return end;
@@ -216,6 +221,19 @@ export class CallGate {
         end();
       }
     };
+  }
+
+  /**
+   * The instance is stopping: from now on no request is admitted, also none that is waiting — its windows go to the
+   * next process ({@link memory}), and a request let out after that is one the next process would never count.
+   */
+  close(): void {
+    this.closed = true;
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const wake of waiting) {
+      wake();
+    }
   }
 
   /**

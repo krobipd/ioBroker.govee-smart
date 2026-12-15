@@ -180,6 +180,35 @@ describe("CallGate — requests: every counterpart they belong to, held until th
     expect(waited).toEqual([60_000]);
   });
 
+  // onUnload hands the gate's windows to the next process; a request let out after that is one the next process never
+  // hears of — five state reads went out 20 ms after the stop, and the next process read the same lights again: four
+  // device reads within 60 s at a lowered maximum of three (inventory press, installation 25, CI 49609489886)
+  it("a closed gate lets no request out — neither a new one nor one that was waiting when it closed", async () => {
+    const { gate } = waitingGate();
+    const request = vi.mocked(httpsRequest);
+    request.mockReset();
+    const answers: Array<() => void> = [];
+    request.mockImplementation(
+      () => new Promise(resolve => answers.push(() => resolve({ value: null, statusCode: 200 }))),
+    );
+    const lookup = (): Promise<unknown> =>
+      gate.https()({ method: "GET", url: "https://itunes.apple.com/lookup", headers: {} });
+    const a = lookup();
+    const b = lookup();
+    const waiting = lookup(); // the App Store lookup: 2 per 60 s — the third waits for an answer
+    await flush();
+    gate.close();
+    const memory = gate.memory();
+    await expect(lookup()).rejects.toThrow(/closed/);
+    await expect(waiting).rejects.toThrow(/closed/); // also while no answer frees a place
+    answers[0]();
+    answers[1]();
+    await a;
+    await b;
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(Object.keys(gate.memory())).toEqual(Object.keys(memory));
+  });
+
   it("a restart within a window: a gate that remembers holds the calls the previous process made", async () => {
     const before = waitingGate();
     const request = vi.mocked(httpsRequest);

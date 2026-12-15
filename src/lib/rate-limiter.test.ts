@@ -706,6 +706,27 @@ describe("RateLimiter — calls after stop()", () => {
     expect(ran).toBe(0);
     expect(rl.getUsageSnapshot().queueLength).toBe(0);
   });
+
+  // onUnload stops the limiter and takes its memory for the next process in the same step; a state load the unload
+  // itself set off (the broker going down) still found room in its windows and went out — five state reads 20 ms after
+  // the stop, unknown to the next process, which read the same lights again: four device reads within 60 s at a
+  // lowered maximum of three (inventory press, installation 25, CI 49609489886)
+  it("a call after stop() never runs, also when its windows have room — the next process would not know of it", async () => {
+    const { rl } = bench(limitsOf(5, 100));
+    rl.stop();
+    const memory = rl.memory();
+    let ran = 0;
+    const call = (): Promise<void> => {
+      ran++;
+      return Promise.resolve();
+    };
+    expect(await rl.tryExecute(call, { kind: "device-read", deviceKey: "H6199:AA:BB" })).toBe(false);
+    await expect(rl.executeTracked(call, { kind: "device-read", deviceKey: "H6199:AA:BB" }, 2)).rejects.toThrow(
+      "stopped",
+    );
+    expect(ran).toBe(0);
+    expect(rl.memory()).toEqual(memory);
+  });
 });
 
 describe("RateLimiter — lanes per Govee actor, the windows api-limits.json declares (issue #46, GV-08)", () => {
