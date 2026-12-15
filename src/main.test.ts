@@ -76,6 +76,8 @@ vi.mock("@iobroker/adapter-core", () => {
       ),
     ) as { silly: Mock; debug: Mock; info: Mock; warn: Mock; error: Mock };
     public namespace = "govee-smart.0";
+    /** adapter-core sets it from the options — the scope of the adapter's notifications. */
+    public name = "govee-smart";
     public adapterDir = "/tmp/govee-adapter";
     public version = "2.25.0";
     public config: Record<string, unknown> = {};
@@ -900,6 +902,38 @@ describe("GoveeAdapter onReady — channel wiring", () => {
     expect(i.log.error).toHaveBeenCalledWith("Start failed: socket exploded");
     expect(i.unloading).toBe(true);
     expect((adapter as unknown as { terminate: Mock }).terminate).toHaveBeenCalledWith("socket exploded", 6);
+  });
+
+  it("a light search mode no setting offers ends the start as a settings error: one error line, a notification, exit code 11", async () => {
+    const { adapter, f } = setup({ discovery: "often" });
+    const i = internalOf(adapter);
+    const errors: string[] = [];
+    i.log.error.mockImplementation((m: string) => void errors.push(m));
+    await i.onReady();
+    const text = 'The light search mode "often" is unknown — choose one under "Find lights" in the adapter settings';
+    expect(errors).toEqual([`Settings: ${text}`]);
+    expect((adapter as unknown as { registerNotification: Mock }).registerNotification).toHaveBeenCalledWith(
+      "govee-smart",
+      "userActionRequired",
+      text,
+    );
+    expect((adapter as unknown as { terminate: Mock }).terminate).toHaveBeenCalledWith(text, 11);
+    expect(f.lan.start).not.toHaveBeenCalled();
+  });
+
+  it("every mode the settings offer starts, and an instance without the key searches in the default mode", async () => {
+    for (const discovery of ["mixed", "manual", "search", undefined]) {
+      const { adapter, f } = await setupReady(discovery === undefined ? {} : { discovery });
+      expect((adapter as unknown as { terminate: Mock }).terminate, String(discovery)).not.toHaveBeenCalled();
+      const notify = (adapter as unknown as { registerNotification: Mock }).registerNotification;
+      expect(notify, String(discovery)).not.toHaveBeenCalledWith(
+        "govee-smart",
+        "userActionRequired",
+        expect.anything(),
+      );
+      expect(f.lan.setDiscovery, String(discovery)).toHaveBeenCalledWith(discovery ?? "mixed");
+      expect(f.lan.start, String(discovery)).toHaveBeenCalled();
+    }
   });
 });
 

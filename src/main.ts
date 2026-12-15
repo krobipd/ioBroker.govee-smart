@@ -4,7 +4,7 @@ import * as path from "node:path";
 import { ActionableProblems } from "./lib/actionable-problems";
 import { DeviceRegistry } from "./lib/device-registry";
 import { ExcludedDevices } from "./lib/excluded-devices";
-import { failStart } from "./lib/start-failure";
+import { failStart, SettingsError } from "./lib/start-failure";
 import { GoveeDeviceManagement } from "./lib/govee-device-management";
 import type * as deviceCards from "./lib/handlers/device-cards";
 import { brokerStatusRequester, DeviceManager } from "./lib/device-manager";
@@ -14,7 +14,7 @@ import { CallGate } from "./lib/call-gate";
 import type { HttpsRequestFn } from "./lib/http-client";
 import { carriesAddress, chosenAddress } from "./lib/network-address";
 import { GoveeCloudClient } from "./lib/govee-cloud-client";
-import { GoveeLanClient, discoveryModeOf } from "./lib/govee-lan-client";
+import { GoveeLanClient, discoveryModeOf, unknownDiscoveryMode } from "./lib/govee-lan-client";
 import { GoveeMqttClient, LoginWindow } from "./lib/govee-mqtt-client";
 import { GoveeOpenapiMqttClient } from "./lib/govee-openapi-mqtt-client";
 import { LocalSnapshotStore } from "./lib/local-snapshots";
@@ -642,6 +642,13 @@ class GoveeAdapter extends utils.Adapter {
     // only creates instanceObjects that are missing.
     await this.ensureManifestObjects();
     const config = this.config;
+    // A search mode no setting offers: the adapter cannot know where to look for lights — a settings error of the
+    // fleet's start-failure standard, before the first request goes out. Without the key it is the default mode.
+    if (unknownDiscoveryMode(config.discovery)) {
+      throw new SettingsError(
+        `The light search mode "${String(config.discovery)}" is unknown — choose one under "Find lights" in the adapter settings`,
+      );
+    }
     const chosen = chosenAddress(config.bind);
     this.localAddress = chosen !== undefined && carriesAddress(chosen, "IPv4") ? chosen : undefined;
 

@@ -1,5 +1,11 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { DISCOVERY_MODES, discoveryModeOf, GoveeLanClient, interfaceBroadcasts } from "./govee-lan-client";
+import {
+  DISCOVERY_MODES,
+  discoveryModeOf,
+  GoveeLanClient,
+  interfaceBroadcasts,
+  unknownDiscoveryMode,
+} from "./govee-lan-client";
 import { localNets } from "./network-address";
 import {
   buildDiyPackets,
@@ -1058,6 +1064,19 @@ describe("GoveeLanClient — where the search goes and the direct question (yama
     expect(discoveryModeOf(undefined)).toBe("mixed");
     expect(discoveryModeOf("never")).toBe("mixed");
     expect(discoveryModeOf(1)).toBe("mixed");
+  });
+
+  it("a value no setting offers is unknown — the modes and a missing key are not", () => {
+    expect(DISCOVERY_MODES.map(unknownDiscoveryMode)).toEqual([false, false, false]);
+    expect(unknownDiscoveryMode(undefined)).toBe(false);
+    expect(["never", "", "Mixed", 1, null, ["mixed"]].map(unknownDiscoveryMode)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it("mixed asks today's targets first, then the account's address and the entered one", () => {

@@ -51,6 +51,16 @@ export function discoveryModeOf(value: unknown): DiscoveryMode {
 }
 
 /**
+ * Whether a setting names a mode no setting offers — a value that is there and none of {@link DISCOVERY_MODES}. An
+ * instance without the key searches in the default mode ({@link discoveryModeOf}); such a value is a settings error.
+ *
+ * @param value `native.discovery`
+ */
+export function unknownDiscoveryMode(value: unknown): boolean {
+  return value !== undefined && !DISCOVERY_MODES.some(mode => mode === value);
+}
+
+/**
  * What one address said when it was asked directly ({@link GoveeLanClient.probe}): the light that answered, nothing in
  * time, a refusal of the LAN limit, or no LAN channel to hear an answer.
  */

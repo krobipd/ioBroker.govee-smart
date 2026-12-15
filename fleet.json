@@ -64,14 +64,15 @@
     "validate-devices": "devices.json is the device catalog the adapter ships: its schema, statuses and quirk fields are validated on every push (npm run validate-devices), a broken entry would break every installation's quirk loading"
   },
   "suites": {
-    "_comment": "What the fleet suites (test/fleet-suites.js, round 124) need to know about govee-smart: the connection test is the account card's login probe; the fixture hooks of test/inventory.js honour INVENTORY_RENAME (first device renamed in the account list), INVENTORY_REJECT_LOGIN (Govee's answer to a wrong password) and INVENTORY_DROP_DEVICE (the LAN light answers nothing, it stays in the account list).",
+    "_comment": "What the fleet suites (test/fleet-suites.js, round 124) need to know about govee-smart: the connection test is the account card's login probe; the fixture hooks of test/inventory.js honour INVENTORY_RENAME (first device renamed in the account list), INVENTORY_REJECT_LOGIN (Govee's answer to a wrong password) and INVENTORY_DROP_DEVICE (the LAN light answers nothing, it stays in the account list). invalidSettings is a light search mode no setting offers: the start ends as a settings error (main.ts prepareInstance, unknownDiscoveryMode).",
     "connectionTest": { "command": "mqttAuth", "message": { "action": "test" }, "spacingMs": 30000 },
     "groupSwitches": {
       "none": "no admin setting adds or removes a group of datapoints"
     },
     "rename": true,
     "rejectLogin": true,
-    "dropDevice": true
+    "dropDevice": true,
+    "invalidSettings": { "discovery": "often" }
   },
   "_fixtureLimits": "Every limit the inventory fixture reports for a datapoint (D16): brightness, colour temperature, humidity, target temperature, fan level, music sensitivity and each segment's brightness.",
   "fixtureLimits": [
