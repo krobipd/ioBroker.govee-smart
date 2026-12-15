@@ -288,18 +288,25 @@ export abstract class ReconnectingMqttClient {
       return false;
     }
     this.releaseClient();
-    if (limits) {
-      this.gate.count(limits.connection, limits.host);
-      // mqtt.js writes CONNECT inside its constructor (5.18 `client.js` `connect()` → `_writePacket(connectPacket)`),
-      // before any listener can be attached — it counts here, as it leaves; until then the SUBSCRIBE after CONNACK went
-      // out at once, CONNECT and SUBSCRIBE 10 ms apart at a lowered maximum of 1 in 15 s (inventory press, CI 49609489886)
-      this.gate.count(limits.writes, limits.host);
+    let client: MqttClient;
+    try {
+      client = connectFn(url, {
+        ...opts,
+        ...(this.localAddress ? { localAddress: this.localAddress } : {}),
+        reconnectPeriod: 0,
+      });
+    } finally {
+      if (limits) {
+        // mqtt.js opens the socket and writes CONNECT inside its constructor (5.18 `client.js` `connect()` →
+        // `streamBuilder`, then `_writePacket(connectPacket)`), before any listener can be attached — both count once it
+        // returned, in the same synchronous step, so the stamp never lies before the moment they left. Uncounted, the
+        // SUBSCRIBE after CONNACK went out at once (CONNECT and SUBSCRIBE 10 ms apart at a lowered maximum of 1 in 15 s,
+        // inventory press, CI 49609489886); stamped before the constructor, the windows freed as much early as opening
+        // the TLS socket took (the SUBSCRIBE 15 s after the stamp, less than 15 s after the CONNECT, CI 49648834001)
+        this.gate.count(limits.connection, limits.host);
+        this.gate.count(limits.writes, limits.host);
+      }
     }
-    const client = connectFn(url, {
-      ...opts,
-      ...(this.localAddress ? { localAddress: this.localAddress } : {}),
-      reconnectPeriod: 0,
-    });
     this.ownListeners = new Map(client.eventNames().map(name => [name, new Set<unknown>(client.listeners(name))]));
     if (limits) {
       client.on("packetsend", packet => {

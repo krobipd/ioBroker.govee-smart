@@ -187,11 +187,21 @@ describe("ReconnectingMqttClient base scaffolding", () => {
      * calls `_writePacket(connectPacket)` before the constructor returns, so no listener attached afterwards hears its
      * `packetsend` (the inventory's press, installation 24 of CI 49609489886: CONNECT and SUBSCRIBE 10 ms apart at a
      * lowered maximum of 1 in 15 s) —, CONNACK when the socket is up, `packetsend` for every packet, its own ping.
+     * Opening the socket takes time, as the TLS socket does (streamBuilder): the connection leaves halfway, the CONNECT
+     * at the end — a gate that stamped both before the constructor freed the windows that much early (the press,
+     * installation 25 of CI 49648834001: the SUBSCRIBE 15 s after the stamp, less than 15 s after the CONNECT).
      */
     class FakeMqtt extends EventEmitter {
       connected = false;
-      constructor(private readonly sent: number[]) {
+      constructor(
+        private readonly sent: number[],
+        opened: number[],
+        openMs: number,
+      ) {
         super();
+        vi.setSystemTime(Date.now() + openMs / 2);
+        opened.push(Date.now());
+        vi.setSystemTime(Date.now() + openMs / 2);
         this.write("connect");
         setTimeout(() => {
           this.connected = true;
@@ -255,8 +265,8 @@ describe("ReconnectingMqttClient base scaffolding", () => {
         const connectNow = (): void => {
           if (
             c.open(() => {
-              opened.push(Date.now());
-              fake = new FakeMqtt(sent);
+              // the first socket of a process opens the slowest
+              fake = new FakeMqtt(sent, opened, opened.length === 0 ? 40 : 6);
               fake.on("connect", () =>
                 c.subscribe(
                   "GA/topic",
