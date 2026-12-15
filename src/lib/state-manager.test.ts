@@ -522,6 +522,103 @@ describe("StateManager", () => {
     });
   });
 
+  describe("deleteDeviceTree — the user deletes a device on its card (yamaha's way, 2026-12-15)", () => {
+    const flush = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+    const under = (objects: Map<string, unknown>, prefix: string): string[] =>
+      [...objects.keys()].filter(key => key === prefix || key.startsWith(`${prefix}.`));
+
+    it("deletes the whole tree in ONE recursive delete and counts its datapoints", async () => {
+      const { adapter, calls, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      await sm.createInfoStates(device);
+      const prefix = sm.devicePrefix(device);
+      const datapoints = under(objects, prefix).filter(key => objects.get(key)?.type === "state").length;
+      expect(datapoints).toBeGreaterThan(0);
+      expect(await sm.deleteDeviceTree(device)).toBe(datapoints);
+      expect(calls.filter(c => c.method === "delObjectAsync").map(c => c.args)).toEqual([
+        [prefix, { recursive: true }],
+      ]);
+      expect(under(objects, prefix)).toEqual([]);
+    });
+
+    it("waits for a build that is running — it would write objects behind the delete", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      const prefix = sm.devicePrefix(device);
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      const build = sm.runDeviceBuild(device, async () => {
+        await gate;
+        await sm.createInfoStates(device);
+      });
+      const deleted = sm.deleteDeviceTree(device);
+      await flush();
+      release();
+      await Promise.all([build, deleted]);
+      expect(under(objects, prefix)).toEqual([]);
+    });
+
+    it("skips a build whose turn comes after the device left the device map", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      const prefix = sm.devicePrefix(device);
+      let live = true;
+      sm.setLiveDeviceCheck(() => live);
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      const running = sm.runDeviceBuild(device, () => gate);
+      // queued while the device still ran — its turn comes after the delete
+      let queuedRan = false;
+      const queued = sm.runDeviceBuild(device, async () => {
+        queuedRan = true;
+        await sm.createInfoStates(device);
+      });
+      live = false;
+      release();
+      await Promise.all([running, queued]);
+      expect(queuedRan).toBe(false);
+      expect(under(objects, prefix)).toEqual([]);
+    });
+
+    it("drops a LAN report it held for the device — the start would write it into the deleted tree", async () => {
+      const { adapter, calls } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      sm.holdDeviceState(device, { power: true, brightness: 40 });
+      await sm.deleteDeviceTree(device);
+      const before = calls.length;
+      await sm.releaseHeldDeviceStates();
+      expect(calls.slice(before)).toEqual([]);
+    });
+
+    it("names no number it could not count — the tree goes anyway", async () => {
+      const { adapter, calls } = createMockAdapter();
+      adapter.getObjectViewAsync = () => Promise.reject(new Error("object database gone"));
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      await sm.createInfoStates(device);
+      expect(await sm.deleteDeviceTree(device)).toBeNull();
+      expect(calls.filter(c => c.method === "delObjectAsync")).toHaveLength(1);
+    });
+
+    it("frees the tree's id: the next device that needs it gets it", async () => {
+      const { adapter } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const deleted = createTestDevice();
+      await sm.createInfoStates(deleted);
+      await sm.deleteDeviceTree(deleted);
+      const other = createTestDevice({ deviceId: "FFEEDDCCBBAA0011" });
+      expect(sm.devicePrefix(other)).toBe("devices.h6160-0011");
+    });
+  });
+
   describe("the read-only info datapoints (ensureState)", () => {
     it("carry their explanation and a default, read-only, without a unit (audit YAGNI-3)", async () => {
       const { adapter, objects } = createMockAdapter();

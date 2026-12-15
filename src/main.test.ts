@@ -2084,6 +2084,47 @@ describe("GoveeAdapter — message handling", () => {
     expect((reply.add[0].indicators as Array<{ id: string }>).map(badge => badge.id)).toEqual(["way-lan"]);
   });
 
+  it("deleting a card over the REAL host takes the device's tree, keeps it excluded on disk and says so once", async () => {
+    // The delete reads the exclusion list, both managers and the log through `buildHost()` — the same trap as the
+    // cards: a reader missing there would only throw when a user deletes.
+    const { adapter } = await setupReady();
+    const i = internalOf(adapter);
+    const lamp = makeDevice({ sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11", name: "Desk", lanIp: "10.0.0.5" });
+    (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6172_aabbccddee11", lamp);
+    await (i.stateManager as unknown as StateManager).createInfoStates(lamp);
+    const prefix = i.stateManager!.devicePrefix(lamp);
+    const tree = (): string[] => [...i.objects.keys()].filter(key => key === prefix || key.startsWith(`${prefix}.`));
+    expect(tree().length).toBeGreaterThan(1);
+    const listeners = (adapter as unknown as { on: Mock }).on.mock.calls
+      .filter(([event]) => event === "message")
+      .map(([, listener]) => listener as (obj: unknown) => void);
+    const post = async (id: number, command: string, message?: unknown): Promise<void> => {
+      for (const listener of listeners) {
+        listener({ command, message, from: "system.adapter.admin.0", callback: { id }, _id: id });
+      }
+      await settle();
+    };
+    // the admin always loads the cards before it offers their actions
+    await post(7, "dm:loadDevices");
+    i.sendTo.mockClear();
+    i.log.info.mockClear();
+
+    await post(8, "dm:deviceAction", { deviceId: prefix, actionId: "delete" });
+
+    expect(i.sendTo).toHaveBeenCalledTimes(1);
+    expect(i.sendTo.mock.calls[0].slice(1, 3)).toEqual([
+      "dm:deviceAction",
+      expect.objectContaining({ type: "result", result: { delete: prefix } }),
+    ]);
+    expect(tree()).toEqual([]);
+    expect(i.deviceManager!.getDevices()).not.toContain(lamp);
+    const onDisk = JSON.parse(fsReal.readFileSync(pathReal.join(currentDataDir(), "excluded.json"), "utf8")) as unknown;
+    expect(onDisk).toEqual([expect.objectContaining({ sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11", tree: prefix })]);
+    expect(i.log.info.mock.calls.flat().filter(line => String(line).includes("Desk"))).toEqual([
+      expect.stringMatching(/^Device Desk \(H6172\) deleted — removed \d+ datapoint\(s\)$/),
+    ]);
+  });
+
   it("the adapter's own handler leaves a dm:* message to dm-utils even before the router stands — no 'Adapter is starting'", () => {
     const { adapter } = setup();
     const i = internalOf(adapter);

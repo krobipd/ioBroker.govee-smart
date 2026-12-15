@@ -215,5 +215,12 @@
   "dmDetailsModel": "Modèle : %s",
   "dmDetailsDeviceId": "ID d'appareil Govee : %s",
   "dmDetailsTree": "ID d'objet : %s",
-  "dmDetailsAddress": "Adresse IP : %s"
+  "dmDetailsAddress": "Adresse IP : %s",
+  "dmDelete": "Supprimer",
+  "dmDeleteConfirm": "Supprimer « %s » avec tous ses points de données ? Son historique et les liaisons de visualisation sont perdus. L’adaptateur ne le reprend plus de votre compte Govee ni de la recherche LAN tant que vous ne l’admettez pas de nouveau sous « Appareils exclus… ».",
+  "dmActionFailed": "L’action a échoué : %s",
+  "dmExcluded": "Appareils exclus…",
+  "dmExcludedTitle": "Appareils supprimés que l’adaptateur ne reprend pas",
+  "dmExcludedNone": "Aucun appareil n’est exclu.",
+  "dmExcludedHelp": "Cochez un appareil pour l’admettre de nouveau : il revient avec la prochaine liste d’appareils de votre compte Govee ou sa prochaine réponse à la recherche LAN."
 }

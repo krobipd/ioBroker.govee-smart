@@ -1124,6 +1124,26 @@ export class DeviceManager {
   }
 
   /**
+   * Forget a device the user deleted on its card in the device manager: out of the map, its cache file and its
+   * diagnostics buffers. The exclusion list (written before) keeps every list from bringing it back; the tree goes in
+   * `StateManager.deleteDeviceTree`.
+   *
+   * @param sku Govee SKU
+   * @param deviceId Device ID (with/without colons)
+   * @returns the device that went, or null when the map did not hold it
+   */
+  forgetDeletedDevice(sku: string, deviceId: string): GoveeDevice | null {
+    const device = this.devices.get(this.deviceKey(sku, deviceId));
+    if (!device) {
+      return null;
+    }
+    this.removeDevice(sku, deviceId);
+    this.skuCache?.evictDevice(sku, deviceId, deviceLabel(device));
+    this.diagnostics.pruneOrphans(new Set([...this.devices.values()].map(d => d.deviceId)));
+    return device;
+  }
+
+  /**
    * Central account-membership reconcile — runs after either source refreshes
    * (loadFromCloud / pollAppApi). Removes devices that persisted missing from
    * their authoritative account list across the debounce window AND are not
@@ -2259,6 +2279,10 @@ export class DeviceManager {
    * @param device Target device
    */
   public persistDeviceToCache(device: GoveeDevice): void {
+    // A job that outlived its device (deleted on its card, gone from the account) writes no cache file back.
+    if (!this.holds(device)) {
+      return;
+    }
     cacheHelpers.persistDeviceToCache(this.helperHost, device);
   }
 

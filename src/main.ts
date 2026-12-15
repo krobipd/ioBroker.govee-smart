@@ -453,6 +453,7 @@ class GoveeAdapter extends utils.Adapter {
     read("rateLimiter", () => this.rateLimiter);
     read("localSnapshots", () => this.localSnapshots);
     read("skuCache", () => this.skuCache);
+    read("excludedDevices", () => this.excludedDevices);
     read("snapshotHandler", () => this.snapshotHandler);
     read("groupFanout", () => this.groupFanout);
     read("actionableProblems", () => this.actionableProblems);
@@ -777,6 +778,8 @@ class GoveeAdapter extends utils.Adapter {
       () => this.unloading,
     );
     this.deviceManager.getDiagnostics().setLogRing(this.logRing);
+    // A build whose device left the map in between (deleted on its card, gone from the account) writes nothing.
+    this.stateManager.setLiveDeviceCheck(device => this.deviceManager?.holds(device) ?? true);
     // every change of a device's shown reachability, for the report (plan G4)
     this.stateManager.onReachabilityChange = (device, change) =>
       this.deviceManager?.getDiagnostics().recordReachability(device.deviceId, change);

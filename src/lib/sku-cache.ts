@@ -328,10 +328,10 @@ export class SkuCache {
 
   /**
    * Delete the cache file for a single device — used by the account-reconciler
-   * when a device is removed from the Govee account, so the next start does not
-   * rehydrate the deleted device from cache (the third store the removal must
-   * touch, alongside the in-memory map and the ioBroker objects). No-op when
-   * the file is already gone.
+   * when a device is removed from the Govee account and by a delete on the
+   * device's card, so the next start does not rehydrate the deleted device from
+   * cache (the third store the removal must touch, alongside the in-memory map
+   * and the ioBroker objects). No-op when the file is already gone.
    *
    * @param sku Product model
    * @param deviceId Device identifier
@@ -349,7 +349,7 @@ export class SkuCache {
       removeDataFile(this.cacheDir, this.legacyCacheFile(sku, deviceId));
       removeDataFile(this.cacheDir, file);
       if (present) {
-        this.log.debug(`Cache: evicted ${label ?? sku} ${deviceId} (removed from Govee account)`);
+        this.log.debug(`Cache: evicted ${label ?? sku} ${deviceId}`);
       }
     } catch (e) {
       this.log.debug(`Cache evictDevice failed for ${label ?? sku} ${deviceId}: ${errText(e)}`);

@@ -215,5 +215,12 @@
   "dmDetailsModel": "Modello: %s",
   "dmDetailsDeviceId": "ID dispositivo Govee: %s",
   "dmDetailsTree": "ID oggetto: %s",
-  "dmDetailsAddress": "Indirizzo IP: %s"
+  "dmDetailsAddress": "Indirizzo IP: %s",
+  "dmDelete": "Elimina",
+  "dmDeleteConfirm": "Eliminare \"%s\" insieme a tutti i suoi punti dati? La cronologia e i collegamenti alle visualizzazioni vanno persi. L’adattatore non lo riprende dal tuo account Govee né dalla ricerca LAN finché non lo riammetti in \"Dispositivi esclusi…\".",
+  "dmActionFailed": "L’azione non è riuscita: %s",
+  "dmExcluded": "Dispositivi esclusi…",
+  "dmExcludedTitle": "Dispositivi eliminati che l’adattatore non riprende",
+  "dmExcludedNone": "Nessun dispositivo è escluso.",
+  "dmExcludedHelp": "Seleziona un dispositivo per riammetterlo: torna con il prossimo elenco dispositivi del tuo account Govee o con la sua prossima risposta alla ricerca LAN."
 }

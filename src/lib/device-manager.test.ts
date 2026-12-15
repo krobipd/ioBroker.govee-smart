@@ -6570,3 +6570,66 @@ describe("the ways a device card shows (device manager, 2026-12-15)", () => {
     expect(dm.waysOf(device).api).toBe(true);
   });
 });
+
+describe("forgetting a device the user deleted on its card (device manager, 2026-12-15)", () => {
+  const desk = (): GoveeDevice =>
+    createTestDevice({ sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:12:34", name: "Desk", lanIp: undefined });
+  const hall = (): GoveeDevice =>
+    createTestDevice({ sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:99:99", name: "Hall", lanIp: undefined });
+  /**
+   * A device manager running the given devices over a cache that writes down what it is asked.
+   *
+   * @param devices The devices the map holds
+   */
+  const running = (...devices: GoveeDevice[]): { dm: DeviceManager; cache: string[] } => {
+    const dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+    for (const device of devices) {
+      (dm as any).devices.set((dm as any).deviceKey(device.sku, device.deviceId), device);
+    }
+    const cache: string[] = [];
+    dm.setSkuCache({
+      save: (entry: { deviceId: string }) => {
+        cache.push(`save ${entry.deviceId}`);
+        return Promise.resolve();
+      },
+      evictDevice: (sku: string, deviceId: string) => cache.push(`evict ${sku} ${deviceId}`),
+    } as never);
+    return { dm, cache };
+  };
+
+  it("takes it out of the map, its cache file and its diagnostics buffers — the others keep theirs", () => {
+    const [gone, kept] = [desk(), hall()];
+    const { dm, cache } = running(gone, kept);
+    dm.getDiagnostics().addLog(gone.deviceId, "info", "desk line");
+    dm.getDiagnostics().addLog(kept.deviceId, "info", "hall line");
+    expect(dm.forgetDeletedDevice("H6008", gone.deviceId)).toBe(gone);
+    expect(dm.getDevices()).toEqual([kept]);
+    expect(cache).toEqual(["evict H6008 AA:BB:CC:DD:EE:FF:12:34"]);
+    const buffers = (dm.getDiagnostics() as any).buffers as Map<string, unknown>;
+    expect(buffers.has(gone.deviceId)).toBe(false);
+    expect(buffers.has(kept.deviceId)).toBe(true);
+  });
+
+  it("a device the map does not hold: nothing is touched", () => {
+    const kept = hall();
+    const { dm, cache } = running(kept);
+    dm.getDiagnostics().addLog(kept.deviceId, "info", "hall line");
+    expect(dm.forgetDeletedDevice("H6008", "AA:BB:CC:DD:EE:FF:12:34")).toBeNull();
+    expect(dm.getDevices()).toEqual([kept]);
+    expect(cache).toEqual([]);
+    expect(((dm.getDiagnostics() as any).buffers as Map<string, unknown>).has(kept.deviceId)).toBe(true);
+  });
+
+  it("a job that outlived its device writes no cache file back — the next start would bring it back", () => {
+    const [gone, kept] = [desk(), hall()];
+    const { dm, cache } = running(gone, kept);
+    dm.forgetDeletedDevice("H6008", gone.deviceId);
+    cache.length = 0;
+    dm.persistDeviceToCache(gone);
+    // a copy is no device the map runs either
+    dm.persistDeviceToCache({ ...kept });
+    expect(cache).toEqual([]);
+    dm.persistDeviceToCache(kept);
+    expect(cache).toEqual(["save AA:BB:CC:DD:EE:FF:99:99"]);
+  });
+});

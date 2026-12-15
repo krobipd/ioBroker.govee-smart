@@ -215,5 +215,12 @@
   "dmDetailsModel": "Model: %s",
   "dmDetailsDeviceId": "Govee device ID: %s",
   "dmDetailsTree": "Object ID: %s",
-  "dmDetailsAddress": "IP address: %s"
+  "dmDetailsAddress": "IP address: %s",
+  "dmDelete": "Delete",
+  "dmDeleteConfirm": "Delete \"%s\" together with all of its datapoints? Its history and any visualisation bindings are lost. The adapter does not take it back from your Govee account or the LAN search until you admit it again under \"Excluded devices…\".",
+  "dmActionFailed": "The action failed: %s",
+  "dmExcluded": "Excluded devices…",
+  "dmExcludedTitle": "Deleted devices the adapter does not take back",
+  "dmExcludedNone": "No device is excluded.",
+  "dmExcludedHelp": "Tick a device to admit it again: it comes back with the next device list of your Govee account or its next answer to the LAN search."
 }

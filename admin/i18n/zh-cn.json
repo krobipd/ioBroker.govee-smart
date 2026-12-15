@@ -215,5 +215,12 @@
   "dmDetailsModel": "型号：%s",
   "dmDetailsDeviceId": "Govee 设备 ID：%s",
   "dmDetailsTree": "对象 ID：%s",
-  "dmDetailsAddress": "IP 地址：%s"
+  "dmDetailsAddress": "IP 地址：%s",
+  "dmDelete": "删除",
+  "dmDeleteConfirm": "删除“%s”及其所有数据点？其历史记录和可视化绑定将丢失。在您于“已排除的设备…”中重新允许之前，适配器不会从您的 Govee 账户或 LAN 搜索中重新添加它。",
+  "dmActionFailed": "操作失败：%s",
+  "dmExcluded": "已排除的设备…",
+  "dmExcludedTitle": "适配器不再重新添加的已删除设备",
+  "dmExcludedNone": "没有被排除的设备。",
+  "dmExcludedHelp": "勾选设备以重新允许：它会随您 Govee 账户的下一份设备列表或其对 LAN 搜索的下一次应答返回。"
 }

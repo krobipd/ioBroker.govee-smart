@@ -166,6 +166,12 @@ export class StateManager {
    */
   private readonly buildChain = new Map<string, Promise<void>>();
   /**
+   * Whether a device is one the adapter runs — set by main to the device manager's own answer. A build queued for a
+   * device that left the device map in between (deleted on its card, gone from the account) writes nothing: it would
+   * put back the tree that was just deleted.
+   */
+  private isLiveDevice: (device: GoveeDevice) => boolean = () => true;
+  /**
    * What was last written to a device object (name, icon, online pointer), per
    * device prefix. Guards the one write in {@link createInfoStates} that
    * carries a name the adapter did not invent, so the repeated phase callbacks
@@ -829,7 +835,8 @@ export class StateManager {
   runDeviceBuild(device: GoveeDevice, build: () => Promise<void>): Promise<void> {
     const key = this.devicePrefix(device);
     const previous = this.buildChain.get(key) ?? Promise.resolve();
-    const next = previous.catch(() => undefined).then(build);
+    // Asked when the build's turn comes, not when it is queued: a delete in between is exactly what it must see.
+    const next = previous.catch(() => undefined).then(() => (this.isLiveDevice(device) ? build() : undefined));
     this.buildChain.set(key, next);
     const settle = (): void => {
       if (this.buildChain.get(key) === next) {
@@ -838,6 +845,43 @@ export class StateManager {
     };
     next.then(settle, settle);
     return next;
+  }
+
+  /**
+   * Set who answers whether a device is one the adapter runs ({@link runDeviceBuild}).
+   *
+   * @param check The device manager's answer
+   */
+  setLiveDeviceCheck(check: (device: GoveeDevice) => boolean): void {
+    this.isLiveDevice = check;
+  }
+
+  /**
+   * Delete a device's whole tree because the user deleted it on its card in the device manager (yamaha's way, krobi
+   * 2026-12-15 16:07). The device has left the device map before: a build running right now is awaited — it would
+   * write objects behind the delete —, every later build is skipped ({@link setLiveDeviceCheck}). One recursive delete
+   * is the whole removal: js-controller deletes the value of every state in the tree and its enum memberships with it,
+   * as in {@link cleanupDevices}. Then the run forgets the tree, and its id is free again.
+   *
+   * @param device The deleted device
+   * @returns how many datapoints went, or null when they could not be counted — the tree goes either way
+   */
+  async deleteDeviceTree(device: GoveeDevice): Promise<number | null> {
+    const prefix = this.devicePrefix(device);
+    await this.buildChain.get(prefix)?.catch(() => undefined);
+    this.heldDeviceStates.delete(`${device.sku}:${device.deviceId}`);
+    const datapoints = await this.adapter
+      .getObjectViewAsync("system", "state", {
+        startkey: `${this.adapter.namespace}.${prefix}.`,
+        endkey: `${this.adapter.namespace}.${prefix}.${SORT_KEY_END}`,
+      })
+      .then(
+        view => view?.rows?.length ?? 0,
+        () => null,
+      );
+    await this.adapter.delObjectAsync(prefix, { recursive: true });
+    this.forgetPrefix(prefix);
+    return datapoints;
   }
 
   /**

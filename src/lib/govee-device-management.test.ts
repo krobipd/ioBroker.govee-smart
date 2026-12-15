@@ -7,37 +7,69 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 import type { AdapterInstance } from "@iobroker/adapter-core";
-import { GoveeDeviceManagement } from "./govee-device-management";
-import type { DeviceCardsAdapter } from "./handlers/device-cards";
+import { buildExcludedForm, GoveeDeviceManagement } from "./govee-device-management";
+import type { DeviceCardsHost } from "./handlers/device-cards";
 import type { DeviceWays } from "./device-manager";
+import { ExcludedDevices, EXCLUDED_FILE } from "./excluded-devices";
 import type { GoveeDevice } from "./types";
-import { createTestDevice, mockLog } from "../../test/test-helpers";
+import { createTestDevice } from "../../test/test-helpers";
 
 /** What dm-utils needs of the adapter: it listens for messages and answers through `sendTo`. */
 interface FakeAdapter {
   namespace: string;
-  log: typeof mockLog;
+  log: Record<"silly" | "debug" | "info" | "warn" | "error", ReturnType<typeof vi.fn>>;
   on: ReturnType<typeof vi.fn>;
   sendTo: ReturnType<typeof vi.fn>;
 }
 
 /**
+ * The tree the rig's state manager names for a device.
+ *
+ * @param device the device
+ */
+const treeOf = (device: GoveeDevice): string => `devices.${device.sku.toLowerCase()}-${device.deviceId.slice(-2)}`;
+
+/**
+ * Let dm-utils' message chains settle.
+ */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    await new Promise(r => setImmediate(r));
+  }
+}
+
+/**
  * The device manager over a fake adapter and a host holding the given devices.
  *
- * @param devices The devices the adapter runs
+ * @param devices The devices the adapter runs; null before the start built the managers
  * @param ways The ways per device id
+ * @param excluded The exclusion list
  */
 function rig(
   devices: GoveeDevice[] | null,
   ways: Record<string, Partial<DeviceWays>> = {},
-): { adapter: FakeAdapter; send: (command: string, message?: unknown) => Promise<unknown> } {
-  const adapter: FakeAdapter = { namespace: "govee-smart.0", log: mockLog, on: vi.fn(), sendTo: vi.fn() };
-  const host: DeviceCardsAdapter =
-    devices === null
-      ? { deviceManager: null, stateManager: null }
-      : {
-          deviceManager: {
+  excluded: ExcludedDevices | null = null,
+): {
+  adapter: FakeAdapter;
+  steps: string[];
+  post: (command: string, message?: unknown) => Promise<{ id: number; replies: unknown[] }>;
+  send: (command: string, message?: unknown) => Promise<unknown>;
+} {
+  const log = { silly: vi.fn(), debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const adapter: FakeAdapter = { namespace: "govee-smart.0", log, on: vi.fn(), sendTo: vi.fn() };
+  const steps: string[] = [];
+  const host = {
+    log,
+    cloudClient: null,
+    excludedDevices: excluded,
+    deviceManager:
+      devices === null
+        ? null
+        : {
             getDevices: () => devices,
             waysOf: (device: GoveeDevice): DeviceWays => ({
               lan: false,
@@ -45,26 +77,44 @@ function rig(
               api: false,
               ...ways[device.deviceId],
             }),
-          } as never,
-          stateManager: {
-            devicePrefix: (device: GoveeDevice) => `devices.${device.sku.toLowerCase()}-${device.deviceId.slice(-2)}`,
-          } as never,
-        };
+            forgetDeletedDevice: (sku: string, deviceId: string) => {
+              steps.push(`forget ${sku} ${deviceId}`);
+              const index = devices.findIndex(device => device.deviceId === deviceId);
+              return index >= 0 ? devices.splice(index, 1)[0] : null;
+            },
+          },
+    stateManager:
+      devices === null
+        ? null
+        : {
+            devicePrefix: treeOf,
+            deleteDeviceTree: (device: GoveeDevice) => {
+              steps.push(`delete tree ${treeOf(device)}`);
+              return Promise.resolve(7);
+            },
+          },
+  } as unknown as DeviceCardsHost;
   new GoveeDeviceManagement(adapter as unknown as AdapterInstance, host);
   const listener = adapter.on.mock.calls.find(([event]) => event === "message")?.[1] as (obj: unknown) => void;
   let id = 0;
+  const post = async (command: string, message?: unknown): Promise<{ id: number; replies: unknown[] }> => {
+    adapter.sendTo.mockClear();
+    const own = ++id;
+    listener({ command, message, from: "system.adapter.admin.0", callback: { id: own }, _id: own });
+    await settle();
+    for (const [to, answered] of adapter.sendTo.mock.calls) {
+      expect([to, answered]).toEqual(["system.adapter.admin.0", command]);
+    }
+    return { id: own, replies: adapter.sendTo.mock.calls.map(call => call[2] as unknown) };
+  };
   return {
     adapter,
+    steps,
+    post,
     send: async (command, message) => {
-      adapter.sendTo.mockClear();
-      listener({ command, message, from: "system.adapter.admin.0", callback: { id: ++id }, _id: id });
-      for (let i = 0; i < 3; i++) {
-        await new Promise(r => setImmediate(r));
-      }
-      expect(adapter.sendTo).toHaveBeenCalledTimes(1);
-      const [to, answered, reply] = adapter.sendTo.mock.calls[0];
-      expect([to, answered]).toEqual(["system.adapter.admin.0", command]);
-      return reply;
+      const { replies } = await post(command, message);
+      expect(replies).toHaveLength(1);
+      return replies[0];
     },
   };
 }
@@ -77,9 +127,13 @@ describe("GoveeDeviceManagement — the device cards in the admin", () => {
     expect(Object.keys(adapter).sort()).toEqual(["log", "namespace", "on", "sendTo"]);
   });
 
-  it("names the identifier line as the IP address and speaks the current device-manager version", async () => {
+  it("names the identifier line as the IP address and offers the way back for deleted devices", async () => {
     const { send } = rig([]);
-    expect(await send("dm:instanceInfo")).toEqual({ apiVersion: "v3", identifierLabel: { en: "dmIpLabel" } });
+    expect(await send("dm:instanceInfo")).toEqual({
+      apiVersion: "v3",
+      identifierLabel: { en: "dmIpLabel" },
+      actions: [{ id: "excluded", icon: "lines", description: { en: "dmExcluded" }, disabled: false }],
+    });
   });
 
   it("one card per device: icon, name, model, address, the live reachability and one badge per way", async () => {
@@ -118,6 +172,21 @@ describe("GoveeDeviceManagement — the device cards in the admin", () => {
         tooltip: { en: "dmWayApiTooltip" },
         colorOn: "ok",
         order: 2,
+      },
+    ]);
+  });
+
+  it("every card can be deleted, and the admin asks first with a text that names the device (yamaha Y-13)", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+    const { send } = rig([light]);
+    const reply = (await send("dm:loadDevices")) as { add: Array<Record<string, unknown>> };
+    expect(reply.add[0].actions).toEqual([
+      {
+        id: "delete",
+        icon: "delete",
+        description: { en: "dmDelete" },
+        confirmation: { en: "dmDeleteConfirm Desk" },
+        disabled: false,
       },
     ]);
   });
@@ -167,5 +236,108 @@ describe("GoveeDeviceManagement — the device cards in the admin", () => {
     listener({ command: "diagnostics", from: "system.adapter.admin.0", callback: { id: 1 }, _id: 1 });
     await new Promise(r => setImmediate(r));
     expect(adapter.sendTo).not.toHaveBeenCalled();
+  });
+});
+
+describe("GoveeDeviceManagement — delete and the way back (yamaha's way, 2026-12-15)", () => {
+  let dir: string;
+  let excluded: ExcludedDevices;
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "govee-dm-"));
+    excluded = new ExcludedDevices(dir, { warn: () => {} });
+    excluded.load();
+  });
+  afterEach(() => {
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  it("the card's delete excludes the device, removes it and answers with the card to drop", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+    const { send, steps } = rig([light], {}, excluded);
+    await send("dm:loadDevices");
+    expect(await send("dm:deviceAction", { deviceId: "devices.h6160-11", actionId: "delete" })).toEqual({
+      type: "result",
+      result: { delete: "devices.h6160-11" },
+      origin: expect.any(Number),
+    });
+    expect(steps).toEqual(["forget H6160 AA:11", "delete tree devices.h6160-11"]);
+    expect(excluded.has("H6160", "AA:11")).toBe(true);
+  });
+
+  it("a delete that fails says why in a dialog and in the log, and reloads the cards — never a hanging admin", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+    fs.mkdirSync(path.join(dir, EXCLUDED_FILE));
+    const { adapter, post, steps } = rig([light], {}, excluded);
+    await post("dm:loadDevices");
+    const action = await post("dm:deviceAction", { deviceId: "devices.h6160-11", actionId: "delete" });
+    expect(action.replies).toEqual([
+      { type: "message", message: { en: expect.stringMatching(/^dmActionFailed /) }, origin: action.id },
+    ]);
+    expect(adapter.log.error).toHaveBeenCalledWith(
+      expect.stringMatching(/^device manager: delete of devices.h6160-11 failed/),
+    );
+    // the user closes the dialog
+    const closed = await post("dm:actionProgress", { origin: action.id });
+    expect(closed.replies).toEqual([{ type: "result", result: { refresh: "devices" }, origin: action.id }]);
+    expect(steps).toEqual([]);
+  });
+
+  it("'Excluded devices…' with nothing excluded says so and reloads nothing", async () => {
+    const { post } = rig([], {}, excluded);
+    await post("dm:instanceInfo");
+    const action = await post("dm:instanceAction", { actionId: "excluded" });
+    expect(action.replies).toEqual([{ type: "message", message: { en: "dmExcludedNone" }, origin: action.id }]);
+    const closed = await post("dm:actionProgress", { origin: action.id });
+    expect(closed.replies).toEqual([{ type: "result", result: { refresh: false }, origin: action.id }]);
+  });
+
+  it("'Excluded devices…' lists every deleted device with a checkbox and admits the ticked ones again", async () => {
+    excluded.add({ sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:12:34", tree: "devices.h6008-1234", name: "Desk" });
+    excluded.add({ sku: "H6199", deviceId: "11:22:33:44:55:66:77:88", tree: "devices.h6199-7788", name: "TV" });
+    const { post } = rig([], {}, excluded);
+    await post("dm:instanceInfo");
+    const action = await post("dm:instanceAction", { actionId: "excluded" });
+    expect(action.replies).toEqual([
+      {
+        type: "form",
+        form: {
+          schema: buildExcludedForm(excluded.list()),
+          title: { en: "dmExcludedTitle" },
+          buttons: ["apply", "cancel"],
+        },
+        origin: action.id,
+      },
+    ]);
+    const applied = await post("dm:actionProgress", { origin: action.id, data: { excluded0: false, excluded1: true } });
+    expect(applied.replies).toEqual([{ type: "result", result: { refresh: true }, origin: action.id }]);
+    expect(excluded.list().map(entry => entry.name)).toEqual(["Desk"]);
+  });
+
+  it("a cancelled or empty choice admits nobody", async () => {
+    excluded.add({ sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:12:34", tree: "devices.h6008-1234", name: "Desk" });
+    const { post } = rig([], {}, excluded);
+    await post("dm:instanceInfo");
+    for (const data of [undefined, {}, { excluded0: false }]) {
+      const action = await post("dm:instanceAction", { actionId: "excluded" });
+      const answered = await post("dm:actionProgress", { origin: action.id, data });
+      expect(answered.replies).toEqual([{ type: "result", result: { refresh: false }, origin: action.id }]);
+    }
+    expect(excluded.list()).toHaveLength(1);
+  });
+
+  it("the checkbox list names device, model and object id, and explains itself once", () => {
+    const form = buildExcludedForm([
+      { sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:12:34", tree: "devices.h6008-1234", name: "Desk" },
+      { sku: "H6199", deviceId: "11:22:33:44:55:66:77:88", tree: "devices.h6199-7788", name: "TV" },
+    ]) as unknown as { items: Record<string, Record<string, unknown>> };
+    expect(form.items).toEqual({
+      excluded0: {
+        type: "checkbox",
+        label: "Desk (H6008, devices.h6008-1234)",
+        help: { en: "dmExcludedHelp" },
+        sm: 12,
+      },
+      excluded1: { type: "checkbox", label: "TV (H6199, devices.h6199-7788)", sm: 12 },
+    });
   });
 });

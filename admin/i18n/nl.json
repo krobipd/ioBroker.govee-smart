@@ -215,5 +215,12 @@
   "dmDetailsModel": "Model: %s",
   "dmDetailsDeviceId": "Govee-apparaat-ID: %s",
   "dmDetailsTree": "Object-ID: %s",
-  "dmDetailsAddress": "IP-adres: %s"
+  "dmDetailsAddress": "IP-adres: %s",
+  "dmDelete": "Verwijderen",
+  "dmDeleteConfirm": "\"%s\" samen met al zijn datapunten verwijderen? De geschiedenis en visualisatiekoppelingen gaan verloren. De adapter neemt het niet opnieuw op uit je Govee-account of de LAN-zoekactie totdat je het weer toelaat onder \"Uitgesloten apparaten…\".",
+  "dmActionFailed": "De actie is mislukt: %s",
+  "dmExcluded": "Uitgesloten apparaten…",
+  "dmExcludedTitle": "Verwijderde apparaten die de adapter niet opnieuw opneemt",
+  "dmExcludedNone": "Er is geen apparaat uitgesloten.",
+  "dmExcludedHelp": "Vink een apparaat aan om het weer toe te laten: het komt terug met de volgende apparatenlijst van je Govee-account of zijn volgende antwoord op de LAN-zoekactie."
 }

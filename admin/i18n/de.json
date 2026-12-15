@@ -215,5 +215,12 @@
   "dmDetailsModel": "Modell: %s",
   "dmDetailsDeviceId": "Govee-Geräte-ID: %s",
   "dmDetailsTree": "Objekt-ID: %s",
-  "dmDetailsAddress": "IP-Adresse: %s"
+  "dmDetailsAddress": "IP-Adresse: %s",
+  "dmDelete": "Löschen",
+  "dmDeleteConfirm": "„%s“ samt aller Datenpunkte löschen? Historie und Visualisierungs-Bindungen gehen verloren. Der Adapter nimmt das Gerät aus deinem Govee-Account oder der LAN-Suche nicht wieder auf, bis du es unter „Ausgeschlossene Geräte…“ wieder zulässt.",
+  "dmActionFailed": "Die Aktion ist fehlgeschlagen: %s",
+  "dmExcluded": "Ausgeschlossene Geräte…",
+  "dmExcludedTitle": "Gelöschte Geräte, die der Adapter nicht wieder aufnimmt",
+  "dmExcludedNone": "Kein Gerät ist ausgeschlossen.",
+  "dmExcludedHelp": "Gerät anhaken, um es wieder zuzulassen: es kommt mit der nächsten Geräteliste deines Govee-Accounts oder seiner nächsten Antwort auf die LAN-Suche zurück."
 }
