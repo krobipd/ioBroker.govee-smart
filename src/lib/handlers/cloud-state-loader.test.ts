@@ -705,3 +705,30 @@ describe("writeCloudStateValues without a state manager", () => {
     expect(rig.writes).toEqual([]);
   });
 });
+
+describe("a device the user deleted while its state read waited for its turn (device manager, 2026-12-15)", () => {
+  it("the answer writes nothing and applies no reachability — the device's tree is gone", async () => {
+    const gone = createTestDevice({
+      deviceId: "AA:09",
+      lanIp: undefined,
+      channels: { lan: false, mqtt: false, cloud: true },
+    });
+    const kept = createTestDevice({
+      deviceId: "AA:08",
+      lanIp: undefined,
+      channels: { lan: false, mqtt: false, cloud: true },
+    });
+    const devices = [gone, kept];
+    const rig = makeRig(devices);
+    rig.setDeviceState(() => {
+      // the user deletes the first device while the read is on the way
+      if (devices.includes(gone)) {
+        devices.splice(devices.indexOf(gone), 1);
+      }
+      return Promise.resolve([powerCap]);
+    });
+    await loadCloudStates(rig.adapter);
+    expect(rig.onlineApplied.map(entry => entry.device)).toEqual(["AA:08"]);
+    expect(rig.writes.map(w => w.id)).toEqual(["devices.h6160_08.control.power"]);
+  });
+});

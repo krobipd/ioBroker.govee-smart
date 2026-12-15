@@ -1478,7 +1478,7 @@ export class StateManager {
    * @param state Partial state update
    */
   async updateDeviceState(device: GoveeDevice, state: Partial<DeviceState>): Promise<void> {
-    if (this.isUnloading()) {
+    if (this.isUnloading() || !this.isLiveDevice(device)) {
       return;
     }
     const prefix = this.devicePrefix(device);

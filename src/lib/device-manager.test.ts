@@ -5983,7 +5983,8 @@ describe("a failed command leaves the value unconfirmed — the device is asked 
       channels: { lan: false, mqtt: true, cloud: true },
       ...o,
     });
-    (dm as any).devices.set(`H6160_${id}`, d);
+    // under the key the adapter itself files a device by — only that one is a device it runs (`holds`)
+    (dm as any).devices.set((dm as any).deviceKey(d.sku, d.deviceId), d);
     return d;
   };
   const dnsFailure = (): Error =>
@@ -6130,6 +6131,21 @@ describe("a failed command leaves the value unconfirmed — the device is asked 
       expect(reads).toEqual(["AABBCCDDEEFF0058"]);
       expect(written).toEqual([{ device: "AABBCCDDEEFF0058", caps: answer }]);
       expect(dev.unconfirmedSince).toBeUndefined();
+    });
+
+    it("a device the user deleted while its read waited writes nothing and keeps no reachability (2026-12-15)", async () => {
+      const running: { dm?: DeviceManager } = {};
+      const { dm, written } = bench(() => {
+        // the user deletes the device on its card while the read is on the way
+        running.dm?.forgetDeletedDevice("H6160", "AABBCCDDEEFF005C");
+        return Promise.resolve(answer);
+      });
+      running.dm = dm;
+      const dev = cloudLight(dm, "AABBCCDDEEFF005C", fresh());
+      const before = dev.state.cloudReportedOnlineAt;
+      expect(await dm.refreshExpiringReachability()).toBe(1);
+      expect(written).toEqual([]);
+      expect(dev.state.cloudReportedOnlineAt).toBe(before);
     });
 
     it("an ordinary refresh does not write values — a lagging state could undo a confirmed command", async () => {

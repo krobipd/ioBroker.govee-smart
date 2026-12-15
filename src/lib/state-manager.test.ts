@@ -608,6 +608,17 @@ describe("StateManager", () => {
       expect(calls.filter(c => c.method === "delObjectAsync")).toHaveLength(1);
     });
 
+    it("a LAN or broker value for a device that went writes nothing — its tree is gone", async () => {
+      const { adapter, calls } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      await sm.createInfoStates(device);
+      sm.setLiveDeviceCheck(() => false);
+      const before = calls.length;
+      await sm.updateDeviceState(device, { power: true, brightness: 40 });
+      expect(calls.slice(before)).toEqual([]);
+    });
+
     it("frees the tree's id: the next device that needs it gets it", async () => {
       const { adapter } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);

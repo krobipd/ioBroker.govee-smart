@@ -191,6 +191,10 @@ export async function loadCloudStates(adapter: CloudStateLoaderAdapter, only?: G
       }
       try {
         const caps = await adapter.cloudClient.getDeviceState(device.sku, device.deviceId);
+        // The user deleted the device while its read waited for its turn: its tree is gone, nothing is written.
+        if (!adapter.deviceManager?.getDevices().includes(device)) {
+          return;
+        }
         // Govee's own reachability rides along in this response and used to be
         // discarded — the value translator has no `online` branch. For a device
         // with no local API this is the ONLY evidence there is, so without it

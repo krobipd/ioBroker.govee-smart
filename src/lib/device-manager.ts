@@ -2537,6 +2537,10 @@ export class DeviceManager {
           // answer for this endpoint; recording the parsed capabilities as well
           // put a second entry of a different shape into the same slots.
           const caps = await cloudClient.getDeviceState(device.sku, device.deviceId);
+          // The user deleted the device while its read waited for its turn: its tree is gone, nothing is written.
+          if (!this.holds(device)) {
+            return;
+          }
           this.applyCloudStateOnline(device, caps);
           if (unconfirmed) {
             delete device.unconfirmedSince;
