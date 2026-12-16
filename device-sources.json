@@ -34,13 +34,13 @@
     }
   ],
   "excluded": {
-    "H1162": "Music Sync Box: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (Govee product page and manual: Bluetooth connection only)",
-    "H3001": "Bluetooth-only model, removed from the catalogue in 2.40.0 — Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0)",
-    "H5010": "Body fat scale: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (homebridge-govee #1235 reporter: Bluetooth; account entry without Wi-Fi fields)",
-    "H5181": "Meat thermometer: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (manual: Bluetooth range up to 70 m, paired over Bluetooth)",
-    "H5182": "Meat thermometer: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (manual: Bluetooth range up to 70 m, paired over Bluetooth)",
-    "H5183": "Meat thermometer: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (manual: paired over Bluetooth; spare probe list H5181–H5185)",
+    "H1162": "Music Sync Box: Govee's own product page (SKU H1162011) answers „How to connect this music sync box?“ with „Bluetooth connection only.“ — https://us.govee.com/products/govee-music-sync-box (2026-12-16)",
+    "H3001": "Solar string lights: homebridge-govee marks the model as bluetooth-only, citing its issue 1328, where the reporter ticks only Bluetooth and the account entry carries empty Wi-Fi versions — homebridge-plugins/homebridge-govee@10e00fb72820d83f8b49d36f9538f5cb0e12baef lib/utils/constants.js:233",
+    "H5010": "Body fat scale: the reporter names Bluetooth as its only connection, and its account entry carries only Bluetooth fields (bleName, bleMac), no Wi-Fi field and no topic — https://github.com/homebridge-plugins/homebridge-govee/issues/1235 (2026-12-16)",
+    "H5181": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5181 (2026-12-16)",
+    "H5182": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5182 (2026-12-16)",
+    "H5183": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5183 (2026-12-16)",
     "H5184": "Meat thermometer: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (manual: Bluetooth range up to 70 m, paired over Bluetooth)",
-    "H5185": "Meat thermometer: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (homebridge-govee #804 capture: no topic, no Wi-Fi fields)"
+    "H5185": "Meat thermometer: the reporter's account entry carries only Bluetooth fields (bleName, address), no Wi-Fi field and no topic — https://github.com/homebridge-plugins/homebridge-govee/issues/804 (2026-12-16)"
   }
 }
