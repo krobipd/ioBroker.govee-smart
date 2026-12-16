@@ -40,7 +40,7 @@
     "H5181": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5181 (2026-12-16)",
     "H5182": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5182 (2026-12-16)",
     "H5183": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5183 (2026-12-16)",
-    "H5184": "Meat thermometer: Bluetooth only, no Wi-Fi and no Govee gateway path — measured 2026-09-24 (adapter 2.40.0) (manual: Bluetooth range up to 70 m, paired over Bluetooth)",
+    "H5184": "Meat thermometer: Govee's manual names Bluetooth as its only connection (Bluetooth connection icon, Bluetooth distance 70 m, pairing with Bluetooth enabled on the phone) and mentions no Wi-Fi — https://manualspro.net/3520-govee-h5184-smart-meat-thermometer-user-manual (2026-12-16)",
     "H5185": "Meat thermometer: the reporter's account entry carries only Bluetooth fields (bleName, address), no Wi-Fi field and no topic — https://github.com/homebridge-plugins/homebridge-govee/issues/804 (2026-12-16)"
   }
 }
