@@ -6464,6 +6464,31 @@ describe("askStatus and the broker read-back — asking a device over the accoun
     });
   });
 
+  it("a packet of the device on the account broker is noted as the answer to the command it names (phase 1)", async () => {
+    const b = bench();
+    const diagnostics = b.dm.getDiagnostics();
+    diagnostics.recordCommandResult(b.device.deviceId, {
+      stateId: "power",
+      value: true,
+      transport: "Account broker",
+      ok: true,
+      transaction: "v_1790071124009007",
+    });
+    b.dm.handleMqttStatus({
+      sku: b.device.sku,
+      device: b.device.deviceId,
+      cmd: "status",
+      transaction: "v_1790071124009007",
+      state: { onOff: 1 },
+    });
+    const report = await diagnostics.generate(b.device, "3.3.0");
+    const [entry] = report.commandResults as Array<{ answer?: { matchedBy: string; cmd: string } }>;
+    expect(entry.answer).toMatchObject({
+      matchedBy: "transaction",
+      cmd: "status",
+    });
+  });
+
   it("says nothing was sent when the broker cannot carry it, and waits for nothing", async () => {
     const b = bench();
     b.setAnswer(false);

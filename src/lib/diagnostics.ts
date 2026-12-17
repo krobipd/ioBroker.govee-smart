@@ -6,7 +6,8 @@ import { ByteRing } from "./diagnostics/byte-ring";
 import { pseudonymiseReport } from "./report-placeholders";
 import { keepChannelChanges } from "./log-prefix";
 import type { DeviceRegistry } from "./device-registry";
-import { errText, type GoveeDevice } from "./types";
+import { errText, type GoveeDevice, type MqttStatusUpdate } from "./types";
+import { rgbToHex } from "./color";
 import { isAppGroup } from "./govee-constants";
 import {
   effectiveSegmentCount,
@@ -159,6 +160,54 @@ export interface CommandResultEntry {
   ok: boolean;
   /** Failure reason when it was not. */
   error?: string;
+  /** The transaction of a command over the Govee account — the device's answer names it. */
+  transaction?: string;
+  /** The device's answer on the Govee account, once one came (plan 2026-12-16, phase 1). */
+  answer?: CommandAnswer;
+}
+
+/** How a device answered one command over the Govee account — keys and measurements only (DB-14). */
+export interface CommandAnswer {
+  /** Milliseconds from the command to the answer. */
+  afterMs: number;
+  /** Govee's command word of the answer — a `turn` is answered with `status`. */
+  cmd?: string;
+  /** The answer's `result` code, where it carries one. */
+  result?: number;
+  /** `transaction`: the answer named the command; `content`: it carried another id but the command's value. */
+  matchedBy: "transaction" | "content";
+}
+
+/** How long after a command an answer with another transaction may still be its answer by content (after a start 5–8 s, #56/#57). */
+const ANSWER_BY_CONTENT_MS = 30_000;
+
+/**
+ * Whether a status packet shows the value a command over the Govee account sent — the light commands of
+ * `brokerMessage`: power, brightness, colour, colour temperature.
+ *
+ * @param entry The command
+ * @param state The packet's state
+ */
+function answerShowsValue(entry: CommandResultEntry, state: NonNullable<MqttStatusUpdate["state"]>): boolean {
+  switch (entry.stateId) {
+    case "power":
+      return typeof state.onOff === "number" && (state.onOff === 1) === (entry.value === true);
+    case "brightness":
+      return state.brightness === entry.value;
+    case "colorTemperature":
+      return state.colorTemInKelvin === entry.value;
+    case "colorRgb": {
+      const c = state.color;
+      return (
+        !!c &&
+        typeof entry.value === "string" &&
+        (state.colorTemInKelvin ?? 0) === 0 &&
+        rgbToHex(c.r, c.g, c.b).toLowerCase() === entry.value.toLowerCase()
+      );
+    }
+    default:
+      return false;
+  }
 }
 
 /** A device's buffers frozen before a report's live read (see `DiagnosticsCollector.freeze`). */
@@ -747,9 +796,44 @@ export class DiagnosticsCollector {
         transport: String(entry.transport),
         ok: entry.ok === true,
         ...(entry.error ? { error: String(entry.error) } : {}),
+        ...(typeof entry.transaction === "string" ? { transaction: entry.transaction } : {}),
       },
       MAX_COMMAND_RESULTS,
     );
+  }
+
+  /**
+   * Note a device's packet on the Govee account as the answer to the command it answers, like the Govee app (A6):
+   * first by its transaction; a packet under another id — our own status request after the command — answers the
+   * newest open command whose value it shows. A packet that answers nothing open changes nothing.
+   *
+   * @param deviceId Govee device id
+   * @param update The packet
+   * @param now Arrival time in ms
+   */
+  recordCommandAnswer(deviceId: string, update: MqttStatusUpdate, now: number): void {
+    const results = this.buffers.get(deviceId)?.commandResults;
+    if (!results) {
+      return;
+    }
+    const open = results.filter(e => e.ok && e.transaction !== undefined && e.answer === undefined);
+    let entry = open.find(e => e.transaction === update.transaction);
+    let matchedBy: CommandAnswer["matchedBy"] = "transaction";
+    if (!entry && update.state) {
+      const state = update.state;
+      entry = open.filter(e => now - Date.parse(e.ts) <= ANSWER_BY_CONTENT_MS && answerShowsValue(e, state)).pop();
+      matchedBy = "content";
+    }
+    if (!entry) {
+      return;
+    }
+    const result = update.state?.result;
+    entry.answer = {
+      afterMs: Math.max(0, now - Date.parse(entry.ts)),
+      ...(update.cmd ? { cmd: update.cmd } : {}),
+      ...(typeof result === "number" ? { result } : {}),
+      matchedBy,
+    };
   }
 
   /**

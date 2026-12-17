@@ -53,13 +53,14 @@ export interface BrokerCommandClient {
   /** The broker connection is up. */
   readonly connected: boolean;
   /**
-   * Publish one command on a device topic; false when nothing was sent.
+   * Publish one command on a device topic.
    *
    * @param deviceTopic The device's publish topic
    * @param cmd Govee's command word
    * @param data The command's data object
+   * @returns the message's transaction — or true where the client names none; false when nothing was sent
    */
-  publishCommand(deviceTopic: string, cmd: string, data: Record<string, unknown>): boolean;
+  publishCommand(deviceTopic: string, cmd: string, data: Record<string, unknown>): string | boolean;
 }
 
 /**
@@ -124,6 +125,8 @@ export class CommandRouter {
       transport: string;
       ok: boolean;
       error?: string;
+      /** The transaction of a command over the account broker — its answer names it. */
+      transaction?: string;
     },
   ) => void;
 
@@ -434,13 +437,14 @@ export class CommandRouter {
     const decision = this.resolveTransport(device, command);
     const transport = this.decisionToChannelMarker(decision);
     try {
-      const { sent, via } = await this.dispatchCommand(device, command, value, decision);
+      const { sent, via, transaction } = await this.dispatchCommand(device, command, value, decision);
       this.lastTransport.set(`${device.deviceId}|${command}`, via);
       this.onCommandResult?.(device, {
         stateId: command,
         value: sent,
         transport: via === decision.kind ? transport : "Cloud (broker not connected)",
         ok: true,
+        ...(transaction ? { transaction } : {}),
       });
       return sent;
     } catch (e) {
@@ -473,7 +477,7 @@ export class CommandRouter {
     command: string,
     value: unknown,
     decision: TransportDecision,
-  ): Promise<{ sent: unknown; via: TransportDecision["kind"] }> {
+  ): Promise<{ sent: unknown; via: TransportDecision["kind"]; transaction?: string }> {
     // Diag-log: one line, marker derived from the actual decision (not the
     // configured channel). JSON.stringify keeps `[object Object]` out of
     // the trace for object-valued commands like segmentBatch.
@@ -514,9 +518,16 @@ export class CommandRouter {
     }
     if (decision.kind === "broker") {
       const message = brokerMessage(command, value);
-      if (device.iotTopic && this.brokerClient?.publishCommand(device.iotTopic, message.cmd, message.data)) {
+      const published = device.iotTopic
+        ? this.brokerClient?.publishCommand(device.iotTopic, message.cmd, message.data)
+        : false;
+      if (published) {
         this.scheduleBrokerReadBack(device);
-        return { sent: message.sent, via: "broker" };
+        return {
+          sent: message.sent,
+          via: "broker",
+          ...(typeof published === "string" ? { transaction: published } : {}),
+        };
       }
       // The broker dropped between the decision and the send — the next way in the order is the Cloud.
       if (!(device.channels.cloud && this.cloudClient)) {

@@ -1449,6 +1449,23 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
     expect(router.transportUsed(device, "power")).toBe("broker");
   });
 
+  it("the result of a broker command carries its transaction, so the device's answer can be matched (phase 1)", async () => {
+    const { router } = cloudRouter();
+    router.setBrokerClient({ connected: true, publishCommand: () => "v_1790071124009042" });
+    const results: Array<Record<string, unknown>> = [];
+    router.onCommandResult = (_device, entry) => results.push(entry);
+    await router.sendCommand(makeDevice({ lanIp: undefined, iotTopic: TOPIC }), "brightness", 40);
+    expect(results).toEqual([
+      { stateId: "brightness", value: 40, transport: expect.any(String), ok: true, transaction: "v_1790071124009042" },
+    ]);
+    // a client that names no transaction still sends — the result simply carries none
+    const plain: Array<Record<string, unknown>> = [];
+    router.onCommandResult = (_device, entry) => plain.push(entry);
+    router.setBrokerClient(makeBroker().client);
+    await router.sendCommand(makeDevice({ lanIp: undefined, iotTopic: TOPIC }), "brightness", 50);
+    expect(plain.map(e => [e.ok, "transaction" in e])).toEqual([[true, false]]);
+  });
+
   it("LAN goes first: a light with a LAN address never touches the broker", async () => {
     const lan = makeLanStub();
     const broker = makeBroker();

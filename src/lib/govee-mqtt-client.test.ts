@@ -658,7 +658,7 @@ describe("GoveeMqttClient", () => {
       );
       (client as unknown as { client: { connected: boolean } }).client.connected = true;
       expect(client.publishCommand("GD/0123456789abcdef0123456789abcdef", "turn", { val: 1 }, 1790071124009)).toBe(
-        true,
+        "v_1790071124009001",
       );
       expect(published).toEqual([
         {
@@ -707,7 +707,7 @@ describe("GoveeMqttClient", () => {
       sends("connect");
       sends("subscribe");
       for (let i = 0; i < max - 3; i++) {
-        expect(client.publishCommand("GD/x", "turn", { val: i % 2 })).toBe(true);
+        expect(client.publishCommand("GD/x", "turn", { val: i % 2 })).toMatch(/^v_\d{16}$/);
         sends("publish"); // a publish counts where it is sent — mqtt.js telling it changes nothing
       }
       expect(client.requestStatus("GD/x")).toBe(true);
@@ -727,7 +727,7 @@ describe("GoveeMqttClient", () => {
       (first.client as unknown as { client: { connected: boolean } }).client.connected = true;
       // the CONNECT holds one place of the window from the moment the client is made — mqtt.js writes it there
       for (let i = 0; i < max - 1; i++) {
-        expect(first.client.publishCommand("GD/x", "turn", { val: i % 2 })).toBe(true);
+        expect(first.client.publishCommand("GD/x", "turn", { val: i % 2 })).toMatch(/^v_\d{16}$/);
       }
       expect(first.client.publishCommand("GD/x", "turn", { val: 1 })).toBe(false);
       const memory = first.client.limitMemory();

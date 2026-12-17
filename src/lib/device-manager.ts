@@ -1824,6 +1824,8 @@ export class DeviceManager {
       this.statusWaiters.delete(device.deviceId);
       waiting.forEach(answered => answered(update));
     }
+    // the report names which command this packet answers, and after how long (plan 2026-12-16, phase 1)
+    this.diagnostics.recordCommandAnswer(device.deviceId, update, Date.now());
     const state = this.parseMqttStateUpdate(device, update);
     Object.assign(device.state, state);
     this.onDeviceUpdate?.(device, state);

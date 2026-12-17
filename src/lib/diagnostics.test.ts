@@ -1380,3 +1380,85 @@ describe("the report's new sections stay bounded and redacted", () => {
     expect(report.reachabilityHistory).toEqual([]);
   });
 });
+
+describe("recordCommandAnswer — which command a packet on the Govee account answers (plan 2026-12-16, phase 1)", () => {
+  const ID = "AA:BB:CC:DD:EE:FF:00:57";
+  const results = async (c: DiagnosticsCollector): Promise<Array<Record<string, unknown>>> =>
+    (await c.generate(makeDevice({ deviceId: ID }), "3.3.0")).commandResults as Array<Record<string, unknown>>;
+  const send = (c: DiagnosticsCollector, stateId: string, value: unknown, transaction: string): void =>
+    c.recordCommandResult(ID, { stateId, value, transport: "Account broker", ok: true, transaction });
+
+  it("a `turn` is answered with `status` under its own transaction — named, timed, with its result code", async () => {
+    const c = new DiagnosticsCollector(registry);
+    send(c, "power", true, "v_1790071124009001");
+    const sentAt = Date.parse((await results(c))[0].ts as string);
+    c.recordCommandAnswer(
+      ID,
+      { sku: "H6199", device: ID, cmd: "status", transaction: "v_1790071124009001", state: { onOff: 1, result: 1 } },
+      sentAt + 903,
+    );
+    expect((await results(c))[0].answer).toEqual({ afterMs: 903, cmd: "status", result: 1, matchedBy: "transaction" });
+  });
+
+  it("an answer under the id of our own status request carries the last colour command's value — matched by content (#56/#57)", async () => {
+    const c = new DiagnosticsCollector(registry);
+    send(c, "colorRgb", "#ff0000", "v_1790071124009001");
+    send(c, "brightness", 40, "v_1790071124009002");
+    const sentAt = Date.parse((await results(c))[1].ts as string);
+    c.recordCommandAnswer(
+      ID,
+      {
+        sku: "H6199",
+        device: ID,
+        cmd: "status",
+        transaction: "v_1790071126009003",
+        state: { onOff: 1, brightness: 40, color: { r: 255, g: 0, b: 0 }, colorTemInKelvin: 0 },
+      },
+      sentAt + 2100,
+    );
+    const [color, brightness] = await results(c);
+    // the newest open command whose value the packet shows
+    expect(brightness.answer).toEqual({ afterMs: 2100, cmd: "status", matchedBy: "content" });
+    expect(color.answer).toBeUndefined();
+  });
+
+  it("an answer to a pure status request answers no command, and a late one by content answers nothing", async () => {
+    const c = new DiagnosticsCollector(registry);
+    const push = {
+      sku: "H6199",
+      device: ID,
+      cmd: "status",
+      transaction: "v_1790071124009009",
+      state: { onOff: 1, brightness: 40 },
+    };
+    // no command open: nothing to note, nothing created
+    c.recordCommandAnswer(ID, push, Date.now());
+    expect(await results(c)).toEqual([]);
+    send(c, "brightness", 40, "v_1790071124009010");
+    const sentAt = Date.parse((await results(c))[0].ts as string);
+    c.recordCommandAnswer(ID, push, sentAt + 31_000);
+    expect((await results(c))[0].answer).toBeUndefined();
+    // its own transaction still names it, however late
+    c.recordCommandAnswer(ID, { ...push, transaction: "v_1790071124009010" }, sentAt + 31_000);
+    expect((await results(c))[0].answer).toEqual({ afterMs: 31_000, cmd: "status", matchedBy: "transaction" });
+  });
+
+  it("a command over another way, or one that failed, waits for no answer", async () => {
+    const c = new DiagnosticsCollector(registry);
+    c.recordCommandResult(ID, { stateId: "power", value: true, transport: "LAN", ok: true });
+    c.recordCommandResult(ID, {
+      stateId: "power",
+      value: true,
+      transport: "Account broker",
+      ok: false,
+      error: "x",
+      transaction: "v_1790071124009011",
+    });
+    c.recordCommandAnswer(
+      ID,
+      { sku: "H6199", device: ID, cmd: "status", transaction: "v_1790071124009011", state: { onOff: 1 } },
+      Date.now(),
+    );
+    expect((await results(c)).map(e => e.answer)).toEqual([undefined, undefined]);
+  });
+});

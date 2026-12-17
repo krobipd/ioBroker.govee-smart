@@ -463,14 +463,21 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
    * @param cmd Govee's command word (`turn`, `brightness`, `colorwc`)
    * @param data The command's data object
    * @param now Send time in ms — becomes the transaction stamp
-   * @returns false when the broker is not connected or its write window is full (nothing sent)
+   * @returns the message's transaction — the device's answer names it; false when the broker is not connected or its
+   *   write window is full (nothing sent)
    */
-  publishCommand(deviceTopic: string, cmd: string, data: Record<string, unknown>, now: number = Date.now()): boolean {
+  publishCommand(
+    deviceTopic: string,
+    cmd: string,
+    data: Record<string, unknown>,
+    now: number = Date.now(),
+  ): string | false {
     const client = this.client;
     if (!client || !this.connected || !this.writeFits()) {
       return false;
     }
-    const msg: Record<string, unknown> = { cmd, data, cmdVersion: 0, transaction: this.nextTransaction(now), type: 1 };
+    const transaction = this.nextTransaction(now);
+    const msg: Record<string, unknown> = { cmd, data, cmdVersion: 0, transaction, type: 1 };
     if (this.accountTopic) {
       msg.accountTopic = this.accountTopic;
     }
@@ -482,7 +489,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
     });
     // the publish counts from its send — the stamp comes right after it (call-gate.ts)
     this.countWrite();
-    return true;
+    return transaction;
   }
 
   /**
