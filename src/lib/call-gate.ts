@@ -93,11 +93,11 @@ export class CallGate {
     const now = this.now();
     let longest = 0;
     for (const w of windows) {
-      const wait = this.lanes.waitMs(w.key, w.max, w.seconds, now);
-      if (wait === undefined) {
+      const pause = this.lanes.waitMs(w.key, w.max, w.seconds, now);
+      if (pause === undefined) {
         return undefined;
       }
-      longest = Math.max(longest, wait);
+      longest = Math.max(longest, pause);
     }
     return longest;
   }
@@ -181,8 +181,8 @@ export class CallGate {
       if (end) {
         return end;
       }
-      const wait = this.waitIn(windows);
-      await (wait === undefined ? new Promise<void>(wake => this.waiting.push(wake)) : this.delay(wait));
+      const pause = this.waitIn(windows);
+      await (pause === undefined ? new Promise<void>(wake => this.waiting.push(wake)) : this.delay(pause));
     }
   }
 

@@ -288,11 +288,11 @@ export class RateLimiter {
     const now = this.clock();
     let longest = 0;
     for (const w of this.windowsOf(lane, budget)) {
-      const wait = this.lanes.waitMs(w.key, w.max, w.seconds, now);
-      if (wait === undefined) {
+      const pause = this.lanes.waitMs(w.key, w.max, w.seconds, now);
+      if (pause === undefined) {
         return undefined;
       }
-      longest = Math.max(longest, wait);
+      longest = Math.max(longest, pause);
     }
     return longest;
   }
@@ -581,9 +581,9 @@ export class RateLimiter {
     // a stopped limiter has an empty queue and queues nothing: no call, no wake-up
     let soonest: number | undefined;
     for (const call of this.queue) {
-      const wait = this.waitFor(call.lane, call.budget);
-      if (wait !== undefined && (soonest === undefined || wait < soonest)) {
-        soonest = wait;
+      const pause = this.waitFor(call.lane, call.budget);
+      if (pause !== undefined && (soonest === undefined || pause < soonest)) {
+        soonest = pause;
       }
     }
     if (soonest === undefined) {

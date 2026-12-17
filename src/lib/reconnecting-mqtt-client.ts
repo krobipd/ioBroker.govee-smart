@@ -173,8 +173,8 @@ export abstract class ReconnectingMqttClient {
    */
   private whenWritable(client: MqttClient, write: () => void): void {
     const limits = this.brokerLimits();
-    const wait = limits ? this.gate.waitMs(limits.writes, limits.host) : 0;
-    if (wait === 0) {
+    const pause = limits ? this.gate.waitMs(limits.writes, limits.host) : 0;
+    if (pause === 0) {
       write();
       return;
     }
@@ -183,7 +183,7 @@ export abstract class ReconnectingMqttClient {
       if (!this.disposed && this.client === client) {
         this.whenWritable(client, write);
       }
-    }, wait);
+    }, pause);
     this.writeTimers.add(timer);
   }
 
