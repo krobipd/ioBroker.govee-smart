@@ -1411,6 +1411,7 @@ export class DiagnosticsCollector {
           name: s.name,
           sceneCode: s.sceneCode,
           scenceParam: s.scenceParam,
+          sceneType: s.sceneType,
           speedInfo: s.speedInfo,
         })),
       },

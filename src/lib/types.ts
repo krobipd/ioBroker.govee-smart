@@ -380,6 +380,12 @@ export interface GoveeDevice {
     sceneCode: number;
     /** Base64-encoded BLE scene parameter data */
     scenceParam?: string;
+    /**
+     * Govee's `sceneType` of the effect — picks the command byte of the data
+     * frames; `null` = Govee named none. An entry with data but without the
+     * key comes from a cache before 3.3.0 and makes the library load again.
+     */
+    sceneType?: number | null;
     /** Speed control info (from scene library API) */
     speedInfo?: {
       /** Whether this scene supports speed adjustment */

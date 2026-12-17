@@ -130,8 +130,34 @@ describe("GoveeApiClient — library walkers (walkCategories)", () => {
       );
       const scenes = await new GoveeApiClient(apiLog).fetchSceneLibrary("H61BE");
       expect(scenes).toEqual([
-        { name: "Aurora-A", sceneCode: 10, scenceParam: "p1" },
-        { name: "Aurora-B", sceneCode: 11, scenceParam: "p2" },
+        { name: "Aurora-A", sceneCode: 10, scenceParam: "p1", sceneType: null },
+        { name: "Aurora-B", sceneCode: 11, scenceParam: "p2", sceneType: null },
+      ]);
+    });
+
+    it("carries Govee's sceneType of each effect; none or no whole number is null", async () => {
+      mockHttp.mockResolvedValue(
+        httpOk({
+          data: {
+            categories: [
+              {
+                scenes: [
+                  { sceneName: "Sweet", lightEffects: [{ sceneCode: 1170, scenceParam: "gwH/", sceneType: 1 }] },
+                  { sceneName: "Forest", lightEffects: [{ sceneCode: 1100, scenceParam: "AyYA", sceneType: 2 }] },
+                  { sceneName: "Odd", lightEffects: [{ sceneCode: 7, scenceParam: "AA==", sceneType: "1" }] },
+                  { sceneName: "Half", lightEffects: [{ sceneCode: 8, scenceParam: "AA==", sceneType: 1.5 }] },
+                ],
+              },
+            ],
+          },
+        }),
+      );
+      const scenes = await new GoveeApiClient(apiLog).fetchSceneLibrary("H612F");
+      expect(scenes.map(s => [s.name, s.sceneType])).toEqual([
+        ["Sweet", 1],
+        ["Forest", 2],
+        ["Odd", null],
+        ["Half", null],
       ]);
     });
 
@@ -182,7 +208,9 @@ describe("GoveeApiClient — library walkers (walkCategories)", () => {
           },
         }),
       );
-      expect(await new GoveeApiClient(apiLog).fetchSceneLibrary("H61BE")).toEqual([{ name: "Keep", sceneCode: 7 }]);
+      expect(await new GoveeApiClient(apiLog).fetchSceneLibrary("H61BE")).toEqual([
+        { name: "Keep", sceneCode: 7, sceneType: null },
+      ]);
     });
 
     it("returns [] for a non-array categories payload", async () => {

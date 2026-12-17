@@ -1,5 +1,6 @@
 import {
   buildScenePackets,
+  sceneDataCommand,
   buildGradientPacket,
   buildMusicModePacket,
   buildDiyPackets,
@@ -77,6 +78,38 @@ describe("buildScenePackets", () => {
   it("should handle empty scenceParam (scene code only)", () => {
     const packets = buildScenePackets(1, "");
     expect(packets).toHaveLength(1);
+  });
+});
+
+describe("scene type picks the command byte of the data frames (H612F, 2026-12-17)", () => {
+  // Govee's library for the H612F, recorded 2026-12-16 (`Ressourcen/govee-smart/szenen-bibliotheken-2026-12-16/H612F.json`):
+  // Sweet is sceneType 1. On krobi's strip it ran with `01` and showed the wrong animation with `02`.
+  const sweet = "gwH/tP8yAATwAB7qACu8AP/jAP8=";
+  const firstFrame = (packets: string[]): string => Buffer.from(packets[0], "base64").toString("hex");
+
+  it("type 1 sends 01 — byte for byte the frame that ran on the strip", () => {
+    expect(firstFrame(buildScenePackets(1170, sweet, 1))).toBe("a300010201" + "8301ffb4ff320004f0001eea002b" + "8e");
+  });
+
+  it("type 2, no type and an unknown type keep 02", () => {
+    for (const type of [2, null, undefined, 5]) {
+      expect(firstFrame(buildScenePackets(1170, sweet, type))).toBe(
+        "a300010202" + "8301ffb4ff320004f0001eea002b" + "8d",
+      );
+    }
+  });
+
+  it("sceneDataCommand: 1 → 01, everything else → 02", () => {
+    expect(sceneDataCommand(1)).toBe(0x01);
+    expect(sceneDataCommand(2)).toBe(0x02);
+    expect(sceneDataCommand(0)).toBe(0x02);
+    expect(sceneDataCommand(6)).toBe(0x02);
+    expect(sceneDataCommand(null)).toBe(0x02);
+    expect(sceneDataCommand(undefined)).toBe(0x02);
+  });
+
+  it("a scene without data sends only the activation, whatever its type", () => {
+    expect(buildScenePackets(42, "", 1)).toEqual(buildScenePackets(42, ""));
   });
 });
 

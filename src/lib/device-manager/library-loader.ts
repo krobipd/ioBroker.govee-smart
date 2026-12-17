@@ -151,6 +151,17 @@ function recentlyCheckedEmpty(device: GoveeDevice, now: number): boolean {
 }
 
 /**
+ * Whether a scene library holds an entry with data but without Govee's scene
+ * type — the form every cache before 3.3.0 wrote (the field was not read).
+ * Only such an entry needs the type: an entry without data sends no frames.
+ *
+ * @param library The light's scene library
+ */
+export function lacksSceneTypes(library: GoveeDevice["sceneLibrary"]): boolean {
+  return library.some(entry => entry.scenceParam !== undefined && entry.sceneType === undefined);
+}
+
+/**
  * Structured debug-log for failed undocumented App-API calls. Pulls apart
  * the cryptic "Invalid JSON in HTTP 200 response — body starts with: <snippet>"
  * message into addressable fields so the user can read the actual facts:
@@ -427,12 +438,15 @@ export async function loadDeviceLibraries(
 
   const hasBearer = apiClient.hasBearerToken();
   const recentlyChecked = recentlyCheckedEmpty(device, now);
+  // A scene library from a cache before 3.3.0 carries no scene types, and the
+  // command byte of a scene's data frames depends on them — it loads once more.
+  const scenesUntyped = lacksSceneTypes(device.sceneLibrary);
 
   if (
     await loadLibrary(host, device, sku, hasBearer, {
       force,
-      current: device.sceneLibrary,
-      recentlyChecked,
+      current: scenesUntyped ? [] : device.sceneLibrary,
+      recentlyChecked: scenesUntyped ? false : recentlyChecked,
       ep: `${APP_API_PATHS.sceneLibrary}?sku=${sku}`,
       label: "Scene library",
       noun: "scene(s)",

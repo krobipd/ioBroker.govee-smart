@@ -1148,7 +1148,7 @@ export class CommandRouter {
               param = applySceneSpeed(param, device.sceneSpeed, libEntry.speedInfo.config);
             }
             this.log.debug(`ptReal: ${scene.name} → code=${libEntry.sceneCode}`);
-            this.lanClient.setScene(device.lanIp, libEntry.sceneCode, param);
+            this.lanClient.setScene(device.lanIp, libEntry.sceneCode, param, libEntry.sceneType);
             return;
           }
         }

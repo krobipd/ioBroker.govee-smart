@@ -114,18 +114,32 @@ function buildAFramedPackets(
 }
 
 /**
+ * The command byte of the first A3 frame for a library scene of Govee's
+ * `sceneType`, as the app sets it (`ScenesOp.parseSceneV1`): type 1 sends
+ * `01`, type 2 `02`. Type 1 measured on a H612F (2026-12-17: Halloween and
+ * Sweet run with `01`, show the wrong animation with `02`). Every other type
+ * keeps `02` until its form is measured on a device.
+ *
+ * @param sceneType Govee's `sceneType` of the library effect, if known
+ */
+export function sceneDataCommand(sceneType: number | null | undefined): number {
+  return sceneType === 1 ? 0x01 : 0x02;
+}
+
+/**
  * Build Base64-encoded BLE packets for scene activation via ptReal.
  *
  * @param sceneCode Scene code from library (> 0)
  * @param scenceParam Base64-encoded scene parameter data (may be empty)
+ * @param sceneType Govee's `sceneType` of the library effect — picks the command byte ({@link sceneDataCommand})
  */
-export function buildScenePackets(sceneCode: number, scenceParam: string): string[] {
+export function buildScenePackets(sceneCode: number, scenceParam: string, sceneType?: number | null): string[] {
   const packets: string[] = [];
 
-  // Multi-packet scene data (A3 framing: header A3 00 01 00 02, continuation A3)
+  // Multi-packet scene data (A3 framing: header A3 00 01 00 <command>, continuation A3)
   if (scenceParam) {
     const paramBytes = Array.from(Buffer.from(scenceParam, "base64"));
-    packets.push(...buildAFramedPackets(paramBytes, [0xa3, 0x00, 0x01, 0x00, 0x02], [0xa3], 1));
+    packets.push(...buildAFramedPackets(paramBytes, [0xa3, 0x00, 0x01, 0x00, sceneDataCommand(sceneType)], [0xa3], 1));
   }
 
   // Final scene-code activation packet: 33 05 04 lo hi

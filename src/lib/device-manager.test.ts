@@ -879,7 +879,7 @@ describe("DeviceManager", () => {
       await dm.sendCommand(device, "lightScene", "1");
       expect(tracker.calls).toHaveLength(1);
       expect(tracker.calls[0].method).toBe("setScene");
-      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 42, "AQID"]);
+      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 42, "AQID", undefined]); // no scene type known → 02
     });
 
     it("should match ptReal by base name (strip -A/-B suffix)", async () => {
@@ -904,7 +904,7 @@ describe("DeviceManager", () => {
       await dm.sendCommand(device, "lightScene", "1");
       expect(tracker.calls).toHaveLength(1);
       expect(tracker.calls[0].method).toBe("setScene");
-      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 215, ""]);
+      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 215, "", undefined]);
     });
 
     it("should fall back to Cloud for lightScene not in library", async () => {
@@ -5347,7 +5347,7 @@ describe("loadFromCloud — scene loads that the rate limiter queues (issue #46,
       hasBearerToken: () => true,
       fetchSceneLibrary: (sku: string) => {
         libraryCalls.push(sku);
-        return Promise.resolve([{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==" }]);
+        return Promise.resolve([{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==", sceneType: 2 }]);
       },
       fetchMusicLibrary: () => Promise.resolve([]),
       fetchDiyLibrary: () => Promise.resolve([]),

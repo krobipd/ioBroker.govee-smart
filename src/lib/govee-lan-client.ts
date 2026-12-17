@@ -768,12 +768,13 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param sceneCode Scene code from scene library (must be > 0)
    * @param scenceParam Base64-encoded scene parameter data (may be empty for simple presets)
+   * @param sceneType Govee's `sceneType` of the library effect (picks the command byte)
    */
-  setScene(ip: string, sceneCode: number, scenceParam: string): void {
+  setScene(ip: string, sceneCode: number, scenceParam: string, sceneType?: number | null): void {
     if (sceneCode <= 0) {
       return;
     }
-    const packets = buildScenePackets(sceneCode, scenceParam);
+    const packets = buildScenePackets(sceneCode, scenceParam, sceneType);
     this.sendPtReal(ip, packets);
   }
 

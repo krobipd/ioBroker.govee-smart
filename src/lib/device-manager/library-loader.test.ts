@@ -292,7 +292,7 @@ describe("library-loader — one library fetch per SKU and run, an empty answer 
         hasBearerToken: () => true,
         fetchSceneLibrary: () => {
           calls.scene++;
-          return Promise.resolve([{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==" }]);
+          return Promise.resolve([{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==", sceneType: 2 }]);
         },
         fetchMusicLibrary: () => {
           calls.music++;
@@ -325,7 +325,7 @@ describe("library-loader — one library fetch per SKU and run, an empty answer 
     expect(calls).toEqual({ scene: 0, music: 0, diy: 0, features: 0 }); // every empty library was confirmed empty a minute ago
 
     const expired = createTestDevice({
-      sceneLibrary: [{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==" }],
+      sceneLibrary: [{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==", sceneType: 2 }],
       musicLibrary: [],
       diyLibrary: [],
       skuFeatures: null,
@@ -336,6 +336,41 @@ describe("library-loader — one library fetch per SKU and run, an empty answer 
 
     await loadDeviceLibraries(host, expired, expired.sku, /* force */ true, now);
     expect(calls).toEqual({ scene: 1, music: 2, diy: 2, features: 2 });
+  });
+
+  it("a scene library from a cache before 3.3.0 (data, no scene type) loads once more, then stays", async () => {
+    // Without the type every scene with data went out with `02` — wrong for type 1 (H612F, 2026-12-17).
+    const { api, calls } = countingApi();
+    const host = makeHost(setupMockCloud([]), api);
+    const now = Date.now();
+    const cached = createTestDevice({
+      sceneLibrary: [{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==" }],
+      musicLibrary: [{ name: "Energic", musicCode: 1 }],
+      diyLibrary: [{ name: "Mine", diyCode: 1 }],
+      skuFeatures: {},
+      librariesCheckedAt: now - 60_000, // a fresh empty-check does not hold the untyped library back
+    });
+    await loadDeviceLibraries(host, cached, cached.sku, false, now);
+    expect(calls.scene).toBe(1);
+    expect(cached.sceneLibrary).toEqual([{ name: "Sunrise", sceneCode: 1, scenceParam: "AA==", sceneType: 2 }]);
+    await loadDeviceLibraries(host, cached, cached.sku, false, now);
+    expect(calls.scene).toBe(1);
+  });
+
+  it("an entry without data needs no type — such a library is not asked again", async () => {
+    const { api, calls } = countingApi();
+    const host = makeHost(setupMockCloud([]), api);
+    const device = createTestDevice({
+      sceneLibrary: [
+        { name: "Sunrise", sceneCode: 1 },
+        { name: "Forest", sceneCode: 2, scenceParam: "AA==", sceneType: null },
+      ],
+      musicLibrary: [{ name: "Energic", musicCode: 1 }],
+      diyLibrary: [{ name: "Mine", diyCode: 1 }],
+      skuFeatures: {},
+    });
+    await loadDeviceLibraries(host, device, device.sku, false);
+    expect(calls.scene).toBe(0);
   });
 
   it("devices of one SKU share one fetch per endpoint within a run — every device gets the library, a second run fetches again", async () => {

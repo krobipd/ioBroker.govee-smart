@@ -555,6 +555,21 @@ describe("CommandRouter", () => {
       expect(call?.args[4]).toEqual(Array.from({ length: 15 }, (_, i) => i));
     });
 
+    it("a library scene reaches the LAN client with Govee's scene type (it picks the command byte)", async () => {
+      const lan = makeLanStub();
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      router.setLanClient(lan.client);
+      const device = makeDevice({
+        segmentCount: undefined,
+        capabilities: [recordedSegmentCap],
+        scenes: [{ name: "Sweet", value: {} }],
+        sceneLibrary: [{ name: "Sweet", sceneCode: 1170, scenceParam: "gwH/tP8yAATwAB7qACu8AP/jAP8=", sceneType: 1 }],
+      });
+      await router.sendCommand(device, "lightScene", "1");
+      const call = lan.calls.find(c => c.method === "setScene");
+      expect(call?.args.slice(1)).toEqual([1170, "gwH/tP8yAATwAB7qACu8AP/jAP8=", 1]);
+    });
+
     it("a scene goes over LAN (ptReal), not the cloud", () => {
       const router = new CommandRouter(mockLog, noopTimers, registry);
       router.setLanClient(makeLanStub().client);

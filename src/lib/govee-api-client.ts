@@ -83,6 +83,18 @@ function libraryParam(effect: { scenceParam?: unknown } | undefined): string | u
 }
 
 /**
+ * Govee's `sceneType` of a library effect — a whole number, else `null`
+ * (Govee named none). It picks the command byte of the scene's data frames.
+ *
+ * @param effect The light effect
+ * @param effect.sceneType Govee's scene type
+ */
+function librarySceneType(effect: { sceneType?: unknown }): number | null {
+  const t = effect.sceneType;
+  return typeof t === "number" && Number.isInteger(t) && t >= 0 ? t : null;
+}
+
+/**
  * Parsed `lastDeviceData` field from the undocumented device-list response.
  * Govee serializes this as a JSON string inside the outer JSON. Temperature
  * and humidity are integer hundredths (`tem: 2370` → 23.70 °C).
@@ -383,6 +395,7 @@ export class GoveeApiClient {
       name: string;
       sceneCode: number;
       scenceParam?: string;
+      sceneType?: number | null;
       speedInfo?: {
         supSpeed: boolean;
         speedIndex: number;
@@ -402,6 +415,7 @@ export class GoveeApiClient {
               sceneCode?: number;
               scenceName?: string;
               scenceParam?: string;
+              sceneType?: number;
               speedInfo?: {
                 supSpeed?: boolean;
                 speedIndex?: number;
@@ -426,6 +440,7 @@ export class GoveeApiClient {
       name: string;
       sceneCode: number;
       scenceParam?: string;
+      sceneType?: number | null;
       speedInfo?: { supSpeed: boolean; speedIndex: number; config: string };
     }[] = [];
     this.walkCategories(resp?.data?.categories, s => {
@@ -450,6 +465,7 @@ export class GoveeApiClient {
           name,
           sceneCode: code,
           scenceParam: libraryParam(effect),
+          sceneType: librarySceneType(effect),
           speedInfo: si?.supSpeed
             ? {
                 supSpeed: true,
