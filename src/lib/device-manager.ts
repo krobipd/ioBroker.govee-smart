@@ -80,6 +80,9 @@ import { colorTableRange } from "./capability-mapper";
 import { colorModeOf } from "./color-mode";
 import { extractHttpStatus, HttpError } from "./http-client";
 
+/** The status packet a device answered a status request with — the frames show its state as it is now. */
+export type StatusAnswer = Pick<MqttStatusUpdate, "cmd" | "state" | "op">;
+
 /** What became of the fetches of one library run — see {@link librariesConfirmed}. */
 interface LibraryTrack {
   /** A call never ran (the limiter dropped it). */
@@ -217,7 +220,7 @@ export class DeviceManager {
    */
   private statusRequester: ((device: GoveeDevice, cmdVersion: 1 | 2) => boolean) | null = null;
   /** Who waits for a device's next status packet — the report's live read (E1), by device id. */
-  private readonly statusWaiters = new Map<string, Array<() => void>>();
+  private readonly statusWaiters = new Map<string, Array<(update: MqttStatusUpdate) => void>>();
   /** Asks the account client for a fresh bearer — see {@link setBearerRefresher}. */
   private bearerRefresher: (() => void) | null = null;
   /** Lowered segment counts that wait for the app's snapshot masks — see mayLowerSegmentCount. */
@@ -440,21 +443,22 @@ export class DeviceManager {
    *
    * @param device The device
    * @param waitMs How long to wait for the answer
-   * @returns Whether it was sent, the protocol version, and after how many ms the device answered (undefined: never)
+   * @returns Whether it was sent, the protocol version, after how many ms the device answered (undefined: never) and
+   *   the packet it answered with — its state and frames, as Govee sent them
    */
   async askStatus(
     device: GoveeDevice,
     waitMs: number,
-  ): Promise<{ sent: boolean; cmdVersion: 1 | 2; answeredAfterMs?: number }> {
+  ): Promise<{ sent: boolean; cmdVersion: 1 | 2; answeredAfterMs?: number; answer?: StatusAnswer }> {
     const cmdVersion = this.registry.getQuirks(device.sku)?.statusCmdVersion ?? 2;
     const asked = Date.now();
-    const answer = new Promise<number | undefined>(resolve => {
+    const answer = new Promise<{ afterMs: number; packet: StatusAnswer } | undefined>(resolve => {
       const wait: { timer?: ioBroker.Timeout } = {};
-      const done = (): void => {
+      const done = (update: MqttStatusUpdate): void => {
         if (wait.timer !== undefined) {
           this.timers.clearTimeout(wait.timer);
         }
-        resolve(Date.now() - asked);
+        resolve({ afterMs: Date.now() - asked, packet: { cmd: update.cmd, state: update.state, op: update.op } });
       };
       this.statusWaiters.set(device.deviceId, [...(this.statusWaiters.get(device.deviceId) ?? []), done]);
       wait.timer = this.timers.setTimeout(() => {
@@ -474,8 +478,10 @@ export class DeviceManager {
       return { sent: false, cmdVersion };
     }
     device.lastStatusRequestAt = asked;
-    const answeredAfterMs = await answer;
-    return answeredAfterMs === undefined ? { sent: true, cmdVersion } : { sent: true, cmdVersion, answeredAfterMs };
+    const answered = await answer;
+    return answered === undefined
+      ? { sent: true, cmdVersion }
+      : { sent: true, cmdVersion, answeredAfterMs: answered.afterMs, answer: answered.packet };
   }
 
   /**
@@ -1816,7 +1822,7 @@ export class DeviceManager {
     const waiting = this.statusWaiters.get(device.deviceId);
     if (waiting) {
       this.statusWaiters.delete(device.deviceId);
-      waiting.forEach(answered => answered());
+      waiting.forEach(answered => answered(update));
     }
     const state = this.parseMqttStateUpdate(device, update);
     Object.assign(device.state, state);

@@ -6426,7 +6426,15 @@ describe("askStatus and the broker read-back — asking a device over the accoun
       fire: i => pending[i](),
       cleared,
       device,
-      answer: () => dm.handleMqttStatus({ sku: device.sku, device: device.deviceId, state: { onOff: 1 } }),
+      answer: () =>
+        dm.handleMqttStatus({
+          sku: device.sku,
+          device: device.deviceId,
+          cmd: "status",
+          state: { onOff: 1 },
+          op: { command: ["qkIwAAAAAAAAAAAAAAAAAAAAANg="] },
+          lanAddress: "192.168.1.50",
+        }),
       setAnswer: v => {
         reply = v;
       },
@@ -6443,6 +6451,17 @@ describe("askStatus and the broker read-back — asking a device over the accoun
     expect(result.sent).toBe(true);
     expect(result.answeredAfterMs).toBeTypeOf("number");
     expect(b.cleared).toEqual([1]);
+  });
+
+  it("returns the packet the device answered with — its state and frames, never its address", async () => {
+    const b = bench();
+    const asking = b.dm.askStatus(b.device, 3000);
+    b.answer();
+    expect((await asking).answer).toEqual({
+      cmd: "status",
+      state: { onOff: 1 },
+      op: { command: ["qkIwAAAAAAAAAAAAAAAAAAAAANg="] },
+    });
   });
 
   it("says nothing was sent when the broker cannot carry it, and waits for nothing", async () => {

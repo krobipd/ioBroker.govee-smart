@@ -53,7 +53,12 @@ function rig(
         collector.addLog(d.deviceId, "debug", "status packet during the live read");
         return Promise.resolve(
           opts.answers
-            ? { sent: true, cmdVersion: 2, answeredAfterMs: Math.min(waitMs, 903) }
+            ? {
+                sent: true,
+                cmdVersion: 2,
+                answeredAfterMs: Math.min(waitMs, 903),
+                answer: { cmd: "status", state: { onOff: 1 }, op: { command: ["qkIwAAAAAAAAAAAAAAAAAAAAANg="] } },
+              }
             : { sent: true, cmdVersion: 2 },
         );
       },
@@ -120,11 +125,17 @@ describe("the govee report source behind the fleet's report jobs", () => {
     const report = await fetch(new ReportJobs(makeReportSource(adapter)), "h6199-b24d");
     const content = JSON.parse(report.content) as {
       liveRead: string;
-      live: { statusRequest: { answeredAfterMs: number }; cloudState: { capabilities: unknown } };
+      live: { statusRequest: { answeredAfterMs: number; answer: unknown }; cloudState: { capabilities: unknown } };
       recentLogs: Array<{ msg: string }>;
     };
     expect(content.liveRead).toBe("read");
     expect(content.live.statusRequest.answeredAfterMs).toBe(903);
+    // the device's answer itself — its state as it is now, not only that it answered
+    expect(content.live.statusRequest.answer).toEqual({
+      cmd: "status",
+      state: { onOff: 1 },
+      op: { command: ["qkIwAAAAAAAAAAAAAAAAAAAAANg="] },
+    });
     expect(content.live.cloudState.capabilities).toEqual([{ instance: "powerSwitch" }]);
     // Govee's libraries fresh beside the stored ones (E5)
     expect((content.live as unknown as { libraries: unknown }).libraries).toEqual({
