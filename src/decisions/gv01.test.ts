@@ -85,7 +85,7 @@ describe("GV-01 a catalog quirk adapts a model without code for it", () => {
       setTimeout: () => undefined,
       delay: () => Promise.resolve(),
     } as never;
-    // the battery lamp's own status push, battery 48 % (`aa 42 30`)
+    // the battery lamp's own status push, two of four bars = battery 50 % (`aa 42 30`)
     const push = {
       sku: UNKNOWN_SKU,
       device: light().deviceId,
@@ -114,7 +114,7 @@ describe("GV-01 a catalog quirk adapts a model without code for it", () => {
       },
     });
     expect(decoded(catalog)).toEqual([
-      { type: "devices.capabilities.property", instance: "battery", state: { value: 48 } },
+      { type: "devices.capabilities.property", instance: "battery", state: { value: 50 } },
     ]);
     // positive control: without the entry the same push decodes nothing
     expect(decoded(new DeviceRegistry({ data: { devices: {} } }))).toEqual([]);
