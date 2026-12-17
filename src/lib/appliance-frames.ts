@@ -86,14 +86,20 @@ const purifierH7127: FrameDecoder = (frames, device) => {
   return out;
 };
 
+/** The app's battery bars as percent — level 1 is the empty icon, 2…4 one to three bars, anything else four. */
+const H1741_BATTERY_PERCENT: Readonly<Record<number, number>> = { 1: 0, 2: 25, 3: 50, 4: 75 };
+
 /**
- * H1741 battery table lamp (issue #50). Measured frame:
- *   aa 42 <b>                       battery level in % (bits 0–6)
- * Four reports against the app's own battery icon: 0x30 = two of three bars (2026-09-23), 0x50 right
- * after a full charge, 0x20 one bar shortly before the battery saver (2026-09-25/26). Govee reports a
- * full battery as 80–84, not 100 — the value is shown as it comes. Bit 7 was set only in the minutes
- * before the lamp was unplugged (0xd4); that it means "charging" is not measured, so it is masked and
- * not decoded. `aa 42` exists on mains devices too (H1310 `aa4200`, H70B1 `aa4202`) — hence per SKU.
+ * H1741 battery table lamp (issue #50). Frame `aa 42 <b> …`, `<b>` read as the app's own H1741 module reads it
+ * (Govee Home 7.7.10, module `pact_h6079`: `h6020/adjust/bean/BatteryInfo` parses it, `UIUtil.getBatteryResH6020`
+ * picks the icon):
+ *   bits 4–6   level — 1 = the empty icon, 2, 3, 4 = one to three bars, any other value = four bars
+ *   bit 7      charging (charging icon) · bit 3 full · bit 0 battery saver (saver icon) — not decoded here
+ * The level becomes the app's bars in percent: 1 → 0, 2 → 25, 3 → 50, 4 → 75, otherwise 100.
+ * Reports from #50 against the app's icon: 0x30 two bars (2026-09-23), 0x50 right after a full charge,
+ * 0x20 one bar shortly before the battery saver (2026-09-25/26), 0xd4 while charging. Until 3.3.0 the byte
+ * was read as a percentage (`b & 0x7f`) — 48, 80, 32 and 84 for the same reports.
+ * `aa 42` exists on mains devices too (H1310 `aa4200`, H70B1 `aa4202`) — hence per SKU.
  *
  * @param frames The checksum-valid frames of one status packet
  * @returns the battery reading, or nothing
@@ -103,8 +109,9 @@ const lampH1741: FrameDecoder = frames => {
   if (!frame) {
     return [];
   }
-  const level = frame.sub & 0x7f;
-  return level <= 100 ? [{ type: GOVEE_CAP_TYPE.PROPERTY, instance: "battery", state: { value: level } }] : [];
+  const level = (frame.sub >> 4) & 0x07;
+  const percent = H1741_BATTERY_PERCENT[level] ?? 100;
+  return [{ type: GOVEE_CAP_TYPE.PROPERTY, instance: "battery", state: { value: percent } }];
 };
 
 /** One decoder per measured device family; the catalogue's `pushDecoder` quirk names the one a model uses (GV-01). */

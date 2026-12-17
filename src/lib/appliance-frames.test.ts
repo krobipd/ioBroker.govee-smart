@@ -213,38 +213,53 @@ function h1741Push(level: string): string[] {
   ];
 }
 
+/**
+ * A 20-byte status frame from its leading bytes, zero-padded, with the XOR checksum Govee puts in the last byte.
+ *
+ * @param head the frame's leading bytes in hex
+ */
+function frame(head: string): string {
+  const bytes = Buffer.alloc(20);
+  Buffer.from(head, "hex").copy(bytes);
+  bytes[19] = bytes.subarray(0, 19).reduce((x, b) => x ^ b, 0);
+  return bytes.toString("base64");
+}
+
 describe("decodeApplianceFrames — H1741 battery (issue #50)", () => {
   const lamp = (): GoveeDevice => createTestDevice({ sku: "H1741", type: "devices.types.light" });
   const battery = (value: number): unknown[] => [
     { type: "devices.capabilities.property", instance: "battery", state: { value } },
   ];
 
-  it("reads the level against the app's battery icon: two of three bars, full, one bar", () => {
-    // 2026-09-23 05:13 — the app showed two of three bars.
+  it("reads the level as the app's battery bars: two bars, full, one bar", () => {
+    // 2026-09-23 05:13 — 0x30, level 3: two bars.
     expect(decodeApplianceFrames(lamp(), h1741Push("qkIwAAAAAAAAAAAAAAAAAAAAANg="), "h1741-battery")).toEqual(
-      battery(48),
+      battery(50),
     );
-    // 2026-09-25 13:14 — right after a full charge.
+    // 2026-09-25 13:14 — 0x50, level 5, right after a full charge.
     expect(decodeApplianceFrames(lamp(), h1741Push("qkJQAAAAAAAAAAAAAAAAAAAAALg="), "h1741-battery")).toEqual(
-      battery(80),
+      battery(100),
     );
-    // 2026-09-26 11:24 — one bar, shortly before the battery saver.
+    // 2026-09-26 11:24 — 0x20, level 2: one bar, shortly before the battery saver.
     expect(decodeApplianceFrames(lamp(), h1741Push("qkIgAAAAAAAAAAAAAAAAAAAAAMg="), "h1741-battery")).toEqual(
-      battery(32),
+      battery(25),
     );
   });
 
-  it("masks bit 7 — seen only before the lamp was unplugged, its meaning is not measured", () => {
-    // 2026-09-25 13:12 — 0xd4.
+  it("takes the level from bits 4–6 only — charging, full and saver bits do not move it", () => {
+    // 2026-09-25 13:12 — 0xd4: charging (bit 7), level 5, bit 2.
     expect(decodeApplianceFrames(lamp(), h1741Push("qkLUAAAAAAAAAAAAAAAAAAAAADw="), "h1741-battery")).toEqual(
-      battery(84),
+      battery(100),
     );
+    // 0x15: level 1, bit 2, battery saver (bit 0) — the empty icon.
+    expect(decodeApplianceFrames(lamp(), h1741Push(frame("aa4215")), "h1741-battery")).toEqual(battery(0));
+    // 0x48: level 4 with the full bit.
+    expect(decodeApplianceFrames(lamp(), h1741Push(frame("aa4248")), "h1741-battery")).toEqual(battery(75));
+    // 0x0f: level 0 — the app shows four bars for any level outside 1…4.
+    expect(decodeApplianceFrames(lamp(), h1741Push(frame("aa420f")), "h1741-battery")).toEqual(battery(100));
   });
 
-  it("drops a level above 100 and a frame with a wrong checksum", () => {
-    // 0x65 = 101, checksum fixed up.
-    const over = Buffer.from("aa4265000000000000000000000000000000008d", "hex").toString("base64");
-    expect(decodeApplianceFrames(lamp(), h1741Push(over), "h1741-battery")).toEqual([]);
+  it("drops a frame with a wrong checksum", () => {
     const broken = Buffer.from("aa423000000000000000000000000000000000d9", "hex").toString("base64");
     expect(decodeApplianceFrames(lamp(), h1741Push(broken), "h1741-battery")).toEqual([]);
   });
