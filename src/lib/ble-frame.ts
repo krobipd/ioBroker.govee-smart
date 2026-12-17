@@ -134,10 +134,7 @@ export function sceneDataCommand(sceneType: number | null | undefined): number {
  * @param sceneType Govee's `sceneType` of the library effect, if known
  * @param encoding The model's `sceneEncoding` quirk, if any
  */
-export function usesSceneEncoding(
-  sceneType: number | null | undefined,
-  encoding: SceneEncoding | undefined,
-): encoding is SceneEncoding {
+export function usesSceneEncoding(sceneType: number | null | undefined, encoding: SceneEncoding | undefined): boolean {
   return encoding !== undefined && sceneType === 5;
 }
 
@@ -145,8 +142,9 @@ export function usesSceneEncoding(
  * The command byte of the first A3 frame and the data behind it for one library scene.
  *
  * - Generic: {@link sceneDataCommand} and the data whole.
- * - `h6022` (app scene switch 12, govee2mqtt PR #716, proven on a H6022 — #126) for `sceneType` 5: first data byte
- *   `41` or `40` → command `58`, data `5a` + the data from byte 1; any other → command `04`, data from byte 1.
+ * - `h6022` (app scene switch 12; its `41` and `00` cases as in govee2mqtt PR #716, proven on a H6022 — #126) for
+ *   `sceneType` 5: first data byte `41` or `40` → command `58`, data `5a` + the data from byte 1; any other →
+ *   command `04`, data from byte 1.
  *
  * @param paramBytes The decoded `scenceParam`
  * @param sceneType Govee's `sceneType` of the library effect, if known

@@ -116,7 +116,7 @@
         },
         "sceneEncoding": {
           "enum": ["h6022"],
-          "description": "How the model's library scenes of Govee's sceneType 5 go over the LAN — 'h6022' is the Govee app's scene switch 12 (first data byte 41/40: command 58 and data 5a + the rest, else command 04 and the data from byte 1; govee2mqtt PR #716, proven on a H6022). Without it the generic form applies."
+          "description": "How the model's library scenes of Govee's sceneType 5 go over the LAN — 'h6022' is the Govee app's scene switch 12 (first data byte 41/40: command 58 and data 5a + the rest, else command 04 and the data from byte 1; the 41 and 00 cases as in govee2mqtt PR #716, proven on a H6022). Without it the generic form applies."
         },
         "brokenPlatformApi": {
           "type": "boolean",

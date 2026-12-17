@@ -97,8 +97,9 @@ export interface DeviceQuirks {
   pushDecoder?: PushDecoder;
   /**
    * How the model's library scenes of Govee's `sceneType` 5 go over the LAN (`ble-frame.ts`, `sceneCommandAndData`).
-   * `h6022` is the app's scene switch 12 (`ScenesOp`), byte for byte the rule of govee2mqtt PR #716, which two users
-   * proved on a H6022 (#126). A model without the quirk keeps the generic form (command `02`, data whole).
+   * `h6022` is the app's scene switch 12 (`ScenesOp`). govee2mqtt PR #716 carries its two cases that Govee's H6022
+   * library uses (first byte `41` and `00`), proven on a H6022 by two users (#126); the `40` case and the else branch
+   * come from the app alone. A model without the quirk keeps the generic form (command `02`, data whole).
    */
   sceneEncoding?: SceneEncoding;
 }

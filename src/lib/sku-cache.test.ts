@@ -22,6 +22,8 @@ vi.mock("./data-file", async importOriginal => {
 });
 
 import * as fs from "node:fs";
+import { cachedToGoveeDevice } from "./device-manager/cache";
+import { lacksSceneTypes } from "./device-manager/library-loader";
 import * as os from "node:os";
 import * as path from "node:path";
 import { SkuCache, type CachedDeviceData } from "./sku-cache";
@@ -135,6 +137,20 @@ describe("SkuCache", () => {
       musicMode: true,
       gradient: true,
     });
+  });
+
+  it("Govee's scene type survives the cache: save → load → device keeps 5 and null, no refetch (#126)", async () => {
+    // The H6022 rule fires only on sceneType 5, and a library without it refetches on every start (lacksSceneTypes).
+    const cache = new SkuCache(dir, mockLog);
+    const data = createTestData();
+    data.sceneLibrary = [
+      { name: "Aurora", sceneCode: 8481, scenceParam: "QQD/AGQA", sceneType: 5 },
+      { name: "Sunset", sceneCode: 42, scenceParam: "AQID", sceneType: null },
+    ];
+    await cache.save(data);
+    const device = cachedToGoveeDevice(new SkuCache(dir, mockLog).loadAll()[0]);
+    expect(device.sceneLibrary.map(e => e.sceneType)).toEqual([5, null]);
+    expect(lacksSceneTypes(device.sceneLibrary)).toBe(false);
   });
 
   it("should overwrite existing cache entry", async () => {
