@@ -187,6 +187,12 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
   private readonly httpsRequestImpl: HttpsRequestFn;
   private readonly mqttConnectImpl: MqttConnectFn;
   private accountTopic = "";
+  /**
+   * The running number of every message this client sends — status requests and commands share it, like the Govee
+   * app's `IotTransactions` (`u_` + ms × 1000 + 1…900, app 7.7.10): two messages of the same millisecond no longer
+   * carry the same transaction, so a device's answer names the one message it answers (plan 2026-12-16, phase 1).
+   */
+  private transactionCount = 0;
   /** The fleet's log rule (`log-once.ts`): a failure is said once per kind; an unreachable broker is a state, not a line. */
   private readonly logOnce: LogOnce;
   /**
@@ -393,6 +399,17 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
   }
 
   /**
+   * The transaction of the next message: `v_` + the send time in ms + a three-digit running number 001…999 that
+   * wraps — the form `readDevicePushAt` dates (`<x>_<13 digits ms><more digits>`).
+   *
+   * @param now Send time in ms
+   */
+  private nextTransaction(now: number): string {
+    this.transactionCount = (this.transactionCount % 999) + 1;
+    return `v_${now}${String(this.transactionCount).padStart(3, "0")}`;
+  }
+
+  /**
    * Ask a device for its status over the account broker — what the Govee app
    * does when it opens, and what govee2mqtt sends: a publish on the device's
    * own topic (`settings.topic` of the account list, already `GD/…`). The
@@ -400,8 +417,8 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
    * carrying THIS request's `v_` transaction (measured 2026-09-22: 903 ms on
    * an H61D5; an unplugged H70C5 stayed silent for 25 s) — the same packet the
    * push path already reads, so the answer stamps `devicePushAt` and holds
-   * against the account list's stuck `online:false` (issue #47). Payload byte
-   * for byte as govee2mqtt: `cmdVersion 2`, `type 0`, `v_<ms>000`, QoS 0.
+   * against the account list's stuck `online:false` (issue #47). Payload as
+   * govee2mqtt: `cmdVersion 2`, `type 0`, QoS 0 — the transaction with its own running number (`nextTransaction`).
    *
    * @param deviceTopic The device's publish topic from the account list
    * @param now Request time in ms — becomes the transaction stamp
@@ -418,7 +435,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
     // status request, and so does the AWS IoT protocol reference;
     // govee2mqtt sends it without. With it, a model that expects the field is
     // not left silent — without it, the measured H61D5 answered as well.
-    const msg: Record<string, unknown> = { cmd: "status", cmdVersion, transaction: `v_${now}000`, type: 0 };
+    const msg: Record<string, unknown> = { cmd: "status", cmdVersion, transaction: this.nextTransaction(now), type: 0 };
     if (this.accountTopic) {
       msg.accountTopic = this.accountTopic;
     }
@@ -436,7 +453,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
   /**
    * Send a light command over the account broker (K18) — the way the Govee app
    * controls a device: a publish on the device's own topic with `cmdVersion 0`,
-   * `type 1`, `v_<ms>000` and the account topic, QoS 0. The app puts the account
+   * `type 1`, its own transaction (`nextTransaction`) and the account topic, QoS 0. The app puts the account
    * topic into every command (govee2mqtt #105, an Android capture), so does
    * homebridge-govee (`lib/connection/aws.js`); an older device ignores a command
    * without it (#64). The broker gives no receipt; only the device's status
@@ -453,7 +470,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
     if (!client || !this.connected || !this.writeFits()) {
       return false;
     }
-    const msg: Record<string, unknown> = { cmd, data, cmdVersion: 0, transaction: `v_${now}000`, type: 1 };
+    const msg: Record<string, unknown> = { cmd, data, cmdVersion: 0, transaction: this.nextTransaction(now), type: 1 };
     if (this.accountTopic) {
       msg.accountTopic = this.accountTopic;
     }

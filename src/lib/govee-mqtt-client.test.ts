@@ -593,7 +593,7 @@ describe("GoveeMqttClient", () => {
       expect(published).toHaveLength(1);
       expect(published[0].topic).toBe("GD/0123456789abcdef0123456789abcdef");
       expect(published[0].payload).toBe(
-        '{"msg":{"cmd":"status","cmdVersion":2,"transaction":"v_1790071124009000","type":0,"accountTopic":"GA/topic"}}',
+        '{"msg":{"cmd":"status","cmdVersion":2,"transaction":"v_1790071124009001","type":0,"accountTopic":"GA/topic"}}',
       );
       expect(published[0].opts).toEqual({ qos: 0 });
     });
@@ -607,8 +607,32 @@ describe("GoveeMqttClient", () => {
       (client as unknown as { client: { connected: boolean } }).client.connected = true;
       expect(client.requestStatus("GD/0123456789abcdef0123456789abcdef", 1790071124009, 1)).toBe(true);
       expect(published[0].payload).toBe(
-        '{"msg":{"cmd":"status","cmdVersion":1,"transaction":"v_1790071124009000","type":0,"accountTopic":"GA/topic"}}',
+        '{"msg":{"cmd":"status","cmdVersion":1,"transaction":"v_1790071124009001","type":0,"accountTopic":"GA/topic"}}',
       );
+    });
+
+    it("every message carries its own transaction — two of the same millisecond differ, commands and requests count on one number", async () => {
+      const { client, published } = connectedClient();
+      await client.connect(
+        () => {},
+        () => {},
+      );
+      (client as unknown as { client: { connected: boolean } }).client.connected = true;
+      const at = 1790071124009;
+      client.requestStatus("GD/x", at);
+      client.publishCommand("GD/x", "turn", { val: 1 }, at);
+      client.requestStatus("GD/x", at);
+      const transactions = published.map(
+        p => (JSON.parse(p.payload) as { msg: { transaction: string } }).msg.transaction,
+      );
+      expect(transactions).toEqual(["v_1790071124009001", "v_1790071124009002", "v_1790071124009003"]);
+      // the running number wraps after 999 and stays three digits
+      (client as unknown as { transactionCount: number }).transactionCount = 998;
+      client.requestStatus("GD/x", at);
+      client.requestStatus("GD/x", at);
+      expect(
+        published.slice(3).map(p => (JSON.parse(p.payload) as { msg: { transaction: string } }).msg.transaction),
+      ).toEqual(["v_1790071124009999", "v_1790071124009001"]);
     });
 
     it("sends nothing and says so while the broker is not connected", async () => {
@@ -642,7 +666,7 @@ describe("GoveeMqttClient", () => {
           // The account topic is in every command the Govee app sends (govee2mqtt #105, an Android capture) and in
           // homebridge-govee's (lib/connection/aws.js); an older device ignores a command without it (#64).
           payload:
-            '{"msg":{"cmd":"turn","data":{"val":1},"cmdVersion":0,"transaction":"v_1790071124009000","type":1,"accountTopic":"GA/topic"}}',
+            '{"msg":{"cmd":"turn","data":{"val":1},"cmdVersion":0,"transaction":"v_1790071124009001","type":1,"accountTopic":"GA/topic"}}',
           opts: { qos: 0 },
         },
       ]);
