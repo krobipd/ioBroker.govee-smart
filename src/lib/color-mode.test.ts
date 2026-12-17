@@ -24,19 +24,51 @@ describe("colorModeOf — the colour mode a report names (GV-32)", () => {
     expect(colorModeOf({ r: 217, g: 225, b: 255 }, 0).colorTemperature).toBe(9000);
   });
 
-  it("a colour next to a table colour is no colour temperature (#56: 255/161/61, 254/250/255)", () => {
+  it("a colour next to a table colour is no colour temperature (#56: 255/161/61)", () => {
     expect(colorModeOf({ r: 255, g: 161, b: 61 }, 0).colorTemperature).toBeNull();
-    expect(colorModeOf({ r: 254, g: 250, b: 255 }, 0).colorTemperature).toBeNull();
+  });
+
+  it("#56's colour-temperature row reads whole — 254/250/255 is the app's 6700 K, which pygovee's table lacked", () => {
+    // the user's writes of #56 (12:22:31–12:22:46): #ffa645, #d9e1ff, #fefaff, #ffe1bc
+    expect(
+      ["#ffa645", "#d9e1ff", "#fefaff", "#ffe1bc"].map(hex => {
+        const n = parseInt(hex.slice(1), 16);
+        return colorModeOf({ r: n >> 16, g: (n >> 8) & 0xff, b: n & 0xff }, 0).colorTemperature;
+      }),
+    ).toEqual([2500, 9000, 6700, 4600]);
+  });
+});
+
+describe("colorModeOf — the device's colour-temperature range (Govee app KelvinConfig)", () => {
+  it("a table colour outside the range is RGB — 1000 K and 10000 K stay colours on a 2000–9000 K light", () => {
+    // app ColorUtils.e(): 1000 K = #ff3300/#ff3800, 10000 K = #cfdaff/#ccdbff
+    expect(colorModeOf({ r: 255, g: 56, b: 0 }, 0)).toEqual({ colorRgb: "#ff3800", colorTemperature: null });
+    expect(colorModeOf({ r: 207, g: 218, b: 255 }, 0)).toEqual({ colorRgb: "#cfdaff", colorTemperature: null });
+  });
+
+  it("a table colour inside the device's own range is its colour temperature", () => {
+    const wide = { min: 1000, max: 10000 };
+    expect(colorModeOf({ r: 255, g: 56, b: 0 }, 0, wide).colorTemperature).toBe(1000);
+    expect(colorModeOf({ r: 207, g: 218, b: 255 }, 0, wide).colorTemperature).toBe(10000);
+    // a 2700–6500 K light reads the 9000-K colour of #56 as RGB
+    expect(colorModeOf({ r: 217, g: 225, b: 255 }, 0, { min: 2700, max: 6500 }).colorTemperature).toBeNull();
+  });
+
+  it("the steps pygovee did not carry are colour temperatures too — 7500 K and the app's later step of a shared colour", () => {
+    // 7500 K = #eeefff/#ebeeff; #fff9fd stands at 6500 and 6600 K — the app's search ends on the later one
+    expect(colorModeOf({ r: 238, g: 239, b: 255 }, 0).colorTemperature).toBe(7500);
+    expect(colorModeOf({ r: 255, g: 249, b: 253 }, 0).colorTemperature).toBe(6600);
   });
 });
 
 describe("the colour-temperature table", () => {
-  it("reads back to exactly one Kelvin per colour — both columns of 51 steps from 2000 to 9000 K", () => {
-    expect(KELVIN_OF_TABLE_COLOR.size).toBe(102);
+  it("reads back to exactly one Kelvin per colour — the app's 91 steps from 1000 to 10000 K", () => {
+    // 182 colours; four stand twice (#ff5d00 in both columns of 1300 K, #fff9fd, #f7f5ff, #eff0ff at two steps)
+    expect(KELVIN_OF_TABLE_COLOR.size).toBe(178);
     const kelvins = [...new Set(KELVIN_OF_TABLE_COLOR.values())];
-    expect(kelvins).toHaveLength(51);
-    expect(Math.min(...kelvins)).toBe(2000);
-    expect(Math.max(...kelvins)).toBe(9000);
+    expect(kelvins).toHaveLength(91);
+    expect(Math.min(...kelvins)).toBe(1000);
+    expect(Math.max(...kelvins)).toBe(10000);
   });
 });
 

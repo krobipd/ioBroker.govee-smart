@@ -22,14 +22,25 @@ export interface ColorMode {
 }
 
 /**
- * Govee's colour-temperature table, 2000–9000 K: 100-K steps up to 6500 K, then 7000, 7200, 8000, 8200 and 9000 K, two
- * colours per step (the tint a colour-temperature frame sends, and the second one the device answers with).
+ * Govee's colour-temperature table, 1000–10000 K in 100-K steps, two colours per step (the tint a colour-temperature
+ * frame sends, and the second one the device answers with).
  *
- * Source: NecroKote/pygovee-h6199-ble `govee_h6199_ble/colortemp.py` (MIT), read from the H6199 itself. Against every
- * stored report it matches 14 of 16 colours that came with Kelvin 0 (homebridge-govee's `k2rgb` 11 — it lacks 2800 and
- * 9000 K and differs from 2200 K on); #56 carries 9000 K as `#d9e1ff`.
+ * Source: the Govee Home app's own table, `com.govee.base2kt.utils.ColorUtils.e()` (app 7.7.10), in the app's order.
+ * Three colours stand at two steps (`#fff9fd` 6500/6600, `#f7f5ff` 6900/7000, `#eff0ff` 7300/7400); the app's map
+ * keeps the later one, and so does {@link KELVIN_OF_TABLE_COLOR}. The 51 steps of pygovee-h6199-ble (2000–9000 K),
+ * the table before, carry the same colours; #56 reports 9000 K as `#d9e1ff`.
  */
 const TABLE: ReadonlyArray<readonly [number, string, string]> = [
+  [1000, "ff3300", "ff3800"],
+  [1100, "ff4500", "ff4700"],
+  [1200, "ff5200", "ff5300"],
+  [1300, "ff5d00", "ff5d00"],
+  [1400, "ff6600", "ff6500"],
+  [1500, "ff6f00", "ff6d00"],
+  [1600, "ff7600", "ff7300"],
+  [1700, "ff7c00", "ff7900"],
+  [1800, "ff8200", "ff7e00"],
+  [1900, "ff8700", "ff8300"],
   [2000, "ff8d0b", "ff8912"],
   [2100, "ff921d", "ff8e21"],
   [2200, "ff9829", "ff932c"],
@@ -76,12 +87,48 @@ const TABLE: ReadonlyArray<readonly [number, string, string]> = [
   [6300, "fff7f7", "fff6f8"],
   [6400, "fff8f8", "fff8fb"],
   [6500, "fff9fb", "fff9fd"],
+  [6600, "fff9fd", "fef9ff"],
+  [6700, "fefaff", "fcf7ff"],
+  [6800, "fcf8ff", "f9f6ff"],
+  [6900, "faf7ff", "f7f5ff"],
   [7000, "f7f5ff", "f5f3ff"],
+  [7100, "f5f4ff", "f3f2ff"],
   [7200, "f3f3ff", "f0f1ff"],
+  [7300, "f1f1ff", "eff0ff"],
+  [7400, "eff0ff", "edefff"],
+  [7500, "eeefff", "ebeeff"],
+  [7600, "eceeff", "e9edff"],
+  [7700, "eaedff", "e7ecff"],
+  [7800, "e9ecff", "e6ebff"],
+  [7900, "e7eaff", "e4eaff"],
   [8000, "e5e9ff", "e3e9ff"],
+  [8100, "e4e9ff", "e1e8ff"],
   [8200, "e3e8ff", "e0e7ff"],
+  [8300, "e1e7ff", "dee6ff"],
+  [8400, "e0e6ff", "dde6ff"],
+  [8500, "dfe5ff", "dce5ff"],
+  [8600, "dde4ff", "dae4ff"],
+  [8700, "dce3ff", "d9e3ff"],
+  [8800, "dbe2ff", "d8e3ff"],
+  [8900, "dae2ff", "d7e2ff"],
   [9000, "d9e1ff", "d6e1ff"],
+  [9100, "d8e0ff", "d4e1ff"],
+  [9200, "d7dfff", "d3e0ff"],
+  [9300, "d6dfff", "d2dfff"],
+  [9400, "d5deff", "d1dfff"],
+  [9500, "d4ddff", "d0deff"],
+  [9600, "d3ddff", "cfdfff"],
+  [9700, "d2dcff", "cfdcff"],
+  [9800, "d1dcff", "cedcff"],
+  [9900, "d0dbff", "cdcdff"],
+  [10000, "cfdaff", "ccdbff"],
 ];
+
+/**
+ * The range the app checks a colour against when it knows nothing of the light (`KelvinConfig.Config.a`, 7.7.10): a
+ * table colour counts as a colour temperature only inside the light's own range.
+ */
+export const DEFAULT_COLOR_TABLE_RANGE: Readonly<{ min: number; max: number }> = { min: 2000, max: 9000 };
 
 /** Table colour (`#rrggbb`, lower case) → Kelvin; both columns. */
 export const KELVIN_OF_TABLE_COLOR: ReadonlyMap<string, number> = new Map(
@@ -115,15 +162,23 @@ function hexOf(r: number, g: number, b: number): string {
  * @param rgb.g Green
  * @param rgb.b Blue
  * @param kelvin The reported `colorTemInKelvin` / `colorTemperatureK`
+ * @param range The light's colour-temperature range (`colorTableRange` in capability-mapper); a table colour outside it is a colour
  * @returns The two datapoint values
  */
-export function colorModeOf(rgb: { r: number; g: number; b: number }, kelvin: number): ColorMode {
+export function colorModeOf(
+  rgb: { r: number; g: number; b: number },
+  kelvin: number,
+  range: Readonly<{ min: number; max: number }> = DEFAULT_COLOR_TABLE_RANGE,
+): ColorMode {
   if (kelvin > 0) {
     // Govee's colour in this mode is a placeholder (black or white, per model), not the light's colour.
     return { colorRgb: null, colorTemperature: kelvin };
   }
   const colorRgb = hexOf(rgb.r, rgb.g, rgb.b);
-  return { colorRgb, colorTemperature: KELVIN_OF_TABLE_COLOR.get(colorRgb) ?? null };
+  // Like the app (`KelvinConfig.i`): a table colour outside the light's range stays a colour.
+  const tableKelvin = KELVIN_OF_TABLE_COLOR.get(colorRgb);
+  const inRange = tableKelvin !== undefined && tableKelvin >= range.min && tableKelvin <= range.max;
+  return { colorRgb, colorTemperature: inRange ? tableKelvin : null };
 }
 
 /**

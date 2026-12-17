@@ -113,7 +113,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: the diagnostics report contains the object tree again
 - Fixed: older lights such as the H6110 switch again when controlled over the Govee account
 - Fixed: the colour temperature no longer keeps its old value while the light shows a colour, and the colour no longer shows Govee's placeholder in colour-temperature mode
-- New: a colour temperature set in the Govee app as a white colour also shows as colour temperature
+- New: a colour temperature set in the Govee app as a white colour also shows as colour temperature — every step of the app's table from 1000 to 10000 K, within the light's own range
 - Fixed: local snapshots and the segment wizard restore a colour as a colour and a colour temperature as a colour temperature
 - Fixed: a device renamed in the Govee app also shows its new name after a restart
 - Fixed: a device's IP address is no longer emptied when the adapter starts before it finds the device on the network again

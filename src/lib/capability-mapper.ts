@@ -13,7 +13,7 @@ import {
 } from "./types";
 import { buildUniqueLabelMap } from "./dropdown-labels";
 import { rgbToHex } from "./color";
-import { colorModeOf } from "./color-mode";
+import { colorModeOf, DEFAULT_COLOR_TABLE_RANGE } from "./color-mode";
 import type { DeviceRegistry } from "./device-registry";
 import { isSensorDataFresh } from "./device-manager/mapping";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE, isAppGroup } from "./govee-constants";
@@ -1938,12 +1938,14 @@ export function cloudTemperatureInFahrenheit(
  * @param hasLanIp Whether the target device has a known LAN IP
  * @param lanStateIds Default-LAN state IDs that LAN delivers authoritatively
  * @param declared The device's declared capabilities, for work_mode level typing
+ * @param range The device's colour-temperature range for the table colours ({@link colorTableRange})
  */
 export function planCloudCapabilityWrites(
   caps: CloudStateCapability[],
   hasLanIp: boolean,
   lanStateIds: ReadonlySet<string>,
   declared?: readonly CloudCapability[],
+  range?: Readonly<{ min: number; max: number }>,
 ): CloudStateValue[] {
   const writes: CloudStateValue[] = [];
   if (!Array.isArray(caps)) {
@@ -1961,7 +1963,7 @@ export function planCloudCapabilityWrites(
       writes.push(typeof cap?.ts === "number" ? { ...mapped, ts: cap.ts } : mapped);
     }
   }
-  return hasLanIp ? writes : withCloudColorMode(caps, writes);
+  return hasLanIp ? writes : withCloudColorMode(caps, writes, range);
 }
 
 /**
@@ -1971,11 +1973,13 @@ export function planCloudCapabilityWrites(
  *
  * @param caps The capabilities of one answer
  * @param values Their mapped values
+ * @param range The device's colour-temperature range for the table colours ({@link colorTableRange})
  * @returns The values with the colour mode applied
  */
 export function withCloudColorMode(
   caps: readonly CloudStateCapability[],
   values: CloudStateValue[],
+  range?: Readonly<{ min: number; max: number }>,
 ): CloudStateValue[] {
   const raw = (pick: (instance: string) => boolean): number | null => {
     const cap = caps.find(c => c && typeof c.instance === "string" && pick(c.instance));
@@ -1987,7 +1991,7 @@ export function withCloudColorMode(
   if (rgb === null || kelvin === null) {
     return values;
   }
-  const mode = colorModeOf({ r: (rgb >> 16) & 0xff, g: (rgb >> 8) & 0xff, b: rgb & 0xff }, kelvin);
+  const mode = colorModeOf({ r: (rgb >> 16) & 0xff, g: (rgb >> 8) & 0xff, b: rgb & 0xff }, kelvin, range);
   return [
     ...values.filter(v => v.stateId !== "color_rgb" && v.stateId !== "color_temperature"),
     { stateId: "color_rgb", value: mode.colorRgb },
@@ -2157,6 +2161,18 @@ export function declaredColorTempRange(device: GoveeDevice): { min: number; max:
       c.instance.includes("colorTem"),
   );
   return usableRange(cap?.parameters?.range);
+}
+
+/**
+ * The range a colour from Govee's colour-temperature table is checked against (GV-32), like the app's
+ * `KelvinConfig.i`: the range the device declares, else the app's default 2000–9000 K, and the catalog quirk over both.
+ *
+ * @param device The device
+ * @param registry This instance's device catalog
+ */
+export function colorTableRange(device: GoveeDevice, registry: DeviceRegistry): { min: number; max: number } {
+  const own = declaredColorTempRange(device) ?? DEFAULT_COLOR_TABLE_RANGE;
+  return registry.applyColorTempQuirk(device.sku, own.min, own.max);
 }
 
 /**

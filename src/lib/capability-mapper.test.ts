@@ -13,6 +13,7 @@ import {
   canonicalSyntheticId,
   classifyModeLevels,
   cloudTemperatureInFahrenheit,
+  colorTableRange,
   mapCloudStateValues,
   resolveWorkModeStruct,
   buildCloudStateDefs as buildCloudStateDefsRaw,
@@ -26,6 +27,7 @@ import {
   musicModeNameUsesRgb,
   planCloudCapabilityWrites,
   targetReadingsToCelsius,
+  withCloudColorMode,
   type StateDefinition,
 } from "./capability-mapper";
 import { DeviceRegistry } from "./device-registry";
@@ -3081,6 +3083,49 @@ describe("LAN colour-temperature limits follow the device's declared range (audi
       quirked,
     );
     expect({ min: defs[0].min, max: defs[0].max }).toEqual({ min: 2700, max: 6500 });
+  });
+
+  it("a table colour is checked against the light's own range — declared, else 2000–9000 K, the quirk over both", () => {
+    const quirked = new DeviceRegistry({
+      data: {
+        devices: {
+          H6076: { name: "x", type: "light", status: "verified", quirks: { colorTempRange: { min: 2700, max: 6500 } } },
+        },
+      },
+    });
+    const wide = {
+      type: "devices.capabilities.color_setting",
+      instance: "colorTemperatureK",
+      parameters: { dataType: "INTEGER", range: { min: 1000, max: 10000, precision: 1 } },
+    } as CloudCapability;
+    expect(colorTableRange(createTestDevice({ sku: "H6199", capabilities: [wide] }), emptyRegistry())).toEqual({
+      min: 1000,
+      max: 10000,
+    });
+    expect(colorTableRange(createTestDevice({ sku: "H6199", capabilities: [] }), emptyRegistry())).toEqual({
+      min: 2000,
+      max: 9000,
+    });
+    expect(colorTableRange(createTestDevice({ sku: "H6076", capabilities: [wide] }), quirked)).toEqual({
+      min: 2700,
+      max: 6500,
+    });
+  });
+
+  it("the cloud state answer reads a table colour as Kelvin only inside that range", () => {
+    // 1000 K of the app's table = #ff3800, sent as RGB with Kelvin 0
+    const caps: CloudStateCapability[] = [
+      { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: 0xff3800 } },
+      { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: 0 } },
+    ];
+    expect(withCloudColorMode(caps, [])).toEqual([
+      { stateId: "color_rgb", value: "#ff3800" },
+      { stateId: "color_temperature", value: null },
+    ]);
+    expect(withCloudColorMode(caps, [], { min: 1000, max: 10000 })).toEqual([
+      { stateId: "color_rgb", value: "#ff3800" },
+      { stateId: "color_temperature", value: 1000 },
+    ]);
   });
 });
 

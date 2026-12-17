@@ -76,6 +76,7 @@ import {
 } from "./types";
 import { classifyError, formatChannelFail, logCallFailure, type ErrorCategory } from "./error-category";
 import { rgbToHex } from "./color";
+import { colorTableRange } from "./capability-mapper";
 import { colorModeOf } from "./color-mode";
 import { extractHttpStatus, HttpError } from "./http-client";
 
@@ -1961,7 +1962,7 @@ export class DeviceManager {
     const ctk = coerceFiniteNumber(update.state.colorTemInKelvin);
     if (rgb && ctk !== null) {
       // The report names the colour mode (GV-32): the other datapoint has no value in it.
-      Object.assign(state, colorModeOf(rgb, ctk));
+      Object.assign(state, colorModeOf(rgb, ctk, colorTableRange(device, this.registry)));
     } else if (rgb) {
       // A colour without the Kelvin field decides no mode.
       state.colorRgb = rgbToHex(rgb.r, rgb.g, rgb.b);
@@ -2178,7 +2179,7 @@ export class DeviceManager {
     // `devStatus` always carries colour and Kelvin — it names the colour mode (GV-32).
     const state: Partial<DeviceState> = {
       brightness: status.brightness,
-      ...colorModeOf(status.color, status.colorTemInKelvin),
+      ...colorModeOf(status.color, status.colorTemInKelvin, colorTableRange(device, this.registry)),
     };
     // `power` is in EVERY patch, unlike `online` below: control.power has a
     // user-writable twin in the database, and the poll is what corrects it

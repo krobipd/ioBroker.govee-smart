@@ -8,6 +8,7 @@ import {
   targetReadingsToCelsius,
   targetTemperatureInFahrenheit,
   ignoredCloudCapabilities,
+  colorTableRange,
 } from "../capability-mapper";
 import type { DeviceRegistry } from "../device-registry";
 import type { DeviceManager } from "../device-manager";
@@ -136,6 +137,7 @@ export async function writeCloudStateValues(
   const mappedAll = withCloudColorMode(
     readings,
     readings.flatMap(cap => mapCloudStateValues(cap, device.capabilities)),
+    colorTableRange(device, adapter.deviceRegistry),
   );
   for (const mapped of mappedAll) {
     if (device.lanIp && LAN_STATE_IDS.has(mapped.stateId)) {
@@ -273,7 +275,13 @@ export async function applyCloudCapabilities(
     return;
   }
   const prefix = adapter.stateManager.devicePrefix(device);
-  const planned = planCloudCapabilityWrites(caps, Boolean(device.lanIp), LAN_STATE_IDS, device.capabilities);
+  const planned = planCloudCapabilityWrites(
+    caps,
+    Boolean(device.lanIp),
+    LAN_STATE_IDS,
+    device.capabilities,
+    colorTableRange(device, adapter.deviceRegistry),
+  );
   for (const mapped of planned) {
     await adapter.stateManager.ensureSyntheticStateObject(prefix, mapped.stateId, mapped.channel);
     // v2.9.1 — mirror appliance/sensor values into device.state so the diag-
