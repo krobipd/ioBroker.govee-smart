@@ -15,6 +15,7 @@ import { FORCE_COLOR_MODE_SETTLE_MS } from "./timing-constants";
 import { logCallFailure } from "./error-category";
 import { LogOnce } from "./log-once";
 import { counterpartNamed } from "./api-limits";
+import type { SceneEncoding } from "./device-catalog";
 import { carriesAddress, chosenAddress, localNets, type LocalNet } from "./network-address";
 import { CallGate } from "./call-gate";
 import type { LaneMemory } from "./call-window";
@@ -769,12 +770,19 @@ export class GoveeLanClient {
    * @param sceneCode Scene code from scene library (must be > 0)
    * @param scenceParam Base64-encoded scene parameter data (may be empty for simple presets)
    * @param sceneType Govee's `sceneType` of the library effect (picks the command byte)
+   * @param encoding The model's `sceneEncoding` quirk, if any
    */
-  setScene(ip: string, sceneCode: number, scenceParam: string, sceneType?: number | null): void {
+  setScene(
+    ip: string,
+    sceneCode: number,
+    scenceParam: string,
+    sceneType?: number | null,
+    encoding?: SceneEncoding,
+  ): void {
     if (sceneCode <= 0) {
       return;
     }
-    const packets = buildScenePackets(sceneCode, scenceParam, sceneType);
+    const packets = buildScenePackets(sceneCode, scenceParam, sceneType, encoding);
     this.sendPtReal(ip, packets);
   }
 

@@ -567,7 +567,38 @@ describe("CommandRouter", () => {
       });
       await router.sendCommand(device, "lightScene", "1");
       const call = lan.calls.find(c => c.method === "setScene");
-      expect(call?.args.slice(1)).toEqual([1170, "gwH/tP8yAATwAB7qACu8AP/jAP8=", 1]);
+      expect(call?.args.slice(1)).toEqual([1170, "gwH/tP8yAATwAB7qACu8AP/jAP8=", 1, undefined]);
+    });
+
+    it("a type-5 scene of a model with sceneEncoding reaches the LAN client with the encoding and without the speed byte (#126)", async () => {
+      const h6022 = new DeviceRegistry({
+        data: {
+          devices: {
+            H6022: { name: "Table Lamp 2", type: "light", status: "seed", quirks: { sceneEncoding: "h6022" } },
+          },
+        } as never,
+      });
+      // A param in the generic page layout, so the speed byte WOULD move: page count 1, one page of 10 bytes.
+      const param = Buffer.from([1, 10, 0, 0, 0, 0, 0, 0xff, 0, 0, 0, 0]).toString("base64");
+      const speed = { supSpeed: true, speedIndex: 0, config: JSON.stringify([{ page: 0, moveIn: [1, 2, 3] }]) };
+      const send = async (reg: DeviceRegistry, sku: string): Promise<unknown[] | undefined> => {
+        const lan = makeLanStub();
+        const router = new CommandRouter(mockLog, noopTimers, reg);
+        router.setLanClient(lan.client);
+        const device = makeDevice({
+          sku,
+          sceneSpeed: 2,
+          scenes: [{ name: "Aurora", value: {} }],
+          sceneLibrary: [{ name: "Aurora", sceneCode: 8481, scenceParam: param, sceneType: 5, speedInfo: speed }],
+        });
+        await router.sendCommand(device, "lightScene", "1");
+        return lan.calls.find(c => c.method === "setScene")?.args.slice(1);
+      };
+      expect(await send(h6022, "H6022")).toEqual([8481, param, 5, "h6022"]);
+      // The same scene on a model without the quirk keeps the speed byte and the generic form.
+      const generic = await send(emptyRegistry(), "H6160");
+      expect(generic?.[1]).not.toBe(param);
+      expect(generic?.slice(2)).toEqual([5, undefined]);
     });
 
     it("a scene goes over LAN (ptReal), not the cloud", () => {

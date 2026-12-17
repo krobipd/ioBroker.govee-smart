@@ -22,6 +22,7 @@
  *  5. Unit-Override: API reports a value in another unit (platformTempUnit)
  *  6. Capability-Ignore: API offers a capability the device never acts on (ignoredCloudCapabilities)
  *  7. Decoder-Select: which decoder reads the device's own status push (pushDecoder)
+ *     or encodes its library scenes for the LAN (sceneEncoding)
  */
 export interface DeviceQuirks {
   /** Override color-temperature range (Govee API often claims a flat 2000-9000K, real range is narrower). */
@@ -94,6 +95,12 @@ export interface DeviceQuirks {
    * the catalogue adapts a model, no model is written into the code).
    */
   pushDecoder?: PushDecoder;
+  /**
+   * How the model's library scenes of Govee's `sceneType` 5 go over the LAN (`ble-frame.ts`, `sceneCommandAndData`).
+   * `h6022` is the app's scene switch 12 (`ScenesOp`), byte for byte the rule of govee2mqtt PR #716, which two users
+   * proved on a H6022 (#126). A model without the quirk keeps the generic form (command `02`, data whole).
+   */
+  sceneEncoding?: SceneEncoding;
 }
 
 /** The push decoders a catalogue entry may name — each measured on the device it is named after (`appliance-frames.ts`). */
@@ -101,6 +108,12 @@ export const PUSH_DECODERS = ["h7127-purifier", "h1741-battery"] as const;
 
 /** A push decoder name. */
 export type PushDecoder = (typeof PUSH_DECODERS)[number];
+
+/** The scene encodings a catalogue entry may name — each proven on the device it is named after (`ble-frame.ts`). */
+export const SCENE_ENCODINGS = ["h6022"] as const;
+
+/** A scene encoding name. */
+export type SceneEncoding = (typeof SCENE_ENCODINGS)[number];
 
 /**
  * The commands that may appear as a key of `transportOverrides` in devices.json.

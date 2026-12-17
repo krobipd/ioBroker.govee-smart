@@ -114,6 +114,10 @@
           "enum": ["h7127-purifier", "h1741-battery"],
           "description": "The decoder that reads the device's own status push (op.command BLE frames) into its datapoints — one per measured device family (appliance-frames.ts). Without it the push carries nothing for the model."
         },
+        "sceneEncoding": {
+          "enum": ["h6022"],
+          "description": "How the model's library scenes of Govee's sceneType 5 go over the LAN — 'h6022' is the Govee app's scene switch 12 (first data byte 41/40: command 58 and data 5a + the rest, else command 04 and the data from byte 1; govee2mqtt PR #716, proven on a H6022). Without it the generic form applies."
+        },
         "brokenPlatformApi": {
           "type": "boolean",
           "description": "Cloud platform-API metadata is unreliable — adapter skips Cloud-cap mapping and falls back to LAN-default states."

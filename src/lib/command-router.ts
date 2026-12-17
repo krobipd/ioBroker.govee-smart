@@ -14,7 +14,7 @@ import { applianceBudget, limiterDeviceKey, type CallLane, type RateLimiter } fr
 import type { GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
 import { lanColorTemperatureK } from "./govee-lan-client";
-import { applySceneSpeed } from "./ble-frame";
+import { applySceneSpeed, usesSceneEncoding } from "./ble-frame";
 import type { ConfigurableOverrideCommand, TransportTarget } from "./device-catalog";
 import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_DEVICE_TYPE } from "./govee-constants";
@@ -1138,8 +1138,11 @@ export class CommandRouter {
             device.sceneLibrary.find(s => s.name === scene.name) ?? device.sceneLibrary.find(s => s.name === baseName);
           if (libEntry) {
             const baseParam = libEntry.scenceParam ?? "";
+            const encoding = this.registry.getQuirks(device.sku)?.sceneEncoding;
             let param = baseParam;
+            // The speed byte sits in the page layout of the generic form; an encoded scene keeps Govee's data as is.
             if (
+              !usesSceneEncoding(libEntry.sceneType, encoding) &&
               device.sceneSpeed !== undefined &&
               device.sceneSpeed > 0 &&
               libEntry.speedInfo?.supSpeed &&
@@ -1148,7 +1151,7 @@ export class CommandRouter {
               param = applySceneSpeed(param, device.sceneSpeed, libEntry.speedInfo.config);
             }
             this.log.debug(`ptReal: ${scene.name} → code=${libEntry.sceneCode}`);
-            this.lanClient.setScene(device.lanIp, libEntry.sceneCode, param, libEntry.sceneType);
+            this.lanClient.setScene(device.lanIp, libEntry.sceneCode, param, libEntry.sceneType, encoding);
             return;
           }
         }

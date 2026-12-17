@@ -1,6 +1,8 @@
 import {
   buildScenePackets,
   sceneDataCommand,
+  sceneCommandAndData,
+  usesSceneEncoding,
   buildGradientPacket,
   buildMusicModePacket,
   buildDiyPackets,
@@ -110,6 +112,53 @@ describe("scene type picks the command byte of the data frames (H612F, 2026-12-1
 
   it("a scene without data sends only the activation, whatever its type", () => {
     expect(buildScenePackets(42, "", 1)).toEqual(buildScenePackets(42, ""));
+  });
+});
+
+describe("scene encoding h6022 — the app's scene switch 12 (#126)", () => {
+  // govee2mqtt PR #716 (`src/lan_api.rs`, test `scene_command_h6022`), proven on a H6022 by two users: the frames below
+  // are its snapshot, byte for byte. The data is Aurora (code 8481) of Govee's H6022 library, recorded 2026-12-16
+  // (`Ressourcen/govee-smart/szenen-bibliotheken-2026-12-16/H6022.json`, sceneType 5).
+  const aurora =
+    "QQD/AGQAAi0AAx8AARoAAP8LFRYgISorLDQ1Nj4/QElKS1VdYGdocnN8fVFkBgAB//8AAAAAIgADFAABD4sA/xchIiwtNjc4Qmhpc3R+f1lkBgAB//8AAAAA";
+  const hex = (packets: string[]): string[] => packets.map(p => Buffer.from(p, "base64").toString("hex"));
+
+  it("Aurora: 41 becomes 58 5a — the frames of PR #716", () => {
+    expect(hex(buildScenePackets(8481, aurora, 5, "h6022"))).toEqual(
+      [
+        "a3 00 01 06 58 5a 00 ff 00 64 00 02 2d 00 03 1f 00 01 1a 15",
+        "a3 01 00 00 ff 0b 15 16 20 21 2a 2b 2c 34 35 36 3e 3f 40 0f",
+        "a3 02 49 4a 4b 55 5d 60 67 68 72 73 7c 7d 51 64 06 00 01 bc",
+        "a3 03 ff ff 00 00 00 00 22 00 03 14 00 01 0f 8b 00 ff 17 f8",
+        "a3 04 21 22 2c 2d 36 37 38 42 68 69 73 74 7e 7f 59 64 06 e2",
+        "a3 ff 00 01 ff ff 00 00 00 00 00 00 00 00 00 00 00 00 00 5d",
+        "33 05 04 21 21 00 00 00 00 00 00 00 00 00 00 00 00 00 00 32",
+      ].map(line => line.replace(/ /g, "")),
+    );
+  });
+
+  it("Flash: a short scene starting with 00 becomes command 04 and the data from byte 1, in one frame", () => {
+    // Flash (code 20900) of the same library, sceneType 5; expected frame worked out by hand from the rule.
+    expect(hex(buildScenePackets(20900, "AAkANgku/iyC/yH/nSM=", 5, "h6022"))[0]).toBe(
+      "a3ff010104090036092efe2c82ff21ff9d23008f",
+    );
+  });
+
+  it("the rule as the app writes it: 41 and 40 → 58 5a + rest, anything else → 04 + rest", () => {
+    expect(sceneCommandAndData([0x41, 0x99], 5, "h6022")).toEqual({ command: 0x58, data: [0x5a, 0x99] });
+    expect(sceneCommandAndData([0x40, 0x99], 5, "h6022")).toEqual({ command: 0x58, data: [0x5a, 0x99] });
+    expect(sceneCommandAndData([0x00, 0x99], 5, "h6022")).toEqual({ command: 0x04, data: [0x99] });
+    expect(sceneCommandAndData([0x7f, 0x99], 5, "h6022")).toEqual({ command: 0x04, data: [0x99] });
+  });
+
+  it("only a type-5 scene of a model with the quirk is encoded; everything else keeps today's bytes", () => {
+    expect(buildScenePackets(8481, aurora, 5)).toEqual(buildScenePackets(8481, aurora, 2));
+    expect(buildScenePackets(8481, aurora, 2, "h6022")).toEqual(buildScenePackets(8481, aurora, 2));
+    expect(buildScenePackets(8481, aurora, 1, "h6022")).toEqual(buildScenePackets(8481, aurora, 1));
+    expect(buildScenePackets(42, "", 5, "h6022")).toEqual(buildScenePackets(42, ""));
+    expect(usesSceneEncoding(5, "h6022")).toBe(true);
+    expect(usesSceneEncoding(5, undefined)).toBe(false);
+    expect(usesSceneEncoding(null, "h6022")).toBe(false);
   });
 });
 

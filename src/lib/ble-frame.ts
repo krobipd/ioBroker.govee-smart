@@ -1,6 +1,7 @@
 // Govee's BLE frames as the LAN API relays them (ptReal): the encoders for scenes, DIY, music, gradient and
 // segments, the scene-speed byte, and the one rule a received frame has to pass.
 import { clampByte } from "./color";
+import type { SceneEncoding } from "./device-catalog";
 
 /**
  * A percentage byte: 0–100, rounded; anything that is no finite number is 0.
@@ -127,19 +128,65 @@ export function sceneDataCommand(sceneType: number | null | undefined): number {
 }
 
 /**
+ * Whether the catalogue's scene encoding of the model takes this scene: Govee's app switches on it for scenes of
+ * `sceneType` 5 only (`ScenesOp.parseSceneV1`); every other type keeps {@link sceneDataCommand}.
+ *
+ * @param sceneType Govee's `sceneType` of the library effect, if known
+ * @param encoding The model's `sceneEncoding` quirk, if any
+ */
+export function usesSceneEncoding(
+  sceneType: number | null | undefined,
+  encoding: SceneEncoding | undefined,
+): encoding is SceneEncoding {
+  return encoding !== undefined && sceneType === 5;
+}
+
+/**
+ * The command byte of the first A3 frame and the data behind it for one library scene.
+ *
+ * - Generic: {@link sceneDataCommand} and the data whole.
+ * - `h6022` (app scene switch 12, govee2mqtt PR #716, proven on a H6022 — #126) for `sceneType` 5: first data byte
+ *   `41` or `40` → command `58`, data `5a` + the data from byte 1; any other → command `04`, data from byte 1.
+ *
+ * @param paramBytes The decoded `scenceParam`
+ * @param sceneType Govee's `sceneType` of the library effect, if known
+ * @param encoding The model's `sceneEncoding` quirk, if any
+ */
+export function sceneCommandAndData(
+  paramBytes: number[],
+  sceneType: number | null | undefined,
+  encoding?: SceneEncoding,
+): { command: number; data: number[] } {
+  if (!usesSceneEncoding(sceneType, encoding) || paramBytes.length === 0) {
+    return { command: sceneDataCommand(sceneType), data: paramBytes };
+  }
+  const rest = paramBytes.slice(1);
+  if (paramBytes[0] === 0x41 || paramBytes[0] === 0x40) {
+    return { command: 0x58, data: [0x5a, ...rest] };
+  }
+  return { command: 0x04, data: rest };
+}
+
+/**
  * Build Base64-encoded BLE packets for scene activation via ptReal.
  *
  * @param sceneCode Scene code from library (> 0)
  * @param scenceParam Base64-encoded scene parameter data (may be empty)
- * @param sceneType Govee's `sceneType` of the library effect — picks the command byte ({@link sceneDataCommand})
+ * @param sceneType Govee's `sceneType` of the library effect — picks the command byte ({@link sceneCommandAndData})
+ * @param encoding The model's `sceneEncoding` quirk, if any
  */
-export function buildScenePackets(sceneCode: number, scenceParam: string, sceneType?: number | null): string[] {
+export function buildScenePackets(
+  sceneCode: number,
+  scenceParam: string,
+  sceneType?: number | null,
+  encoding?: SceneEncoding,
+): string[] {
   const packets: string[] = [];
 
   // Multi-packet scene data (A3 framing: header A3 00 01 00 <command>, continuation A3)
   if (scenceParam) {
-    const paramBytes = Array.from(Buffer.from(scenceParam, "base64"));
-    packets.push(...buildAFramedPackets(paramBytes, [0xa3, 0x00, 0x01, 0x00, sceneDataCommand(sceneType)], [0xa3], 1));
+    const { command, data } = sceneCommandAndData(Array.from(Buffer.from(scenceParam, "base64")), sceneType, encoding);
+    packets.push(...buildAFramedPackets(data, [0xa3, 0x00, 0x01, 0x00, command], [0xa3], 1));
   }
 
   // Final scene-code activation packet: 33 05 04 lo hi

@@ -879,7 +879,7 @@ describe("DeviceManager", () => {
       await dm.sendCommand(device, "lightScene", "1");
       expect(tracker.calls).toHaveLength(1);
       expect(tracker.calls[0].method).toBe("setScene");
-      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 42, "AQID", undefined]); // no scene type known → 02
+      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 42, "AQID", undefined, undefined]); // no scene type, no scene encoding → 02
     });
 
     it("should match ptReal by base name (strip -A/-B suffix)", async () => {
@@ -904,7 +904,7 @@ describe("DeviceManager", () => {
       await dm.sendCommand(device, "lightScene", "1");
       expect(tracker.calls).toHaveLength(1);
       expect(tracker.calls[0].method).toBe("setScene");
-      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 215, "", undefined]);
+      expect(tracker.calls[0].args).toEqual(["192.168.1.100", 215, "", undefined, undefined]);
     });
 
     it("should fall back to Cloud for lightScene not in library", async () => {
