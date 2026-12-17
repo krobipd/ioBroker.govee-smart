@@ -214,6 +214,7 @@ export function getDefaultLanStates(): StateDefinition[] {
     {
       id: "power",
       name: tName("power"),
+      desc: tDesc("descPower"),
       type: "boolean",
       role: "switch",
       write: true,
@@ -224,6 +225,7 @@ export function getDefaultLanStates(): StateDefinition[] {
     {
       id: "brightness",
       name: tName("brightness"),
+      desc: tDesc("descBrightness"),
       type: "number",
       role: "level.brightness",
       write: true,
@@ -280,6 +282,7 @@ function mapSingleCapability(cap: CloudCapability, deviceType?: string): StateDe
         {
           id: "power",
           name: tName("power"),
+          desc: tDesc("descPower"),
           type: "boolean",
           role: "switch",
           write: true,
@@ -507,6 +510,7 @@ function mapMode(cap: CloudCapability): StateDefinition[] {
       // one. `humanize()` here would put a plain string into `common.name`,
       // which the object-inventory gate rejects fleet-wide.
       name: cap.instance === "presetScene" ? tName("scene") : capabilityName(cap.instance),
+      desc: capabilityDesc(cap.instance),
       type: "string",
       role: "text",
       write: true,
@@ -628,7 +632,8 @@ export interface SyntheticStateMeta {
   /**
    * i18n key for the explanation. Absent where the name already says
    * everything — an invented sentence is worse than none; the deliberate
-   * omissions are declared, with their reason, in `test/self-explaining.json`.
+   * omissions are declared, with their reason and krobi's grant in the fleet
+   * register, in `test/self-explaining.json`.
    */
   descKey?: I18nKey;
   /** Semantic channel — sensor readings vs. device events. */
@@ -641,19 +646,22 @@ export interface SyntheticStateMeta {
  *
  * @param kind Sensor kind keying into {@link SENSOR_ROLE_UNIT}
  * @param nameKey i18n key for the state's display name
+ * @param descKey i18n key for the explanation — that a new reading shows its `def` 0 until the first report, and that
+ *   it is written only when it changes, so its timestamp is the last change (`storeReadOnly`), not the last report
  */
-const numSensor = (kind: keyof typeof SENSOR_ROLE_UNIT, nameKey: I18nKey): SyntheticStateMeta => ({
+const numSensor = (kind: keyof typeof SENSOR_ROLE_UNIT, nameKey: I18nKey, descKey?: I18nKey): SyntheticStateMeta => ({
   type: "number",
   role: SENSOR_ROLE_UNIT[kind].role,
   unit: SENSOR_ROLE_UNIT[kind].unit,
   nameKey,
+  ...(descKey !== undefined ? { descKey } : {}),
   channel: "sensor",
 });
 export const SYNTHETIC_STATE_META: Record<string, SyntheticStateMeta> = {
   temperature: numSensor("temperature", "temperature"),
-  humidity: numSensor("humidity", "humidity"),
-  battery: numSensor("battery", "battery"),
-  co2: numSensor("co2", "co2"),
+  humidity: numSensor("humidity", "humidity", "descSensorHumidity"),
+  battery: numSensor("battery", "battery", "descSensorBattery"),
+  co2: numSensor("co2", "co2", "descSensorCo2"),
   // No `online` entry here on purpose. Reachability lives in `info.online` and
   // is fed by applyOnlineCap; the synthetic pipe never produces it, because the
   // cloud-value translator has no `online` branch and the capability falls into
@@ -1615,30 +1623,40 @@ const CAPABILITY_NAME_KEYS: Record<string, I18nKey> = {
 };
 
 /**
- * Govee capability instances with something non-obvious to explain. Everything
- * else stays without a description on purpose — a capability whose name is the
- * whole content ("Brightness") gains nothing from a sentence repeating it, and
- * an invented one is worse than none. The deliberate omissions are declared,
- * with their reason, in `test/self-explaining.json` — the fleet gate D08 reads
- * that file and blocks on a datapoint that is in neither place.
+ * Govee capability instances with something to explain beyond their name — what
+ * confirms a command, what a value is measured against, which sibling datapoint
+ * belongs to it. A capability with nothing to add gets no sentence repeating its
+ * name; such an omission stands in `test/self-explaining.json` with krobi's
+ * grant in the fleet register — the gate D08 blocks on a datapoint that is in
+ * neither place, and on an entry without a grant.
  */
 const CAPABILITY_DESC_KEYS: Record<string, I18nKey> = {
+  brightness: "descBrightness",
+  humidity: "descTargetHumidity",
   gradientToggle: "descGradientToggle",
   dreamViewToggle: "descDreamViewToggle",
   airQuality: "descAirQuality",
   filterLifeTime: "descFilterLifeTime",
+  oscillationToggle: "descOscillationToggle",
+  nightlightToggle: "descNightlightToggle",
+  nightlightScene: "descNightlightScene",
   // What the name alone does not say: which way a ceiling fan blows, which part
-  // of a two-zone lamp a switch belongs to, and that "warm mist" means the
-  // humidifier heats the water. The plain on/off lights (main, background, fan)
-  // and the speed dropdown stay without one — declared in test/self-explaining.json.
+  // of a two-zone lamp or a ceiling-fan light a switch belongs to, that the speed
+  // steps are the model's own, and that "warm mist" means the humidifier heats
+  // the water.
   reverseAirflowToggle: "descReverseAirflowToggle",
   pillarLightToggle: "descPillarLightToggle",
   baseLightToggle: "descBaseLightToggle",
+  mainLightToggle: "descMainLightToggle",
+  backgroundLightToggle: "descBackgroundLightToggle",
+  fanToggle: "descFanToggle",
+  fanSpeedMode: "descFanSpeedMode",
   warmMistToggle: "descWarmMistToggle",
   // `control.scene` reaches no fixture (no capture shows a device reporting
   // `mode/presetScene`), so a self-explaining entry for it would be a pattern
   // matching nothing — which the D08 gate reports in its own right. It gets the
-  // explanation instead, and the decision is made either way (audit 2026-09-12).
+  // explanation instead (audit 2026-09-12); until 3.3.0 `mapMode` never asked
+  // this table, so the sentence existed and reached no datapoint.
   presetScene: "descPresetScene",
 };
 
@@ -2098,7 +2116,14 @@ const SCENE_DROPDOWN_RULES: ReadonlyArray<{
   channel: "scenes" | "snapshots";
   source: (d: GoveeDevice) => { name: string }[];
 }> = [
-  { id: "light_scene", cap: "lightScene", nameKey: "lightScene", channel: "scenes", source: d => d.scenes },
+  {
+    id: "light_scene",
+    cap: "lightScene",
+    nameKey: "lightScene",
+    descKey: "descLightScene",
+    channel: "scenes",
+    source: d => d.scenes,
+  },
   {
     id: "diy_scene",
     cap: "diyScene",
@@ -2562,6 +2587,16 @@ export function libraryDecidesPending(device: GoveeDevice): string[] {
 }
 
 /**
+ * The group's own explanation for a control it shares with its members — a device is confirmed by its report or a
+ * clean send, a group only when every member took the command (GV-13). Colour and colour temperature keep the device's
+ * sentence: it says nothing about the confirmation.
+ */
+const GROUP_CONTROL_DESC_KEYS: Readonly<Record<string, I18nKey>> = {
+  power: "descGroupPower",
+  brightness: "descGroupBrightness",
+};
+
+/**
  * Build state definitions for a BaseGroup device.
  * Capabilities = intersection of controllable member devices.
  * No snapshots, no segments, no diag channel (a group's report is built but not stamped).
@@ -2596,6 +2631,11 @@ function buildGroupStateDefs(
       ld.max = shared.max;
       ld.def = shared.min;
     }
+    // A group has no report of its own: it is confirmed when every member took the command (GV-13)
+    const groupDesc = GROUP_CONTROL_DESC_KEYS[ld.id];
+    if (groupDesc) {
+      ld.desc = tDesc(groupDesc);
+    }
     stateDefs.push(ld);
   }
 
@@ -2607,6 +2647,7 @@ function buildGroupStateDefs(
       stateDefs.push({
         id: "light_scene",
         name: tName("lightScene"),
+        desc: tDesc("descGroupLightScene"),
         type: "string",
         role: "text",
         write: true,
@@ -2634,6 +2675,7 @@ function buildGroupStateDefs(
       stateDefs.push({
         id: "music_mode",
         name: tName("musicMode"),
+        desc: tDesc("descGroupMusicMode"),
         type: "string",
         role: "text",
         write: true,

@@ -855,8 +855,18 @@ describe("StateManager", () => {
       expect(online.desc).toMatchObject({ en: "descOnline" });
       expect(online).not.toHaveProperty("unit");
       const name = objects.get("devices.h6160-0011.info.name")?.common as ioBroker.StateCommon;
-      expect(name, "a datapoint whose name says everything has neither").not.toHaveProperty("desc");
-      expect(name).not.toHaveProperty("def");
+      expect(name.desc, "a device's name says where it comes from").toMatchObject({ en: "descDeviceName" });
+      expect(name, "a datapoint without a sensible value before the first write has no default").not.toHaveProperty(
+        "def",
+      );
+    });
+
+    it("a group's name explains the group, not a device (3.3.0)", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      await sm.createInfoStates(createTestDevice({ sku: "BaseGroup", deviceId: "1280" }));
+      const name = objects.get("groups.basegroup-1280.info.name")?.common as ioBroker.StateCommon;
+      expect(name.desc).toMatchObject({ en: "descGroupName" });
     });
   });
 

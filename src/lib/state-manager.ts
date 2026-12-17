@@ -492,19 +492,26 @@ export class StateManager {
    * devices say.
    */
   public async ensureDeviceRollupStates(): Promise<void> {
-    await this.ensureState("info.devicesTotal", { name: tName("devicesTotal"), type: "number", role: "value", def: 0 });
+    await this.ensureState("info.devicesTotal", {
+      name: tName("devicesTotal"),
+      type: "number",
+      role: "value",
+      def: 0,
+      descKey: "descDevicesTotal",
+    });
     await this.ensureState("info.devicesOnline", {
       name: tName("devicesOnline"),
       type: "number",
       role: "value",
       def: 0,
+      descKey: "descDevicesOnline",
     });
     await this.ensureState("info.devicesAllOnline", {
       name: tName("devicesAllOnline"),
       type: "boolean",
       role: "indicator",
       def: false,
-      desc: tDesc("descDevicesAllOnline"),
+      descKey: "descDevicesAllOnline",
     });
   }
 
@@ -1037,7 +1044,12 @@ export class StateManager {
     // snapshot save/delete, …) with mostly identical values — only a real
     // change should write and bump the timestamp. No consumer reads the
     // ts/lc of these states as a freshness signal (grep-verified).
-    await this.ensureState(`${prefix}.info.name`, { name: tName("stateName"), type: "string", role: "info.name" });
+    await this.ensureState(`${prefix}.info.name`, {
+      name: tName("stateName"),
+      type: "string",
+      role: "info.name",
+      descKey: isGroup ? "descGroupName" : "descDeviceName",
+    });
     await this.writeReadOnly(`${prefix}.info.name`, device.name);
 
     if (!isGroup) {
@@ -1046,7 +1058,7 @@ export class StateManager {
         type: "boolean",
         role: "indicator.reachable",
         def: false,
-        desc: tDesc("descOnline"),
+        descKey: "descOnline",
       });
       this.onlineMarkerCache?.add(`${prefix}.info.online`);
       // info.online is written via syncInfoOnline (resolver-based, no
@@ -1058,12 +1070,14 @@ export class StateManager {
         type: "string",
         role: "info.model",
         def: "",
+        descKey: "descModel",
       });
       await this.ensureState(`${prefix}.info.serial`, {
         name: tName("serialNumber"),
         type: "string",
         role: "info.serial",
         def: "",
+        descKey: "descSerial",
       });
       // A BLE→gateway sensor (device.gateway set) reaches the cloud only via a
       // gateway and never has an own LAN IP — show which gateway it hangs off
@@ -1075,7 +1089,7 @@ export class StateManager {
           type: "string",
           role: "text",
           def: "",
-          desc: tDesc("descGateway"),
+          descKey: "descGateway",
         });
       } else {
         await this.ensureState(`${prefix}.info.ip`, {
@@ -1083,7 +1097,7 @@ export class StateManager {
           type: "string",
           role: "info.ip",
           def: "",
-          desc: tDesc("descIpAddress"),
+          descKey: "descIpAddress",
         });
       }
       // Device-type marker — "light", "thermometer", "heater" (Govee's type
@@ -1132,7 +1146,7 @@ export class StateManager {
         name: tName("members"),
         type: "string",
         role: "text",
-        desc: tDesc("descMembers"),
+        descKey: "descMembers",
       });
       await this.writeReadOnly(`${prefix}.info.members`, memberIds);
       // The object exists from the first build on; its VALUE is written by the
@@ -1380,7 +1394,7 @@ export class StateManager {
       name: tName("segmentCount"),
       type: "number",
       role: "value",
-      desc: tDesc("descSegmentCount"),
+      descKey: "descSegmentCount",
     });
     await this.writeReadOnly(`${prefix}.segments.count`, reportedCount);
 
@@ -1444,6 +1458,7 @@ export class StateManager {
         type: "state",
         common: {
           name: tNameWith("segmentColor", i),
+          desc: tDesc("descSegmentColor"),
           type: "string",
           role: "level.color.rgb",
           read: true,
@@ -1457,6 +1472,7 @@ export class StateManager {
         type: "state",
         common: {
           name: tNameWith("segmentBrightness", i),
+          desc: tDesc("descSegmentBrightness"),
           type: "number",
           role: "level.brightness",
           read: true,
@@ -1630,7 +1646,7 @@ export class StateManager {
       name: tName("cloudOnline"),
       type: "boolean",
       role: "indicator.reachable",
-      desc: tDesc("descCloudOnline"),
+      descKey: "descCloudOnline",
     });
     this.onlineMarkerCache?.add("groups.info.online");
     await this.writeReadOnly("groups.info.online", online);
@@ -1657,7 +1673,7 @@ export class StateManager {
       name: tName("membersUnreachable"),
       type: "string",
       role: "text",
-      desc: tDesc("descMembersUnreachable"),
+      descKey: "descMembersUnreachable",
     });
   }
 
@@ -1674,7 +1690,7 @@ export class StateManager {
       type: "boolean",
       role: "indicator.reachable",
       def: false,
-      desc: tDesc("descGroupOnline"),
+      descKey: "descGroupOnline",
     });
     this.onlineMarkerCache?.add(`${prefix}.info.online`);
   }
@@ -2019,13 +2035,13 @@ export class StateManager {
    * fires per status update) skip the Redis round-trip.
    *
    * @param id State object ID
-   * @param spec Name, value type and role; `def` where the state needs a sensible
-   *   value before the first write (no `null` in the admin between create and
-   *   first setState); `desc` unless the name already says everything
+   * @param spec Name, value type, role and the catalogue key of the explanation;
+   *   `def` where the state needs a sensible value before the first write (no
+   *   `null` in the admin between create and first setState)
    */
   private async ensureState(
     id: string,
-    spec: Pick<ioBroker.StateCommon, "name" | "type" | "role" | "def" | "desc">,
+    spec: Pick<ioBroker.StateCommon, "name" | "type" | "role" | "def"> & { descKey: I18nKey },
   ): Promise<void> {
     // Not ensured while stopping: the object was not written (extendIfChanged), and the rollup's clearing asks the
     // ensure cache whether a state exists
@@ -2034,21 +2050,18 @@ export class StateManager {
     }
     // Every datapoint this builds is read-only and has no unit (audit YAGNI-3: the
     // eight positional parameters carried `write` and `unit` with one value each,
-    // and `unit`/`def` could swap without a type error). A datapoint whose name
-    // already says everything gets NO description — an invented sentence is
-    // worse than none. Which ones those are is declared once, in
-    // `test/self-explaining.json`; the fleet gate D08 blocks on anything that is
-    // neither explained nor declared.
+    // and `unit`/`def` could swap without a type error). Each of them carries an
+    // explanation (3.3.0): the ones that once went without — name, model, serial
+    // and the two counters — had no grant in the fleet register for being
+    // self-explaining, and each has something to say beyond its name.
     const common: Partial<ioBroker.StateCommon> = {
       name: spec.name,
       type: spec.type,
       role: spec.role,
+      desc: tDesc(spec.descKey),
       read: true,
       write: false,
     };
-    if (spec.desc) {
-      common.desc = spec.desc;
-    }
     if (spec.def !== undefined) {
       common.def = spec.def;
     }

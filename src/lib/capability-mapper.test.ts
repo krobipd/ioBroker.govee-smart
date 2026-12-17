@@ -1217,6 +1217,22 @@ describe("CapabilityMapper", () => {
       expect(mapCapabilities(caps)[0].id).toBe("scene");
     });
 
+    it("carries the explanation the table has for a mode — presetScene's reached no datapoint until 3.3.0", () => {
+      const mode = (instance: string): CloudCapability => ({
+        type: "devices.capabilities.mode",
+        instance,
+        parameters: { dataType: "ENUM", options: [{ name: "A", value: 1 }] },
+      });
+      const [scene, nightlight, other] = mapCapabilities([
+        mode("presetScene"),
+        mode("nightlightScene"),
+        mode("someOtherMode"),
+      ]);
+      expect(scene.desc).toEqual(tDesc("descPresetScene"));
+      expect(nightlight.desc).toEqual(tDesc("descNightlightScene"));
+      expect(other.desc, "nothing invented for a mode the adapter does not know").toBeUndefined();
+    });
+
     it("still skips a mode capability that declares no options", () => {
       const caps: CloudCapability[] = [
         { type: "devices.capabilities.mode", instance: "someOtherMode", parameters: { dataType: "ENUM" } },
@@ -1962,6 +1978,20 @@ describe("CapabilityMapper", () => {
         ...overrides,
       };
     }
+
+    it("explains what confirms a group command — every member, not a device report (GV-13, 3.3.0)", () => {
+      const group = createGroup();
+      const m1 = createMember({ sku: "H6172", lanIp: "192.168.1.1" });
+      const m2 = createMember({ sku: "H61BC", lanIp: "192.168.1.2" });
+      const defs = buildAllStateDefsForTest(group, undefined, [m1, m2]);
+      const desc = (id: string): StateDefinition["desc"] => defs.find(d => d.id === id)?.desc;
+      expect(desc("power")).toEqual(tDesc("descGroupPower"));
+      expect(desc("brightness")).toEqual(tDesc("descGroupBrightness"));
+      expect(desc("color_rgb"), "a colour says nothing about the confirmation").toEqual(tDesc("descColorRgb"));
+      expect(desc("light_scene")).toEqual(tDesc("descGroupLightScene"));
+      const device = getDefaultLanStates();
+      expect(device.find(d => d.id === "power")?.desc, "the device keeps its own sentence").toEqual(tDesc("descPower"));
+    });
 
     it("should return empty for group with no members", () => {
       const group = createGroup();
@@ -3323,6 +3353,23 @@ describe("synthetic readings — one table for both paths (audit DRY-12)", () =>
     )[0];
     expect(def).toMatchObject({ id: "temperature", unit: "°C", role: "value.temperature", channel: "sensor" });
     expect(def.name).toEqual(tName(SYNTHETIC_STATE_META.temperature.nameKey));
+  });
+
+  it("humidity, battery and CO₂ carry their explanation from the one table (3.3.0)", () => {
+    const defs = mapCapabilitiesRaw(
+      [
+        { type: "devices.capabilities.property", instance: "sensorHumidity" },
+        { type: "devices.capabilities.property", instance: "battery" },
+        { type: "devices.capabilities.property", instance: "carbonDioxideConcentration" },
+      ],
+      mockLog,
+    );
+    expect(defs.map(d => [d.id, d.desc])).toEqual([
+      ["humidity", tDesc("descSensorHumidity")],
+      ["battery", tDesc("descSensorBattery")],
+      ["co2", tDesc("descSensorCo2")],
+    ]);
+    expect(SYNTHETIC_STATE_META.battery.descKey, "the synthetic path reads the same entry").toBe("descSensorBattery");
   });
 
   it("a known event takes the synthetic name, explanation and role; an unknown one stays an alarm", () => {

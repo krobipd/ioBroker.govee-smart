@@ -139,6 +139,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: two settings decide whether a deleted datapoint with a recording goes, and whether its recorded data goes with it
 - Fixed: a start that fails ends with an error line, and ioBroker starts the instance again
 - Fixed: with a Govee account, a cloud temperature that comes in °F is recognised by the account's own reading and shown in °C
+- New: the datapoints in the object tree carry a description
 
 ### 3.2.1 (2026-10-15)
 

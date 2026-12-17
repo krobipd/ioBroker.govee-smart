@@ -173,8 +173,11 @@ const COMMAND_WINDOW_MS = 30000;
 // Round 87 (krobi 2026-10-03 00:27, 11:38): the address the user picks in the instance settings (jsonConfig `type: "ip"`)
 // is the only one the adapter listens, sends and connects on — the cloud included; one the host does not carry falls back
 // to every address with exactly one warning. ADDRESS_KEY is the native key of that field, undefined where the adapter
-// offers no choice; CHOSEN_ADDRESS the first non-internal IPv4 of this machine (loopback is internal — several adapters
-// treat it as missing); MISSING_ADDRESS one no machine carries (TEST-NET-1, RFC 5737).
+// offers no choice; CHOSEN_ADDRESS is 127.0.0.1 — every machine carries it and no adapter takes it by itself, and a chosen
+// address the host carries is the only one, loopback included (round 182; until then the first non-internal IPv4, which
+// an adapter without a choice takes too); LAN_ADDRESS the first non-internal IPv4 of this machine — in a suite without a
+// chosen address where a fixture reaches the adapter like a device of the network, in the suite "chosen network address"
+// where a client of another network asks from; MISSING_ADDRESS one no machine carries (TEST-NET-1, RFC 5737).
 const ADDRESS_KEY = (() => {
   const file = path.join(ADAPTER_DIR, "admin", "jsonConfig.json");
   const find = node => {
@@ -191,7 +194,8 @@ const ADDRESS_KEY = (() => {
   };
   return fs.existsSync(file) ? find(JSON.parse(fs.readFileSync(file, "utf8"))) : undefined;
 })();
-const CHOSEN_ADDRESS = Object.values(require("node:os").networkInterfaces())
+const CHOSEN_ADDRESS = "127.0.0.1";
+const LAN_ADDRESS = Object.values(require("node:os").networkInterfaces())
   .flatMap(list => list ?? [])
   .find(i => i.family === "IPv4" && !i.internal)?.address;
 const MISSING_ADDRESS = "192.0.2.1";
@@ -216,6 +220,7 @@ const REPORT_DEADLINE_MS = 180000;
  * @property {string[]} deleted the ids deleted
  * @property {Array<[string, number]>} times every object write of the adapter with its time
  * @property {string[]} unchangedStates the states the adapter rewrote without a change
+ * @property {Map<string, string>} firstStates the first value the adapter wrote to each state in this suite (round 189)
  * @property {() => void} newStart begins the per-start counts again (playControllerRestarts)
  */
 
@@ -237,6 +242,8 @@ async function watchObjectWrites(harness) {
     deleted: [],
     times: [],
     unchangedStates: [],
+    // Round 189 (R189-32): kept over a restart — the first write of the suite is what a move carried
+    firstStates: new Map(),
     // Round 64: a restart the harness plays (playControllerRestarts) is a new start — the per-start counts begin again,
     // the known object content stays (it is the database's).
     newStart: () => {
@@ -283,12 +290,25 @@ async function watchObjectWrites(harness) {
   // writable: setStateChangedAsync) — a write that changes nothing is a finding. Compared is what js-controller
   // 7.2.2 compares in setStateChangedAsync: val strictly, ack, q, c; an object value always counts as changed.
   // Round 104 (krobi 2026-09-29: adapters waste no resources, GV-05): every state, not only `indicator.*`.
+  // Round 174 (a responder's report of 2026-11-12): a write of another — the user choosing the value that stands, with
+  // ack false — changes what the database holds, and the adapter's confirmation after it is a change, as
+  // setStateChangedAsync judges it. It moves the compared state of an id the adapter wrote in this start and is never
+  // a finding itself; an id the adapter has not written yet stays without one (a seed, a value from before the restart).
   harness.on("stateChange", (id, state) => {
-    if (!id.startsWith(NS) || !state || state.from !== `system.adapter.${ADAPTER}.0`) {
+    if (!id.startsWith(NS) || !state) {
       return;
     }
     const now =
       state.val !== null && typeof state.val === "object" ? null : canonical([state.val, state.ack, state.q, state.c]);
+    if (state.from !== `system.adapter.${ADAPTER}.0`) {
+      if (states.has(id)) {
+        states.set(id, now);
+      }
+      return;
+    }
+    if (!watch.firstStates.has(id)) {
+      watch.firstStates.set(id, canonical([state.val, state.ack, state.ts, state.lc, state.q]));
+    }
     if (now !== null && states.get(id) === now) {
       watch.unchangedStates.push(id);
     }
@@ -976,6 +996,22 @@ const PACING_HOOKS = [path.join(__dirname, "inventory-pacing-hook.cjs")];
 async function fixtureNative(extra = {}) {
   return { ...FIXTURE_NATIVE, ...extra };
 }
+
+/**
+ * Round 189 (R189-33): adapter-specific like fixtureNative — the native the PREVIOUS release stored for the fixture
+ * setup, in the form that release wrote it (its keys and value types: a key this release renames under its old name,
+ * a key this release adds left out), so the upgrade suite starts on the settings of an existing installation and this
+ * release's settings move (`migrateNativeKeys`, master native-key-migration.ts) runs on them. resetInstanceNative nulls
+ * every key it does not name. Where the release moves no setting it is the fixture native; where it moves one, B02
+ * (`audit_inventory_plays_the_host`) refuses that default.
+ *
+ * @returns {Promise<Record<string, unknown>>} the native for the upgrade suite's resetInstanceNative
+ */
+async function previousNative() {
+  // govee-smart: 3.2.1 stored the experimental switch (GV-25 took it out in 3.3.0, the start drops it); the search mode
+  // and the two deletion options came with 3.3.0
+  return fixtureNative({ experimentalQuirks: false });
+}
 /**
  * Round 66 (reported by dl-manager): every datapoint of the previous release this release moves under a new id —
  * previous full id → current full id (adapter-specific like FIXTURE_NATIVE, may be computed). The recording is the
@@ -1200,9 +1236,28 @@ async function dumpObjects(harness) {
   for (const row of list.rows.sort((a, b) => a.id.localeCompare(b.id))) {
     const obj = { ...row.value };
     for (const key of VOLATILE) delete obj[key];
+    if (obj.native) obj.native = maskEncrypted(obj.native);
     out[row.id] = obj;
   }
   return out;
+}
+
+/**
+ * Round 173: a copy of an object's native with ENCRYPTED_MARKER in place of every non-empty string under a key of
+ * ENCRYPTED_NATIVE, at any depth (a field of a row in a list too) — what dumpObjects writes into the inventory.
+ *
+ * @param {unknown} value a native, or a part of it
+ * @returns {unknown} the copy
+ */
+function maskEncrypted(value) {
+  if (Array.isArray(value)) return value.map(maskEncrypted);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.entries(value).map(([key, v]) => [
+      key,
+      ENCRYPTED_NATIVE.includes(key) && typeof v === "string" && v !== "" ? ENCRYPTED_MARKER : maskEncrypted(v),
+    ]),
+  );
 }
 
 /**
@@ -1401,30 +1456,142 @@ const START_DEADLINE_MS = 30000;
 /** Round 64: the recording marker every seeded state carries in `common.custom`, naming the id it was seeded under. */
 const RECORDING = "inventory-recording.0";
 
+/** Round 177: where seedPrevious puts the aliases a user made — outside the adapter's namespace, as in an installation. */
+const ALIAS_ROOT = "alias.0.inventory";
+
+/**
+ * Round 177 (krobi 2026-11-12 20:02–20:06, a fleet decision for every adapter whose datapoints move: "yes, aliases move
+ * along"): the aliases a user made on the previous release's states — a plain and a split one (read and write) on every
+ * state the release moves (MOVES), a plain one on the first state that stays. Each names the target it is seeded with
+ * and the one it points at after the upgrade: a moved id its MOVES target, every other id itself.
+ *
+ * @param {Record<string, ioBroker.Object>} previous the previous release's inventory
+ * @returns {{ id: string, origin: string, seeded: unknown, expected: unknown }[]} the aliases, each with its state
+ */
+function userAliases(previous) {
+  const states = Object.keys(previous).filter(id => previous[id].type === "state");
+  const stays = states.find(id => !(id in MOVES));
+  return [
+    ...states
+      .filter(id => id in MOVES)
+      .flatMap((id, n) => [
+        { id: `${ALIAS_ROOT}.plain.${n}`, origin: id, seeded: id, expected: MOVES[id] },
+        {
+          id: `${ALIAS_ROOT}.split.${n}`,
+          origin: id,
+          seeded: { read: id, write: id },
+          expected: { read: MOVES[id], write: MOVES[id] },
+        },
+      ]),
+    ...(stays ? [{ id: `${ALIAS_ROOT}.stays`, origin: stays, seeded: stays, expected: stays }] : []),
+  ];
+}
+
+/** Round 189 (R189-32): when seedPrevious wrote the previous states' values — in the past, so a fresh write shows. */
+const SEEDED_TS = Date.UTC(2026, 0, 1);
+
+/** Round 189: the value each previous state held after seedPrevious (canonical val, ack, ts, lc, q), read back. */
+const SEEDED_VALUES = new Map();
+
+/**
+ * Round 189 (R189-32): the value seedPrevious gives a previous state — its default, else one of its value type — with
+ * a time, a last change and a quality of its own, as an installation holds it.
+ *
+ * @param {ioBroker.Object} obj the state object of the previous release
+ * @returns {ioBroker.SettableState} the value to seed
+ */
+function seededValue(obj) {
+  /** @type {Record<string, any>} */
+  const common = obj.common ?? {};
+  /** @type {Record<string, ioBroker.StateValue>} */
+  const typed = { number: common.min ?? 0, boolean: false, string: "" };
+  return {
+    val: common.def !== undefined ? common.def : (typed[common.type ?? ""] ?? null),
+    ack: true,
+    ts: SEEDED_TS,
+    lc: SEEDED_TS - 60000,
+    q: 0x40,
+  };
+}
+
 /**
  * Seed the previous release's objects before the start. Every state carries a recording marker (round 64): what hangs
  * on a datapoint is the user's — it goes on with the SAME datapoint (its id, or the one id a move gives it), never onto
  * a new datapoint, and never decides what the adapter creates, keeps or deletes (that shows up as a leftover or a
- * missing object against the committed inventory).
+ * missing object against the committed inventory). Round 177: every object carries a name a user gave it in the old
+ * installation — the name is the adapter's (krobi 2026-09-02, "a user has nothing to stir in the adapter's datapoints"),
+ * so "every current object carries the current texts and roles" is red where the user's name stays after the start.
+ * An object the release moves (MOVES) keeps the name of the old release: the move may read what the old release kept
+ * in that name alone (a paired client's device type, measured in the round 177 lab run), and its new object carries
+ * the current texts or is red there.
+ * Round 177: the user's aliases on those states (userAliases) are there too, before the start.
+ * Round 189 (R189-32): every state holds a value (seededValue; what it holds is read back into SEEDED_VALUES), and the
+ * first state the release moves stands bare under its new id already — a move that stopped after it wrote its first new
+ * datapoint, before the recording, the value and the delete; the start completes it.
  *
  * @param {import("@iobroker/testing").IntegrationTestHarness} harness
  * @param {Record<string, ioBroker.Object>} previous the previous release's inventory
  */
 async function seedPrevious(harness, previous) {
+  const stopped = Object.keys(MOVES)
+    .sort()
+    .find(id => previous[id]?.type === "state");
+  const states = Object.keys(previous).filter(id => previous[id].type === "state");
   // round 157 (inventory-template audit V31): the objects are independent — written together, not one after the other
-  await Promise.all(
-    Object.entries(previous).map(([id, obj]) => {
+  await Promise.all([
+    ...Object.entries(previous).map(([id, obj]) => {
+      const named = id in MOVES ? obj.common : { ...obj.common, name: "renamed by a user" };
       const common =
         obj.type === "state"
-          ? { ...obj.common, custom: { ...obj.common?.custom, [RECORDING]: { enabled: true, origin: id } } }
-          : obj.common;
+          ? { ...named, custom: { ...obj.common?.custom, [RECORDING]: { enabled: true, origin: id } } }
+          : named;
       return harness.objects.setObjectAsync(id, { ...obj, common });
+    }),
+    ...userAliases(previous).map(({ id, origin, seeded }) =>
+      harness.objects.setObjectAsync(id, {
+        type: "state",
+        common: {
+          name: "alias of a user",
+          type: previous[origin].common?.type,
+          role: previous[origin].common?.role,
+          read: true,
+          write: true,
+          alias: { id: seeded },
+        },
+        native: {},
+      }),
+    ),
+    ...states.map(id => harness.states.setStateAsync(id, seededValue(previous[id]))),
+    ...(stopped
+      ? [
+          harness.objects.setObjectAsync(MOVES[stopped], {
+            type: "state",
+            common: { ...previous[stopped].common, custom: undefined },
+            native: {},
+          }),
+        ]
+      : []),
+  ]);
+  await Promise.all(
+    states.map(async id => {
+      const state = await harness.states.getStateAsync(id);
+      SEEDED_VALUES.set(id, canonical([state?.val, state?.ack, state?.ts, state?.lc, state?.q]));
     }),
   );
 }
 
 /** Round 67: the text a dump puts where the adapter stored a secret encrypted with its installation's secret. */
 const ENCRYPTED_MARKER = "<encrypted with the installation secret>";
+
+/**
+ * Round 173: adapter-specific like FIXTURE_NATIVE — the native fields the adapter stores encrypted with its installation's
+ * secret (encrypt(); a test writes that form with harness.encryptValue()). Their cipher differs from controller to controller; dumpObjects writes
+ * ENCRYPTED_MARKER in their place (maskEncrypted). Empty where the adapter encrypts nothing. What goes into a file in
+ * the instance data folder instead says CLAUDE_PATTERNS.md, section native „Wohin“.
+ *
+ * @type {string[]}
+ */
+const ENCRYPTED_NATIVE = [];
 
 /**
  * Round 67 (reported by dl-manager): adapter-specific like feedFixtures. The previous release's dump carries
@@ -2285,7 +2452,8 @@ function networkUse(seen) {
  * hold before the adapter starts — every `primary` port of fleet.json
  * `listenPorts` and the first device's port of a `perDevice` entry, at the value the fixture gives it — and every other
  * port the adapter declares (`secondary`, the other devices), each a path it can still talk on. `shared` ports (SSDP)
- * are no path of their own. `declared` holds every port fleet.json names, at its fixture value (F6, round 104).
+ * are no path of their own, and an answer that came in on one is none either (`shared`, round 173). `declared` holds
+ * every port fleet.json names, at its fixture value (F6, round 104).
  */
 function listenPortPlan() {
   const file = path.join(ADAPTER_DIR, "fleet.json");
@@ -2293,6 +2461,7 @@ function listenPortPlan() {
   const native = { ...require(path.join(ADAPTER_DIR, "io-package.json")).native, ...FIXTURE_NATIVE };
   const taken = [];
   const others = [];
+  const shared = [];
   const declared = new Set();
   for (const entry of fleet.listenPorts ?? []) {
     if (entry.role === "perDevice") {
@@ -2309,11 +2478,13 @@ function listenPortPlan() {
           taken.push({ protocol: entry.protocol, port });
         } else if (entry.role === "secondary") {
           others.push(port);
+        } else if (entry.role === "shared") {
+          shared.push(port);
         }
       }
     }
   }
-  return { taken, others, declared, address: native.bind || "0.0.0.0" };
+  return { taken, others, shared, declared, address: native.bind || "0.0.0.0" };
 }
 
 /**
@@ -2379,19 +2550,24 @@ function fileWrites() {
 
 /**
  * Round 104: every answer a counterpart sent (`<pid>.answers`, test/network-hook.js) from `from` until `until`, with the
- * adapter's own port it came in on (`local`).
+ * adapter's own port it came in on (`local`). Round 174: with `own` ports, a process counts only until something came in
+ * on one of them — what the adapter asks a counterpart because a client asked the adapter over its own port is no path
+ * of its own once another program holds that port. A request that reached an http server of the adapter (kind
+ * `asked`) marks that place and is never returned: the adapter serves it, no counterpart answered with it.
  */
-function readAnswers(from, until = Infinity) {
+function readAnswers(from, until = Infinity, own = new Set()) {
   return fs
     .readdirSync(RESOURCE_DIR)
     .filter(f => f.endsWith(".answers"))
-    .flatMap(f =>
-      fs
+    .flatMap(f => {
+      const all = fs
         .readFileSync(path.join(RESOURCE_DIR, f), "utf8")
         .split("\n")
         .filter(Boolean)
-        .map(l => JSON.parse(l)),
-    )
+        .map(l => JSON.parse(l));
+      const asked = all.findIndex(a => own.has(a.local));
+      return (asked < 0 ? all : all.slice(0, asked)).filter(a => a.kind !== "asked");
+    })
     .filter(a => a.t >= from && a.t < until);
 }
 
@@ -2448,8 +2624,11 @@ function offTheAddress(use, address) {
 
 /**
  * Round 87 (krobi 2026-10-02 23:52, F-05 of fakeroku as the fleet rule): a client from another network gets no answer —
- * every server and UDP port the adapter opened on `address` is asked once from 127.0.0.1. A TCP reply counts unless it is
- * an HTTP status of 400 or above; any UDP reply counts.
+ * every server and UDP port the adapter opened on `address` is asked once from LAN_ADDRESS (round 182: the chosen
+ * address is 127.0.0.1, the machine's address in another network asks). A TCP reply counts unless it is an HTTP status of
+ * 400 or above; any UDP reply counts. Round 183 (R183-5): a TCP port that sends no byte on plain text, or a TLS alert, is
+ * asked again inside the TLS handshake without a certificate check — a TLS listener (the HTTPS option of the master
+ * secure-webserver.ts) answers only there.
  *
  * @param {object[]} use the records (networkUse)
  * @param {string} address the chosen address
@@ -2460,21 +2639,27 @@ async function askFromAnotherNetwork(use, address) {
   for (const r of use) {
     if (r.kind === "listen" && !asked.has(`tcp ${r.port}`)) {
       asked.add(`tcp ${r.port}`);
-      const reply = await new Promise(resolve => {
-        let data = "";
-        const socket = require("node:net").connect({ host: address, port: r.port, localAddress: "127.0.0.1" });
-        const wait = setTimeout(() => socket.destroy(), 1500);
-        socket.on("connect", () => socket.write("GET / HTTP/1.0\r\n\r\n"));
-        socket.on("data", d => (data += d));
-        socket.on("error", () => {});
-        socket.on("close", () => {
-          clearTimeout(wait);
-          resolve(data);
+      const ask = secure =>
+        new Promise(resolve => {
+          let data = "";
+          const where = { host: address, port: r.port, localAddress: LAN_ADDRESS };
+          const socket = secure
+            ? require("node:tls").connect({ ...where, rejectUnauthorized: false })
+            : require("node:net").connect(where);
+          const wait = setTimeout(() => socket.destroy(), 1500);
+          socket.on(secure ? "secureConnect" : "connect", () => socket.write("GET / HTTP/1.0\r\n\r\n"));
+          socket.on("data", d => (data += d));
+          socket.on("error", () => {});
+          socket.on("close", () => {
+            clearTimeout(wait);
+            resolve(data);
+          });
         });
-      });
+      const plain = await ask(false);
+      const reply = plain && !plain.startsWith("\u0015\u0003") ? plain : await ask(true);
       const status = /^HTTP\/\d(?:\.\d)? (\d{3})/.exec(reply);
       if (reply && !(status && Number(status[1]) >= 400)) {
-        answered.push(`TCP ${address}:${r.port} answered a client from 127.0.0.1`);
+        answered.push(`TCP ${address}:${r.port} answered a client from ${LAN_ADDRESS}`);
       }
     }
     if (r.kind === "bind" && r.port && !asked.has(`udp ${r.port}`)) {
@@ -2490,7 +2675,7 @@ async function askFromAnotherNetwork(use, address) {
           socket.close();
           resolve(true);
         });
-        socket.bind(0, "127.0.0.1", () =>
+        socket.bind(0, LAN_ADDRESS, () =>
           socket.send(
             'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\nST: ssdp:all\r\n\r\n',
             r.port,
@@ -2499,7 +2684,7 @@ async function askFromAnotherNetwork(use, address) {
         );
       });
       if (reply) {
-        answered.push(`UDP ${address}:${r.port} answered a sender from 127.0.0.1`);
+        answered.push(`UDP ${address}:${r.port} answered a sender from ${LAN_ADDRESS}`);
       }
     }
   }
@@ -2521,12 +2706,15 @@ tests.integration(ADAPTER_DIR, {
       suiteState: () => ({
         counting,
         READ_ONLY: [...READ_ONLY],
+        SEEDED_VALUES: [...SEEDED_VALUES],
         FIXTURE_DEVICES: JSON.parse(JSON.stringify(FIXTURE.devices)),
       }),
       restoreState: state => {
         counting = state.counting;
         READ_ONLY.clear();
         state.READ_ONLY.forEach(id => READ_ONLY.add(id));
+        SEEDED_VALUES.clear();
+        state.SEEDED_VALUES.forEach(([id, held]) => SEEDED_VALUES.set(id, held));
         FIXTURE.devices.splice(0, FIXTURE.devices.length, ...state.FIXTURE_DEVICES);
       },
     });
@@ -2651,7 +2839,9 @@ tests.integration(ADAPTER_DIR, {
       let restarts;
       let outage;
       before(async function () {
-        this.timeout(3 * OUTAGE_DEADLINE_MS + 120000);
+        // round 157 (inventory-template audit V28): show + hold + return (each up to OUTAGE_DEADLINE_MS), SETTLE_MS and
+        // the start before them — with 120 s the mocha timeout could take the place of the suite's own message
+        this.timeout(3 * OUTAGE_DEADLINE_MS + SETTLE_MS + 240000);
         harness = getHarness();
         clearInstanceData(harness);
         watch = await watchObjectWrites(harness);
@@ -2988,20 +3178,28 @@ tests.integration(ADAPTER_DIR, {
           await waitWindow("a taken port", since + TAKEN_WINDOW_MS - Date.now(), () => harness.didAdapterStop(), 500);
           await waitWindow("the feed ends", 1000, fed);
           const taken = new Set(plan.taken.map(p => p.port));
+          // round 173: an answer that came in on a shared port (SSDP) is no path either — the port is none
+          const shared = new Set(plan.shared);
           const via = answers => [
-            ...new Set(answers.filter(a => !taken.has(a.local)).map(a => `${a.kind} ${a.host}:${a.port} answers`)),
+            ...new Set(
+              answers
+                .filter(a => !taken.has(a.local) && !shared.has(a.local))
+                .map(a => `${a.kind} ${a.host}:${a.port} answers`),
+            ),
           ];
           const open = networkUse(seen)
             .filter(r => (r.kind === "listen" || r.kind === "bind") && plan.others.includes(r.port))
             .map(r => `listens on ${r.port}`);
           // the suites before this one ran with the port free: what answered there on another port is a path too —
-          // an adapter that stops at once never gets to show it here
+          // an adapter that stops at once never gets to show it here. Round 174: of each start there only what
+          // answered before anything came in on a taken port — a request the adapter makes because a client
+          // asked it something over that port has no way left once another program holds the port
           verdict = {
             plan,
             stopped: harness.didAdapterStop(),
             exit: harness.adapterExit,
             paths: [...open, ...via(readAnswers(since))],
-            before: via(readAnswers(0, since)),
+            before: via(readAnswers(0, since, taken)),
             errors: harness.getLogs().filter(l => l.level === "error" && l.from === `${ADAPTER}.0`),
           };
         });
@@ -3010,14 +3208,15 @@ tests.integration(ADAPTER_DIR, {
         it("stops with an error when it can talk to nothing, and runs on when it can", function () {
           const ports = verdict.plan.taken.map(p => `${p.protocol} ${p.port}`).join(", ");
           if (verdict.stopped) {
-            assert.notStrictEqual(
+            assert.strictEqual(
               verdict.exit,
-              0,
-              `stopped with exit code 0 while ${ports} was taken — a port it cannot do without is a fatal error`,
+              6,
+              `stopped with exit code ${verdict.exit} while ${ports} was taken — a start that cannot open its port ends with 6, the code js-controller tries again (start-failure standard)`,
             );
-            assert.ok(
-              verdict.errors.length > 0,
-              `stopped while ${ports} was taken without an error line — the user reads the log, not the exit code`,
+            assert.strictEqual(
+              verdict.errors.length,
+              1,
+              `stopped with ${verdict.errors.length} error lines while ${ports} was taken — exactly one names what failed, the user reads the log, not the exit code`,
             );
             assert.deepStrictEqual(
               [...verdict.paths, ...verdict.before],
@@ -3044,7 +3243,13 @@ tests.integration(ADAPTER_DIR, {
       let command;
       before(async function () {
         this.timeout(
-          COMMAND_WINDOW_MS + OUTAGE_DEADLINE_MS + STOP_DEADLINE_MS + RESTART_DELAY_MS + START_DEADLINE_MS + 120000,
+          HANG_DEADLINE_MS +
+            SETTLE_MS +
+            OUTAGE_DEADLINE_MS +
+            STOP_DEADLINE_MS +
+            RESTART_DELAY_MS +
+            START_DEADLINE_MS +
+            120000,
         );
         harness = getHarness();
         clearInstanceData(harness);
@@ -3176,7 +3381,10 @@ tests.integration(ADAPTER_DIR, {
         let strangers;
         before(async function () {
           this.timeout(180000);
-          assert.ok(CHOSEN_ADDRESS, "this machine carries no non-internal IPv4 address to choose");
+          assert.ok(
+            LAN_ADDRESS,
+            "this machine carries no non-internal IPv4 address a client of another network asks from",
+          );
           harness = getHarness();
           clearInstanceData(harness);
           const seen = networkFiles();
@@ -3227,6 +3435,8 @@ tests.integration(ADAPTER_DIR, {
           // missing address may keep the adapter's state short of green (fakeroku F-06: yellow until changed).
           await feedFixtures(harness);
           await restarts.done;
+          // Round 157 (inventory-template audit V24): the warning may come after the fixtures — wait for it (at most
+          // START_DEADLINE_MS), then SETTLE_MS for a second one; read at once, a warning a moment later turned it red
           const naming = () =>
             harness.getLogs().filter(l => l.from === `${ADAPTER}.0` && l.message.includes(MISSING_ADDRESS));
           const warned = () => naming().some(l => l.level === "warn" || l.level === "error");
@@ -3262,7 +3472,9 @@ tests.integration(ADAPTER_DIR, {
         let restarts;
         let reports;
         before(async function () {
-          this.timeout(3 * OUTAGE_DEADLINE_MS + 120000);
+          // round 157 (V28): three report rounds (each up to REPORT_DEADLINE_MS), the return after the silence and the
+          // outage shown again (each up to OUTAGE_DEADLINE_MS), and the start before them
+          this.timeout(3 * REPORT_DEADLINE_MS + 2 * OUTAGE_DEADLINE_MS + 240000);
           harness = getHarness();
           clearInstanceData(harness);
           watch = await watchObjectWrites(harness);
@@ -3608,7 +3820,8 @@ tests.integration(ADAPTER_DIR, {
           await seedInstanceData(harness, previous);
           await restoreMaskedSecrets(harness);
           maskedLeft = await maskedSecretsLeft(harness);
-          await resetInstanceNative(harness, await fixtureNative());
+          // Round 189: the settings of the previous release, not those of a fresh installation
+          await resetInstanceNative(harness, await previousNative());
           // The inventory was written in FIRST_LANGUAGE: labels an adapter localises itself (`states`)
           // only compare in the same language.
           await setSystemLanguage(harness, FIRST_LANGUAGE);
@@ -3714,7 +3927,11 @@ tests.integration(ADAPTER_DIR, {
               wrong.push(`${origin} → ${ids.join(", ")}: one recording on several datapoints`);
             } else if (ids[0] !== origin && live[origin]?.type === "state") {
               wrong.push(`${origin} → ${ids[0]}: copied while ${origin} lives on`);
-            } else if (ids[0] !== origin && live[ids[0]].common?.type !== previous[origin]?.common?.type) {
+            } else if (
+              ids[0] !== origin &&
+              MOVES[origin] !== ids[0] &&
+              live[ids[0]].common?.type !== previous[origin]?.common?.type
+            ) {
               wrong.push(`${origin} → ${ids[0]}: another value type — a new datapoint, not the same one moved`);
             }
           }
@@ -3725,12 +3942,57 @@ tests.integration(ADAPTER_DIR, {
             }
           }
           // A state the release moves under a new id (MOVES) takes its recording along (krobi 2026-09-02).
+          // Round 174 (a responder 2026-11-12: a state that moved and changed its value type in one release had
+          // no green way): the move the adapter declares is the same datapoint — the value-type line above
+          // judges only a recording that landed on another id without one; the type change itself is the
+          // tree's to judge (A14 G8).
+          // Round 189 (R189-32): and its series goes on under the old id — the move gives the recording the old id as
+          // `aliasId` (fleet master datapoint-move.ts), or influxdb, history and sql begin a new series there.
           for (const [from, to] of Object.entries(MOVES)) {
-            if (previous[from]?.type === "state" && !carriers.get(from)?.includes(to)) {
+            if (previous[from]?.type !== "state") {
+              continue;
+            }
+            if (!carriers.get(from)?.includes(to)) {
               wrong.push(`${from} → ${to}: its recording did not move with the datapoint`);
+            } else if (live[to].common?.custom?.[RECORDING]?.aliasId !== from) {
+              wrong.push(`${from} → ${to}: its recording begins a new series — aliasId is not ${from}`);
             }
           }
           assert.deepStrictEqual(wrong, [], `recordings that left their datapoint:\n${wrong.join("\n")}`);
+        });
+
+        // Round 189 (R189-32): a datapoint the release moves keeps its value — the first value the adapter writes
+        // under the new id is the old one with its ack, ts, lc and q, before anything it writes there itself.
+        it("a moved datapoint keeps its value", function () {
+          const wrong = [];
+          for (const [from, to] of Object.entries(MOVES)) {
+            if (previous[from]?.type === "state" && watch.firstStates.get(to) !== SEEDED_VALUES.get(from)) {
+              wrong.push(
+                `${from} → ${to}: first written as ${watch.firstStates.get(to) ?? "nothing"}, held ${SEEDED_VALUES.get(from)}`,
+              );
+            }
+          }
+          assert.deepStrictEqual(wrong, [], `moved datapoints that lost their value:\n${wrong.join("\n")}`);
+        });
+
+        // Round 177 (krobi 2026-11-12 20:02–20:06, a fleet decision): an alias of the user follows a datapoint the
+        // release moves (the fleet master enum-carry.ts carries it), and one on a datapoint that stays is left alone.
+        it("an alias of the user follows its datapoint", async function () {
+          this.timeout(30000);
+          const wrong = [];
+          for (const { id, seeded, expected } of userAliases(previous)) {
+            const target = (await harness.objects.getObjectAsync(id))?.common?.alias?.id;
+            if (canonical(target) !== canonical(expected)) {
+              wrong.push(
+                `${id}: points at ${JSON.stringify(target)}, want ${JSON.stringify(expected)} (seeded on ${JSON.stringify(seeded)})`,
+              );
+            }
+          }
+          assert.deepStrictEqual(
+            wrong,
+            [],
+            `aliases of the user that did not follow their datapoint:\n${wrong.join("\n")}`,
+          );
         });
 
         // What a fresh installation does not have, an upgrade must not have either — whatever made it (round 64:
