@@ -69,10 +69,13 @@ const MAX_AA_A5_PACKETS = 19;
  *    fourth index.
  * 3. Trailing empty slots and slots with an impossible brightness (>100 — the
  *    H6076 pads with 0x92 = 146) are filler.
- * 4. A last slot `(x,B,B,B)` whose colour bytes equal the brightness of the
+ * 4. A last slot `(x,B,B,B)` whose colour bytes equal the brightness of a
  *    segment before it, while its own brightness differs, is filler — seen on
  *    the H6076 (`02 64 64 64`, `00 32 32 32`; confirmed by the app's snapshot
- *    mask `7f` = 7) and the H6072. Flagged as {@link ParsedMqttSegments.trailGuess}.
+ *    mask `7f` = 7), the H6072, the H6199 (`00 5c 5c 5c` after a segment at
+ *    100 — 92 is the brightness of segments 0–13; snapshot mask `ff 7f` = 15,
+ *    #57) and the H605C (two: `09 64 64 64`, `00 64 64 64`; mask `ff 3f` = 14,
+ *    #56). Flagged as {@link ParsedMqttSegments.trailGuess}.
  * 5. Completeness: see {@link ParsedMqttSegments.complete}.
  *
  * @param commands Base64-encoded BLE packets from MQTT op.command
@@ -143,13 +146,11 @@ export function parseMqttSegmentData(commands: string[]): ParsedMqttSegments {
       segments.pop();
       continue;
     }
-    const before = segments.length >= 2 ? segments[segments.length - 2] : undefined;
     if (
-      before &&
       tail.r === tail.g &&
       tail.g === tail.b &&
-      tail.r === before.brightness &&
-      tail.brightness !== before.brightness
+      tail.brightness !== tail.r &&
+      segments.some((s, i) => i < segments.length - 1 && s.brightness === tail.r)
     ) {
       segments.pop();
       trailGuess = true;

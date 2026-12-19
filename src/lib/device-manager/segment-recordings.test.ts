@@ -208,6 +208,47 @@ const AA_A5_RECORDINGS = [
       "qvEAAAAAAAAAAAAAAAAAAAAAAFs=",
     ],
   },
+  {
+    source: "issue-57-govee-smart_h6199-235c_v3.2.1_2026-10-18_162641.json",
+    sku: "H6199",
+    transaction: "y_1792340740999081",
+    command: [
+      "qlUAZDIBAAAyAAAAAAAAAAAAAJo=",
+      "qgUVAQAAAAAAAAAAAAAAAAAAALs=",
+      "qqUBXP8AAFz/AABc/wAAXP8AAA4=",
+      "qqUCXP8AAFz/AABc/wAAXP8AAA0=",
+      "qqUDXP8AAFz/AABc/wAAXP8AAAw=",
+      "qqUEXP8AAFz/AABk/wAAAFxcXMw=",
+      "qhEAHg8PAAAAAAAAAAAAAAAAAKU=",
+      "qhL/ZAAAgAoAAAAAAAAAAAAAAKk=",
+      "qiP/AAAAgAAAAIAAAACAAAAAgHY=",
+      "qq4BBGRkZGQAAAAAAAAAAAAAAAE=",
+      "qqkABgEQAwEQAwAAAAAAAAAAAAU=",
+      "qqkCATIAAAAAAAAAAAAAAAAAADI=",
+      "qqkKBgABCgAsAQAAAAAAAAAAACk=",
+    ],
+  },
+  {
+    source: "issue-56-govee-smart_h605c-3799_v3.2.1_2026-10-18_122715.json",
+    sku: "H605C",
+    transaction: "v_1792326071289000",
+    command: [
+      "qlUAZDIBAQAyAAAAAAAAAAAAAJs=",
+      "qgUVAQAAAAAAAAAAAAAAAAAAALs=",
+      "qqUBZP9/AGT/fwBk/38AZP9/AA4=",
+      "qqUCZP9/AGT/fwBk/38AZP9/AA0=",
+      "qqUDZP9/AGT/fwBk/38AZP9/AAw=",
+      "qqUEZP9/AGT/fwAJZGRkAGRkZAI=",
+      "qhEAHg8PAAAAAAAAAAAAAAAAAKU=",
+      "qhL/ZAAAgAoAAAAAAAAAAAAAAKk=",
+      "qiP/AAAAgAAAAIAAAACAAAAAgHY=",
+      "qqkABgENAwELBgAAAAAAAAAAAAY=",
+      "qqkCATIAAAAAAAAAAAAAAAAAADI=",
+      "qqkKBgABCgAsAQAAAAAAAAAAACk=",
+      "qqkPBAAAAAAAAAAAAAAAAAAAAAg=",
+      "qqkQDwAAAAAAAAAAAAAAAAAAABw=",
+    ],
+  },
 ] as const;
 /** Snapshot BLE packets (`/bff-app/v1/devices/snapshots`) as recorded — names left out. */
 const SNAPSHOT_RECORDINGS = {
@@ -290,6 +331,18 @@ const SNAPSHOT_RECORDINGS = {
     [["MwQmAAAAAAAAAAAAAAAAAAAAABE="], ["M6MAAAAAAAAAAAAAAAAAAAAAAJA="], ["MwUVAf/TnAAAAAAAfwAAAAAAAO0="]],
   ],
   "issue-50-h1741-v2.39.2-2026-09-23.json": [[["MwQmAAAAAAAAAAAAAAAAAAAAABE="], ["MwUVAQAAAAu4/7lp/wAAAAAAAEE="]]],
+  "issue-57-govee-smart_h6199-235c_v3.2.1_2026-10-18_162641.json": [
+    [
+      ["MwRkAAAAAAAAAAAAAAAAAAAAAFM="],
+      ["M6MBAAAAAAAAAAAAAAAAAAAAAJE=", "MwUVAf+uVAAAAAAA/38AAAAAAKc=", "MwUVA2RkZGRkZGRkZGRkZGRkZEQ="],
+    ],
+  ],
+  "issue-56-govee-smart_h605c-3799_v3.2.1_2026-10-18_122715.json": [
+    [
+      ["MwRkAAAAAAAAAAAAAAAAAAAAAFM="],
+      ["M6MBAAAAAAAAAAAAAAAAAAAAAJE=", "MwUVAf+uVAAAAAAA/z8AAAAAAOc=", "MwUVA2RkZGRkZGRkZGRkZGRkACA="],
+    ],
+  ],
 } as const;
 
 function recording(source: string, transaction: string): string[] {
@@ -378,6 +431,23 @@ describe("parseMqttSegmentData — every AA-A5 recording", () => {
       ref: "none — parser reading",
     },
     { source: "issue-21-H6072.txt", tx: "x_", sku: "H6072", count: 8, trailGuess: true, ref: "none — parser reading" },
+    // 3.2.1 read a 16th segment on both (#56, #57): the filler slot's grey equals the brightness of segments further back.
+    {
+      source: "issue-57-govee-smart_h6199-235c_v3.2.1_2026-10-18_162641.json",
+      tx: "y_",
+      sku: "H6199",
+      count: 15,
+      trailGuess: true,
+      ref: "snapshot mask ff 7f, cloud 0-14",
+    },
+    {
+      source: "issue-56-govee-smart_h605c-3799_v3.2.1_2026-10-18_122715.json",
+      tx: "v_",
+      sku: "H605C",
+      count: 14,
+      trailGuess: true,
+      ref: "snapshot mask ff 3f",
+    },
   ];
   for (const c of cases) {
     it(`${c.sku} ${c.tx} (${c.source}) → ${c.count} segments [${c.ref}]`, () => {
@@ -418,6 +488,16 @@ describe("segmentCountFromSnapshotFrames — the app's snapshot masks", () => {
     expect(segmentCountFromSnapshotFrames(SNAPSHOT_RECORDINGS["issue-44-h6076-diag.json.txt"])).toBe(7);
     expect(segmentCountFromSnapshotFrames(SNAPSHOT_RECORDINGS["issue-41-h61e5-diag.json.txt"])).toBe(9);
     expect(segmentCountFromSnapshotFrames(SNAPSHOT_RECORDINGS["issue-50-h1741-v2.39.2-2026-09-23.json"])).toBe(8);
+    expect(
+      segmentCountFromSnapshotFrames(
+        SNAPSHOT_RECORDINGS["issue-57-govee-smart_h6199-235c_v3.2.1_2026-10-18_162641.json"],
+      ),
+    ).toBe(15);
+    expect(
+      segmentCountFromSnapshotFrames(
+        SNAPSHOT_RECORDINGS["issue-56-govee-smart_h605c-3799_v3.2.1_2026-10-18_122715.json"],
+      ),
+    ).toBe(14);
   });
 
   it("answers null where no snapshot carries such a frame (the H1310 uses 03/04 frames of unknown layout)", () => {
@@ -539,6 +619,35 @@ describe("DeviceManager — adopting the count of a recorded push (deleting need
     await dm.refreshSceneDataForDevice("AABBCCDDEEFF0011");
     expect(rebuilds).toEqual([7]);
     expect(device.scenesChecked, "the scene endpoint answered").toBe(true);
+  });
+
+  it("H6199 and H605C with the 16 that 3.2.1 learned (#57, #56): the push lowers it with the snapshot masks", () => {
+    const h6199 = setup("H6199", {
+      learned: 16,
+      caps: 15,
+      snapshots: [
+        ...SNAPSHOT_RECORDINGS["issue-57-govee-smart_h6199-235c_v3.2.1_2026-10-18_162641.json"],
+      ] as unknown as string[][][],
+    });
+    push(h6199.dm, "H6199", recording("issue-57-govee-smart_h6199-235c_v3.2.1_2026-10-18_162641.json", "y_"));
+    expect(h6199.rebuilds).toEqual([15]);
+
+    const h605c = setup("H605C", {
+      learned: 16,
+      caps: 15,
+      snapshots: [
+        ...SNAPSHOT_RECORDINGS["issue-56-govee-smart_h605c-3799_v3.2.1_2026-10-18_122715.json"],
+      ] as unknown as string[][][],
+    });
+    push(h605c.dm, "H605C", recording("issue-56-govee-smart_h605c-3799_v3.2.1_2026-10-18_122715.json", "v_"));
+    expect(h605c.rebuilds).toEqual([14]);
+  });
+
+  it("H6199 on a fresh installation: the push confirms the cloud's 15 — no 16th segment is built", () => {
+    const { dm, device, rebuilds } = setup("H6199", { caps: 15 });
+    push(dm, "H6199", recording("issue-57-govee-smart_h6199-235c_v3.2.1_2026-10-18_162641.json", "y_"));
+    expect(rebuilds).toEqual([]);
+    expect(device.segmentCount).toBe(15);
   });
 
   it("H6076: the x_ and the a_ push agree — no 7 ↔ 8 pendulum (#44)", () => {
