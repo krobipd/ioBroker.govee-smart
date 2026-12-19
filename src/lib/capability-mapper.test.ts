@@ -1054,6 +1054,8 @@ describe("CapabilityMapper", () => {
       expect(result[0].min).toBe(16);
       expect(result[0].max).toBe(32);
       expect(result[0].unit).toBe("°C");
+      // Not self-explaining: the °C rule (GV-11) and the whole-°F send are what the name does not say.
+      expect(result[0].desc).toEqual(tDesc("descTargetTemperature"));
     });
 
     it("should map temperature_setting with simple range to slider", () => {
@@ -1074,6 +1076,11 @@ describe("CapabilityMapper", () => {
       expect(result[0].type).toBe("number");
       expect(result[0].min).toBe(60);
       expect(result[0].max).toBe(90);
+      expect(result[0].desc).toEqual(tDesc("descTargetTemperature"));
+    });
+
+    it("the temperature reading explains that it is always °C (GV-11)", () => {
+      expect(SYNTHETIC_STATE_META.temperature.descKey).toBe("descSensorTemperature");
     });
 
     it("should fall back to JSON state when temperature_setting has no schema", () => {

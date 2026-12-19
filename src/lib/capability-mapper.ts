@@ -658,7 +658,7 @@ const numSensor = (kind: keyof typeof SENSOR_ROLE_UNIT, nameKey: I18nKey, descKe
   channel: "sensor",
 });
 export const SYNTHETIC_STATE_META: Record<string, SyntheticStateMeta> = {
-  temperature: numSensor("temperature", "temperature"),
+  temperature: numSensor("temperature", "temperature", "descSensorTemperature"),
   humidity: numSensor("humidity", "humidity", "descSensorHumidity"),
   battery: numSensor("battery", "battery", "descSensorBattery"),
   co2: numSensor("co2", "co2", "descSensorCo2"),
@@ -1162,6 +1162,7 @@ function mapTemperatureSetting(cap: CloudCapability): StateDefinition[] {
         {
           id: "target_temperature",
           name: tName("targetTemperature"),
+          desc: tDesc("descTargetTemperature"),
           type: "number",
           role: "level.temperature",
           write: true,
@@ -1184,6 +1185,7 @@ function mapTemperatureSetting(cap: CloudCapability): StateDefinition[] {
       {
         id: "target_temperature",
         name: tName("targetTemperature"),
+        desc: tDesc("descTargetTemperature"),
         type: "number",
         role: "level.temperature",
         write: true,
