@@ -35,6 +35,12 @@
     "unit": "%",
     "file": "test/fixtures/inventory/govee-h5140-state.json"
   },
+  "devices.h5140-0016.sensor.temperature": {
+    "id": "devices.h5140-0016.sensor.temperature",
+    "recorded": 79.52,
+    "unit": "°F",
+    "file": "test/fixtures/inventory/govee-h5140-state.json"
+  },
   "devices.h5179-0003.sensor.humidity": {
     "id": "devices.h5179-0003.sensor.humidity",
     "recorded": 45,
@@ -59,6 +65,12 @@
     "unit": "K",
     "file": "test/inventory.js"
   },
+  "devices.h607c-0015.music.music_sensitivity": {
+    "id": "devices.h607c-0015.music.music_sensitivity",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
   "devices.h6172-0001.control.brightness": {
     "id": "devices.h6172-0001.control.brightness",
     "recorded": 80,
@@ -71,11 +83,47 @@
     "unit": "K",
     "file": "test/inventory.js"
   },
+  "devices.h6172-0001.music.music_sensitivity": {
+    "id": "devices.h6172-0001.music.music_sensitivity",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "devices.h6172-0001.segments.*.brightness": {
+    "id": "devices.h6172-0001.segments.0.brightness",
+    "recorded": 1,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "devices.h6199-0002.control.brightness": {
+    "id": "devices.h6199-0002.control.brightness",
+    "recorded": 1,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "devices.h6199-0002.control.color_temperature": {
+    "id": "devices.h6199-0002.control.color_temperature",
+    "recorded": 2000,
+    "unit": "K",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "devices.h6199-0002.music.music_sensitivity": {
+    "id": "devices.h6199-0002.music.music_sensitivity",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
   "devices.h61a8-000f.control.brightness": {
     "id": "devices.h61a8-000f.control.brightness",
     "recorded": 100,
     "unit": "%",
     "file": "test/fixtures/inventory/govee-h61a8-state.json"
+  },
+  "devices.h61a8-000f.music.music_sensitivity": {
+    "id": "devices.h61a8-000f.music.music_sensitivity",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
   },
   "devices.h66a1-0014.control.brightness": {
     "id": "devices.h66a1-0014.control.brightness",
@@ -88,6 +136,12 @@
     "recorded": 4000,
     "unit": "K",
     "file": "test/inventory.js"
+  },
+  "devices.h66a1-0014.music.music_sensitivity": {
+    "id": "devices.h66a1-0014.music.music_sensitivity",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
   },
   "devices.h7121-0009.sensor.filter_life_time": {
     "id": "devices.h7121-0009.sensor.filter_life_time",
@@ -130,5 +184,23 @@
     "recorded": 50,
     "unit": "%",
     "file": "test/inventory.js"
+  },
+  "devices.h7171-000a.control.target_temperature": {
+    "id": "devices.h7171-000a.control.target_temperature",
+    "recorded": 40,
+    "unit": "°C",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "groups.basegroup-0001.control.brightness": {
+    "id": "groups.basegroup-0001.control.brightness",
+    "recorded": 1,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "groups.basegroup-0001.control.color_temperature": {
+    "id": "groups.basegroup-0001.control.color_temperature",
+    "recorded": 2000,
+    "unit": "K",
+    "file": "test/fixtures/inventory/govee-cloud.json"
   }
 }
