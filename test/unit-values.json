@@ -1,0 +1,128 @@
+{
+  "devices.h6172-0001.control.brightness": {
+    "id": "devices.h6172-0001.control.brightness",
+    "recorded": 80,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h6172-0001.control.color_temperature": {
+    "id": "devices.h6172-0001.control.color_temperature",
+    "recorded": 4000,
+    "unit": "K",
+    "file": "test/inventory.js"
+  },
+  "devices.h1310-0013.control.brightness": {
+    "id": "devices.h1310-0013.control.brightness",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h1310-0013.control.color_temperature": {
+    "id": "devices.h1310-0013.control.color_temperature",
+    "recorded": 4000,
+    "unit": "K",
+    "file": "test/inventory.js"
+  },
+  "devices.h607c-0015.control.brightness": {
+    "id": "devices.h607c-0015.control.brightness",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h607c-0015.control.color_temperature": {
+    "id": "devices.h607c-0015.control.color_temperature",
+    "recorded": 4000,
+    "unit": "K",
+    "file": "test/inventory.js"
+  },
+  "devices.h66a1-0014.control.brightness": {
+    "id": "devices.h66a1-0014.control.brightness",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h66a1-0014.control.color_temperature": {
+    "id": "devices.h66a1-0014.control.color_temperature",
+    "recorded": 4000,
+    "unit": "K",
+    "file": "test/inventory.js"
+  },
+  "devices.h61a8-000f.control.brightness": {
+    "id": "devices.h61a8-000f.control.brightness",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h61a8-state.json"
+  },
+  "devices.h7161-000c.control.brightness": {
+    "id": "devices.h7161-000c.control.brightness",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h7141-0007.control.humidity": {
+    "id": "devices.h7141-0007.control.humidity",
+    "recorded": 50,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h7130-0006.control.target_temperature": {
+    "id": "devices.h7130-0006.control.target_temperature",
+    "recorded": 22,
+    "unit": "°C",
+    "file": "test/inventory.js"
+  },
+  "devices.h7131-0012.control.target_temperature": {
+    "id": "devices.h7131-0012.control.target_temperature",
+    "recorded": 22,
+    "unit": "°C",
+    "file": "test/inventory.js"
+  },
+  "devices.h7121-0009.sensor.filter_life_time": {
+    "id": "devices.h7121-0009.sensor.filter_life_time",
+    "recorded": 76,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h7127-0010.sensor.filter_life_time": {
+    "id": "devices.h7127-0010.sensor.filter_life_time",
+    "recorded": 76,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h5109-0005.sensor.battery": {
+    "id": "devices.h5109-0005.sensor.battery",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h5179-0003.sensor.humidity": {
+    "id": "devices.h5179-0003.sensor.humidity",
+    "recorded": 45,
+    "unit": "%",
+    "file": "test/inventory.js"
+  },
+  "devices.h5179-0003.sensor.temperature": {
+    "id": "devices.h5179-0003.sensor.temperature",
+    "recorded": 21.5,
+    "unit": "°F",
+    "file": "test/inventory.js"
+  },
+  "devices.h7131-0012.sensor.temperature": {
+    "id": "devices.h7131-0012.sensor.temperature",
+    "recorded": 21.5,
+    "unit": "°F",
+    "file": "test/inventory.js"
+  },
+  "devices.h5140-0016.sensor.co2": {
+    "id": "devices.h5140-0016.sensor.co2",
+    "recorded": 1590,
+    "unit": "ppm",
+    "file": "test/fixtures/inventory/govee-h5140-state.json"
+  },
+  "devices.h5140-0016.sensor.humidity": {
+    "id": "devices.h5140-0016.sensor.humidity",
+    "recorded": 61.2,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h5140-state.json"
+  }
+}
