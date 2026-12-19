@@ -257,6 +257,8 @@ describe("decodeApplianceFrames — H1741 battery (issue #50)", () => {
     expect(decodeApplianceFrames(lamp(), h1741Push(frame("aa4248")), "h1741-battery")).toEqual(battery(75));
     // 0x0f: level 0 — the app shows four bars for any level outside 1…4.
     expect(decodeApplianceFrames(lamp(), h1741Push(frame("aa420f")), "h1741-battery")).toEqual(battery(100));
+    // 0xa0: charging (bit 7) at level 2 — one bar, not the four the charging bit would make of it.
+    expect(decodeApplianceFrames(lamp(), h1741Push(frame("aa42a0")), "h1741-battery")).toEqual(battery(25));
   });
 
   it("drops a frame with a wrong checksum", () => {

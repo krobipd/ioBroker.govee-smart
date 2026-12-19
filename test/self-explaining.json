@@ -1,4 +1,0 @@
-{
-  "devices.*.control.target_temperature": "A basic appliance control whose name IS its function, behaving exactly as the role promises.",
-  "devices.*.sensor.temperature": "A sensor reading whose unit and role say it all — unlike air quality and filter life, which do carry one."
-}
