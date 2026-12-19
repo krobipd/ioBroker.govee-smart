@@ -119,6 +119,12 @@
     "unit": "%",
     "file": "test/fixtures/inventory/govee-h61a8-state.json"
   },
+  "devices.h61a8-000f.control.color_temperature": {
+    "id": "devices.h61a8-000f.control.color_temperature",
+    "recorded": 2700,
+    "unit": "K",
+    "file": "test/fixtures/inventory/govee-h61a8-state.json"
+  },
   "devices.h61a8-000f.music.music_sensitivity": {
     "id": "devices.h61a8-000f.music.music_sensitivity",
     "recorded": 100,

@@ -1,4 +1,5 @@
 {
+  "_source": "The captured /device/state answer of the H61A8 (8e37b9a), verbatim except colorTemperatureK: that capture was in RGB mode (0), so 2700 comes from a real colour-temperature answer in Govee's same OpenAPI form — the H600D's /device/state of 2026-09-05 in the #46 diagnostics report (colorTemperatureK 2700, inside the 2000–9000 range of the H61A8's list entry from #11).",
   "sku": "H61A8",
   "device": "AA:BB:CC:DD:EE:FF:00:0F",
   "capabilities": [
@@ -55,7 +56,7 @@
       "type": "devices.capabilities.color_setting",
       "instance": "colorTemperatureK",
       "state": {
-        "value": 0
+        "value": 2700
       }
     },
     {
