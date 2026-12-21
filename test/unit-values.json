@@ -1,27 +1,27 @@
 {
   "devices.h1310-0013.control.brightness": {
     "id": "devices.h1310-0013.control.brightness",
-    "recorded": 50,
+    "recorded": 36,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h1310-state.json"
   },
   "devices.h1310-0013.control.color_temperature": {
     "id": "devices.h1310-0013.control.color_temperature",
     "recorded": 4000,
     "unit": "K",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h1310-state.json"
   },
   "devices.h5109-0005.sensor.battery": {
     "id": "devices.h5109-0005.sensor.battery",
     "recorded": 100,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-app-list.json"
   },
   "devices.h5109-0005.sensor.temperature": {
     "id": "devices.h5109-0005.sensor.temperature",
     "recorded": 2343,
     "unit": "%°C",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-app-list.json"
   },
   "devices.h5140-0016.sensor.co2": {
     "id": "devices.h5140-0016.sensor.co2",
@@ -43,27 +43,27 @@
   },
   "devices.h5179-0003.sensor.humidity": {
     "id": "devices.h5179-0003.sensor.humidity",
-    "recorded": 45,
+    "recorded": 79.1,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h5179-state.json"
   },
   "devices.h5179-0003.sensor.temperature": {
     "id": "devices.h5179-0003.sensor.temperature",
-    "recorded": 21.5,
+    "recorded": 86.9,
     "unit": "°F",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h5179-state.json"
   },
   "devices.h607c-0015.control.brightness": {
     "id": "devices.h607c-0015.control.brightness",
-    "recorded": 50,
+    "recorded": 70,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h607c-state.json"
   },
   "devices.h607c-0015.control.color_temperature": {
     "id": "devices.h607c-0015.control.color_temperature",
-    "recorded": 4000,
+    "recorded": 2700,
     "unit": "K",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h607c-state.json"
   },
   "devices.h607c-0015.music.music_sensitivity": {
     "id": "devices.h607c-0015.music.music_sensitivity",
@@ -73,15 +73,15 @@
   },
   "devices.h6172-0001.control.brightness": {
     "id": "devices.h6172-0001.control.brightness",
-    "recorded": 80,
+    "recorded": 45,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h6172-lan-devstatus.json"
   },
   "devices.h6172-0001.control.color_temperature": {
     "id": "devices.h6172-0001.control.color_temperature",
-    "recorded": 4000,
+    "recorded": 4600,
     "unit": "K",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h6172-lan-devstatus.json"
   },
   "devices.h6172-0001.music.music_sensitivity": {
     "id": "devices.h6172-0001.music.music_sensitivity",
@@ -133,15 +133,15 @@
   },
   "devices.h66a1-0014.control.brightness": {
     "id": "devices.h66a1-0014.control.brightness",
-    "recorded": 50,
+    "recorded": 100,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h66a1-state.json"
   },
   "devices.h66a1-0014.control.color_temperature": {
     "id": "devices.h66a1-0014.control.color_temperature",
-    "recorded": 4000,
+    "recorded": 2700,
     "unit": "K",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h66a1-state.json"
   },
   "devices.h66a1-0014.music.music_sensitivity": {
     "id": "devices.h66a1-0014.music.music_sensitivity",
@@ -151,45 +151,45 @@
   },
   "devices.h7121-0009.sensor.filter_life_time": {
     "id": "devices.h7121-0009.sensor.filter_life_time",
-    "recorded": 76,
+    "recorded": 71,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h7121-state.json"
   },
   "devices.h7127-0010.sensor.filter_life_time": {
     "id": "devices.h7127-0010.sensor.filter_life_time",
-    "recorded": 76,
+    "recorded": 72,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h7127-state.json"
   },
   "devices.h7130-0006.control.target_temperature": {
     "id": "devices.h7130-0006.control.target_temperature",
-    "recorded": 22,
-    "unit": "°C",
-    "file": "test/inventory.js"
+    "recorded": 70.16,
+    "unit": "°F",
+    "file": "test/fixtures/inventory/govee-h7130-state.json"
   },
   "devices.h7131-0012.control.target_temperature": {
     "id": "devices.h7131-0012.control.target_temperature",
-    "recorded": 22,
-    "unit": "°C",
-    "file": "test/inventory.js"
+    "recorded": 79,
+    "unit": "°F",
+    "file": "test/fixtures/inventory/govee-h7131-state.json"
   },
   "devices.h7131-0012.sensor.temperature": {
     "id": "devices.h7131-0012.sensor.temperature",
-    "recorded": 21.5,
+    "recorded": 73,
     "unit": "°F",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h7131-state.json"
   },
   "devices.h7141-0007.control.humidity": {
     "id": "devices.h7141-0007.control.humidity",
-    "recorded": 50,
+    "recorded": 60,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h7141-state.json"
   },
   "devices.h7161-000c.control.brightness": {
     "id": "devices.h7161-000c.control.brightness",
-    "recorded": 50,
+    "recorded": 11,
     "unit": "%",
-    "file": "test/inventory.js"
+    "file": "test/fixtures/inventory/govee-h7161-state.json"
   },
   "devices.h7171-000a.control.target_temperature": {
     "id": "devices.h7171-000a.control.target_temperature",

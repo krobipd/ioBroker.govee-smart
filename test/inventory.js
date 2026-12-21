@@ -427,7 +427,22 @@ const CAPTURED = Object.fromEntries([
   // H5140 (audit N15): Govee's own example state answer, so `sensor.co2` is built
   // from a documented reading.
   ["AA:BB:CC:DD:EE:FF:00:16", { state: require("./fixtures/inventory/govee-h5140-state.json") }],
+  // Real Govee state answers (issues and diagnostics), each in Govee's form, so every number with a unit comes
+  // from a recording (test/unit-values.json).
+  ["AA:BB:CC:DD:EE:FF:00:13", { state: require("./fixtures/inventory/govee-h1310-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:15", { state: require("./fixtures/inventory/govee-h607c-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:14", { state: require("./fixtures/inventory/govee-h66a1-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:10", { state: require("./fixtures/inventory/govee-h7127-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:09", { state: require("./fixtures/inventory/govee-h7121-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:06", { state: require("./fixtures/inventory/govee-h7130-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:12", { state: require("./fixtures/inventory/govee-h7131-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:07", { state: require("./fixtures/inventory/govee-h7141-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:0C", { state: require("./fixtures/inventory/govee-h7161-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:03", { state: require("./fixtures/inventory/govee-h5179-state.json") }],
 ]);
+
+/** The LAN light's devStatus answer — a real one in Govee's LAN form. */
+const LAN_DEV_STATUS = require("./fixtures/inventory/govee-h6172-lan-devstatus.json");
 
 /** The H6199's own scene library in wire form — the scenes with speedInfo build `scenes.scene_speed`. */
 const SCENE_LIBRARIES = { H6199: require("./fixtures/inventory/govee-h6199-scene-library.json") };
@@ -440,56 +455,7 @@ const SCENE_LIBRARIES = { H6199: require("./fixtures/inventory/govee-h6199-scene
  * gateway's secret, topic, BLE name and addresses. Its last data report `online: false` from 2026-07-05, so
  * devices.h5109-0005.info.online stays false in every run — no fresh reading, no reachability; intended.
  */
-const APP_LIST = [
-  {
-    sku: "H5109",
-    device: "AA:BB:CC:DD:EE:FF:00:05",
-    deviceName: "Battery Sensor Cellar",
-    deviceId: 98765001,
-    groupId: 0,
-    spec: "",
-    versionHard: "1.4",
-    versionSoft: "1.9",
-    deviceExt: {
-      deviceSettings: JSON.stringify({
-        temMin: 1500,
-        temMax: 3500,
-        temWarning: true,
-        fahOpen: false,
-        temCali: 0,
-        humMin: 0,
-        humMax: 10000,
-        humWarning: true,
-        humCali: 0,
-        netWaring: true,
-        uploadRate: 10,
-        battery: 100,
-        wifiLevel: 0,
-        sno: 0,
-        powerSaveModeState: false,
-        emailWarningOnOff: false,
-        criticalOnOff: false,
-        normalPushOnOff: true,
-        gatewayId: 1000004,
-        gatewayInfo: {
-          device: "AA:BB:CC:DD:EE:FF:00:04",
-          sku: "H5042",
-          topic: "GD/c0dec0dec0dec0dec0dec0dec0dec0",
-          bleName: "ihoment_H5042_C0DE",
-          address: "AA:BB:CC:DD:EE:04",
-          secretCode: "CANARYsecret0=",
-        },
-        wifiFuncList: "",
-        sku: "H5109",
-        device: "AA:BB:CC:DD:EE:FF:00:05",
-        deviceName: "Battery Sensor Cellar",
-        versionHard: "1.4",
-        versionSoft: "1.9",
-      }),
-      lastDeviceData: JSON.stringify({ online: false, tem: 2343, hum: 0, lastTime: 1783279200000 }),
-    },
-  },
-];
+const APP_LIST = require("./fixtures/inventory/govee-app-list.json");
 
 /** Scenes + snapshots for a light, from the separate scenes endpoint (hand-built lights only). */
 function scenesFor() {
@@ -696,12 +662,7 @@ function startFakeLanDevice() {
       return;
     }
     if (cmd === "devStatus") {
-      send({
-        msg: {
-          cmd: "devStatus",
-          data: { onOff: 1, brightness: 80, color: { r: 255, g: 120, b: 0 }, colorTemInKelvin: 4000 },
-        },
-      });
+      send(LAN_DEV_STATUS);
     }
   });
   return new Promise(resolve => {

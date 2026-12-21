@@ -1,0 +1,15 @@
+{
+  "msg": {
+    "cmd": "devStatus",
+    "data": {
+      "onOff": 1,
+      "brightness": 45,
+      "color": {
+        "r": 255,
+        "g": 255,
+        "b": 255
+      },
+      "colorTemInKelvin": 4600
+    }
+  }
+}
