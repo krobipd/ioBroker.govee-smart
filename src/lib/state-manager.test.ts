@@ -437,6 +437,24 @@ describe("StateManager", () => {
       expect(states.has("info.devicesAllOnline")).toBe(false);
     });
 
+    it("a clean-up that runs on past the stop removes nothing — a cut-off delete leaves its value behind", async () => {
+      const { adapter, calls, objects } = previousRun();
+      const id = "devices.h6160-0011.control.colorRgb";
+      objects.set(id, { type: "state" });
+      let unloading = true;
+      const sm = new StateManager(adapter as never, registry, () => unloading);
+      const device = createTestDevice({ deviceId: "AABBCCDDEEFF0011" });
+
+      await sm.migrateLegacyColorStateIds(device);
+      expect(writesIn(calls)).toEqual([]);
+      expect(objects.has(id)).toBe(true);
+
+      // the next run removes it
+      unloading = false;
+      await sm.migrateLegacyColorStateIds(device);
+      expect(objects.has(id)).toBe(false);
+    });
+
     it("the stop's own last words still go out — every marker offline, the rollup at zero", async () => {
       const { adapter, states } = previousRun();
       let unloading = false;

@@ -68,7 +68,7 @@ import {
   STALE_DEVICE_CLEANUP_DELAY_MS,
 } from "./lib/timing-constants";
 import { deriveGoveeClientId, isAppGroup } from "./lib/govee-constants";
-import { patchChangesNothing } from "./lib/object-write";
+import { ObjectWrites, patchChangesNothing } from "./lib/object-write";
 
 // Rate-limit defaults moved to lib/timing-constants.ts as CLOUD_FULL_LIMITS so
 // every module that touches Govee budgeting reads the same canonical values.
@@ -345,6 +345,8 @@ class GoveeAdapter extends utils.Adapter {
    * and bail before further setState against a torn-down adapter.
    */
   private unloading = false;
+  /** The object writes and deletes under way — `onUnload` waits for them before its callback. */
+  private readonly objectWrites = new ObjectWrites(() => this.unloading);
   /** The handler-facing view of this adapter — see {@link AdapterHost}. */
   private readonly handlerHost: AdapterHost;
   /** The adapter's log at every level, for the diagnostics report (fleet master, plan G2). */
@@ -439,7 +441,9 @@ class GoveeAdapter extends utils.Adapter {
     method("readFileAsync", (meta: string, name: string) => this.readFileAsync(meta, name));
     method("delFileAsync", (meta: string, name: string) => this.delFileAsync(meta, name));
     method("readDirAsync", (meta: string, path: string) => this.readDirAsync(meta, path));
-    method("delObjectAsync", (id: string, options?: { recursive?: boolean }) => this.delObjectAsync(id, options));
+    method("delObjectAsync", (id: string, options?: { recursive?: boolean }) =>
+      this.objectWrites.run(() => this.delObjectAsync(id, options), undefined),
+    );
     // what the fleet's removal (object-removal.ts) reads besides: the objects below an id, and the recording instances
     method("getObjectListAsync", (params: { startkey: string; endkey: string }) => this.getObjectListAsync(params));
     method("sendToAsync", (instance: string, command: string, message: unknown, options: { timeout: number }) =>
@@ -743,7 +747,7 @@ class GoveeAdapter extends utils.Adapter {
     // model, whatever the model's status (GV-25).
     this.deviceRegistry = new DeviceRegistry({ log: this.log });
 
-    this.stateManager = new StateManager(this, this.deviceRegistry, () => this.unloading);
+    this.stateManager = new StateManager(this, this.deviceRegistry, () => this.unloading, this.objectWrites);
     // One bulk read of every stored value: read-only states are compared in memory from here on (fleet rule, round 77).
     await this.stateManager.primeReadOnly();
     // info channel + states are declared as instanceObjects in io-package.json, so js-controller materialises them on
@@ -1479,17 +1483,18 @@ class GoveeAdapter extends utils.Adapter {
     // manifest from, so the two cannot drift apart.
     const fail = (id: string) => (e: unknown) => this.log.debug(`Could not refresh ${id}: ${errText(e)}`);
     // The comparison stands before the literal call; the call writes the patch it is handed.
-    const refresh = async (
+    const refresh = (
       id: string,
       patch: ioBroker.PartialObject,
       write: (p: ioBroker.PartialObject) => Promise<unknown>,
-    ): Promise<void> => {
-      const existing = await this.getObjectAsync(id).catch(() => null);
-      if (existing && patchChangesNothing(patch, existing)) {
-        return;
-      }
-      await write(patch).catch(fail(id));
-    };
+    ): Promise<void> =>
+      this.objectWrites.run(async () => {
+        const existing = await this.getObjectAsync(id).catch(() => null);
+        if (existing && patchChangesNothing(patch, existing)) {
+          return;
+        }
+        await write(patch).catch(fail(id));
+      }, undefined);
     await refresh("info", { common: { name: tName("information") } }, p => this.extendObject("info", p));
     await refresh("devices", { common: { name: tName("devicesFolder") } }, p => this.extendObject("devices", p));
     await refresh("groups", { common: { name: tName("groups") } }, p => this.extendObject("groups", p));
@@ -1613,6 +1618,8 @@ class GoveeAdapter extends utils.Adapter {
         this.setState("info.mqttConnected", { val: false, ack: true }),
         this.setState("info.openapiMqttConnected", { val: false, ack: true }),
         this.setState("info.cloudConnected", { val: false, ack: true }),
+        // An object under way ends first, with what js-controller writes behind it (a new datapoint's default value)
+        this.objectWrites.settled(),
       ];
       if (this.stateManager) {
         // Covers the per-device markers, the group marker and the rollup.

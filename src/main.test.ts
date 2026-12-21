@@ -1828,6 +1828,39 @@ describe("GoveeAdapter onReady — timers", () => {
     expect(order).toContain("write:info.connection");
   });
 
+  it("calls back only once an object that was being created is through — its default value included", async () => {
+    // fleet suite D4 (CI 50880515500): js-controller 8.0.2 writes the `def` of a new state itself, behind the object
+    // (adapter.ts extendObject → setForeignStateAsync) — a stop in between called back before that write
+    const { adapter } = await setupReady();
+    const i = internalOf(adapter);
+    const order: string[] = [];
+    const id = "info.devicesTotal";
+    const sm = i.stateManager as unknown as {
+      ensuredStates: Set<string>;
+      ensureDeviceRollupStates(): Promise<void>;
+    };
+    sm.ensuredStates.delete(id);
+    vi.spyOn(adapter, "getObjectAsync").mockResolvedValue(null);
+    let objectStored: () => void = () => undefined;
+    vi.spyOn(adapter, "extendObject").mockImplementation(async (written: string) => {
+      order.push(`object:${written}`);
+      await new Promise<void>(resolve => (objectStored = resolve));
+      order.push(`default:${written}`);
+    });
+
+    const creating = sm.ensureDeviceRollupStates();
+    await vi.waitFor(() => expect(order).toEqual([`object:${id}`]));
+    i.onUnload(() => order.push("callback"));
+    await settle();
+    expect(order).not.toContain("callback");
+
+    objectStored();
+    await vi.waitFor(() => expect(order).toContain("callback"));
+    await creating;
+    // the object under way ends first, and the create behind it (the next rollup datapoint) no longer starts
+    expect(order).toEqual([`object:${id}`, `default:${id}`, "callback"]);
+  });
+
   it("an answer that comes in behind onUnload writes nothing — no handler reaches the database", async () => {
     // fleet suite D4 (CI 39408072351): a Cloud answer after the stop wrote info.cloudConnected and the device states
     // behind the unload callback — such a write never reaches the database

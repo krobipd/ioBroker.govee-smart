@@ -7,7 +7,7 @@ import {
   type StateDefinition,
 } from "./capability-mapper";
 import { GROUP_ICON, iconForGoveeType } from "./device-icons";
-import { extendIfChanged } from "./object-write";
+import { extendIfChanged, ObjectWrites } from "./object-write";
 import { infoTypeStates, infoTypeValue, UNKNOWN_DEVICE_TYPE } from "./value-labels";
 import { SEGMENT_COUNT_MAX, resolveDeviceReachability } from "./device-manager/lookups";
 import type { DeviceRegistry } from "./device-registry";
@@ -127,6 +127,8 @@ export class StateManager {
    * ({@link markAllOffline}) reach the database: a write behind the unload callback is lost (fleet suite D4).
    */
   private readonly isUnloading: () => boolean;
+  /** Every object write and delete goes through here — the stop waits for the ones under way. */
+  private readonly objectWrites: ObjectWrites;
   /**
    * Which tree belongs to which device — the one place that names a device's tree (3.0.0). Filled by
    * {@link migrateDeviceIds} at start; a device seen for the first time is given its id on the first ask.
@@ -210,11 +212,18 @@ export class StateManager {
    * @param adapter The ioBroker adapter instance
    * @param registry This instance's device catalog
    * @param isUnloading Reads main's `unloading` flag
+   * @param objectWrites The adapter's object writes under way, which `onUnload` waits for
    */
-  constructor(adapter: utils.AdapterInstance, registry: DeviceRegistry, isUnloading: () => boolean = () => false) {
+  constructor(
+    adapter: utils.AdapterInstance,
+    registry: DeviceRegistry,
+    isUnloading: () => boolean = () => false,
+    objectWrites: ObjectWrites = new ObjectWrites(isUnloading),
+  ) {
     this.adapter = adapter;
     this.registry = registry;
     this.isUnloading = isUnloading;
+    this.objectWrites = objectWrites;
   }
 
   /**
@@ -254,11 +263,18 @@ export class StateManager {
    * @param id    Full state path.
    * @param fresh Plain-string `common.states` map to write.
    */
-  private async repairCommonStatesIfBuggy(id: string, fresh: Record<string, string>): Promise<void> {
+  private repairCommonStatesIfBuggy(id: string, fresh: Record<string, string>): Promise<void> {
     // The build's object write is skipped while stopping (extendIfChanged) — and so is its repair
-    if (this.isUnloading()) {
-      return;
-    }
+    return this.objectWrites.run(() => this.rewriteCommonStates(id, fresh), undefined);
+  }
+
+  /**
+   * The repair itself, see {@link repairCommonStatesIfBuggy}.
+   *
+   * @param id    Full state path.
+   * @param fresh Plain-string `common.states` map to write.
+   */
+  private async rewriteCommonStates(id: string, fresh: Record<string, string>): Promise<void> {
     const existing = await this.adapter.getObjectAsync(id).catch(() => null);
     if (!existing) {
       return;
@@ -313,12 +329,13 @@ export class StateManager {
   /**
    * Remove an own object through the fleet master `object-removal.ts`: the user's two deletion options decide about a
    * datapoint with a recording (round 185) — it stays, or its recorded data goes first, and the log names what stayed.
+   * Once the instance is stopping nothing is removed any more; the next start finds it again.
    *
    * @param id The own id (`devices.X.control.Y`)
    * @param recursive With every object below it
    */
   private remove(id: string, recursive = false): Promise<Removal> {
-    return removeObject(this.adapter, id, { recursive });
+    return this.objectWrites.run(() => removeObject(this.adapter, id, { recursive }), { removed: [], kept: [] });
   }
 
   /**
@@ -555,10 +572,7 @@ export class StateManager {
   private async extendIfChanged(id: string, patch: ioBroker.PartialObject): Promise<void> {
     // Once the instance is stopping only the stop itself writes, and it writes no object — a build or a start that
     // runs on past the stop would write after the unload callback (fleet suite D4)
-    if (this.isUnloading()) {
-      return;
-    }
-    await extendIfChanged(this.adapter, id, patch);
+    await this.objectWrites.run(() => extendIfChanged(this.adapter, id, patch), false);
   }
 
   /**
@@ -759,12 +773,8 @@ export class StateManager {
    */
   private async moveTierToInfo(prefix: string): Promise<void> {
     const ns = this.adapter.namespace;
-    await moveDatapoints(
-      this.movePort(),
-      `${ns}.${prefix}.diag.tier`,
-      `${ns}.${prefix}.info.tier`,
-      errText,
-      async ids => {
+    const move = (): Promise<unknown> =>
+      moveDatapoints(this.movePort(), `${ns}.${prefix}.diag.tier`, `${ns}.${prefix}.info.tier`, errText, async ids => {
         for (const id of ids) {
           const local = id.slice(ns.length + 1);
           this.ensuredStates.delete(local);
@@ -772,8 +782,9 @@ export class StateManager {
           this.tierMoveStates.delete(id);
           await this.adapter.delForeignObjectAsync(id);
         }
-      },
-    );
+      });
+    // One datapoint, moved whole: a stop waits for it, and the next start takes up a move that never began
+    await this.objectWrites.run(move, undefined);
   }
 
   /**

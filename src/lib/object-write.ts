@@ -70,3 +70,45 @@ export async function extendIfChanged(
   await adapter.extendObject(id, patch);
   return true;
 }
+
+/**
+ * The object writes and deletes under way. js-controller goes on behind the object itself: a created state gets the
+ * value of its `def`, a deleted one loses its value and its rooms and functions (8.0.2 `adapter.ts`
+ * `_setObjectWithDefaultValue`, `extendObject`, `_delForeignObject`). A stop that calls back in between cuts that off,
+ * so `onUnload` waits for {@link settled} before its callback (fleet suite D4), and once stopping nothing new starts.
+ */
+export class ObjectWrites {
+  private readonly underWay = new Set<Promise<unknown>>();
+  private readonly isStopping: () => boolean;
+
+  /**
+   * @param isStopping Reads the adapter's `unloading` flag
+   */
+  constructor(isStopping: () => boolean) {
+    this.isStopping = isStopping;
+  }
+
+  /**
+   * Run one write, unless the instance is stopping.
+   *
+   * @param write The write, with the read it depends on
+   * @param skipped What the caller gets when nothing was written
+   */
+  async run<T>(write: () => Promise<T>, skipped: T): Promise<T> {
+    if (this.isStopping()) {
+      return skipped;
+    }
+    const running = write();
+    this.underWay.add(running);
+    try {
+      return await running;
+    } finally {
+      this.underWay.delete(running);
+    }
+  }
+
+  /** Resolves once every write under way has ended, also a failed one. */
+  async settled(): Promise<void> {
+    await Promise.allSettled([...this.underWay]);
+  }
+}
