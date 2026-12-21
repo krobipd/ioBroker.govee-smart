@@ -577,7 +577,7 @@ describe("CapabilityMapper", () => {
       expect(result).toHaveLength(1);
       expect(result[0].id).toBe("brightness");
       expect(result[0].type).toBe("number");
-      expect(result[0].role).toBe("level.brightness");
+      expect(result[0].role).toBe("level.dimmer");
       expect(result[0].min).toBe(0);
       expect(result[0].max).toBe(100);
     });
@@ -729,7 +729,7 @@ describe("CapabilityMapper", () => {
 
       const brightness = defs.find(d => d.id === "brightness")!;
       expect(brightness.type).toBe("number");
-      expect(brightness.role).toBe("level.brightness");
+      expect(brightness.role).toBe("level.dimmer");
       expect(brightness.min).toBe(0);
       expect(brightness.max).toBe(100);
 
@@ -1608,6 +1608,41 @@ describe("CapabilityMapper", () => {
       const brightness = states.find(s => s.id === "brightness");
       expect(brightness!.min).toBe(0);
       expect(brightness!.max).toBe(100);
+    });
+  });
+
+  describe("brightnessUnit quirk", () => {
+    // The H7131 night light: Govee declares range 1 to 100 and no unit
+    const withUnit = new DeviceRegistry({
+      data: {
+        devices: { H7131: { name: "Heater", type: "heater", status: "seed", quirks: { brightnessUnit: "%" } } },
+      },
+    });
+    const units = (sku: string, instance: string, unit?: string): (string | undefined)[] =>
+      applyQuirksToStatesRaw(
+        sku,
+        mapCapabilities([
+          {
+            type: "devices.capabilities.range",
+            instance,
+            parameters: { dataType: "INTEGER", unit, range: { min: 1, max: 100, precision: 1 } },
+          },
+        ]),
+        mockLog,
+        withUnit,
+      ).map(d => d.unit);
+
+    it("gives the unit to the brightness of the model that carries it, and to nothing else", () => {
+      expect(units("H7131", "brightness")).toEqual(["%"]);
+      expect(units("H7131", "volume")).toEqual([undefined]);
+    });
+
+    it("a range of 1 to 100 alone is no percentage: another model keeps its brightness without a unit", () => {
+      expect(units("H7124", "brightness")).toEqual([undefined]);
+    });
+
+    it("a unit Govee declares stays", () => {
+      expect(units("H7131", "brightness", "unit.kelvin")).toEqual(["K"]);
     });
   });
 

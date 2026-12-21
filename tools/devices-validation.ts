@@ -43,6 +43,7 @@ interface CatalogRules {
   segmentCount: { min: number; max: number };
   statusCmdVersions: Set<unknown>;
   platformTempUnits: Set<unknown>;
+  brightnessUnits: Set<unknown>;
   pushDecoders: Set<unknown>;
   sceneEncodings: Set<unknown>;
   overrideTargets: Map<string, Set<unknown>>;
@@ -147,6 +148,7 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
     },
     statusCmdVersions: new Set(list(schema, [...quirks, "statusCmdVersion"], "enum")),
     platformTempUnits: new Set(list(schema, [...quirks, "platformTempUnit"], "enum")),
+    brightnessUnits: new Set(list(schema, [...quirks, "brightnessUnit"], "enum")),
     pushDecoders: new Set(list(schema, [...quirks, "pushDecoder"], "enum")),
     sceneEncodings: new Set(list(schema, [...quirks, "sceneEncoding"], "enum")),
     overrideTargets: new Map(
@@ -227,6 +229,12 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
     issues.push({
       sku,
       msg: `'platformTempUnit' must be one of ${[...rules.platformTempUnits].join("/")} (got ${JSON.stringify(q.platformTempUnit)})`,
+    });
+  }
+  if (q.brightnessUnit !== undefined && !rules.brightnessUnits.has(q.brightnessUnit)) {
+    issues.push({
+      sku,
+      msg: `'brightnessUnit' must be one of ${[...rules.brightnessUnits].join("/")} (got ${JSON.stringify(q.brightnessUnit)})`,
     });
   }
   if (q.ignoredCloudCapabilities !== undefined) {

@@ -113,7 +113,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",
@@ -932,7 +932,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -1031,7 +1031,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -1130,7 +1130,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -1229,7 +1229,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -1328,7 +1328,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -1427,7 +1427,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -1526,7 +1526,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -1625,7 +1625,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -4967,7 +4967,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",
@@ -5894,7 +5894,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -5993,7 +5993,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6092,7 +6092,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6191,7 +6191,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6290,7 +6290,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6389,7 +6389,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6488,7 +6488,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6587,7 +6587,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6686,7 +6686,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6785,7 +6785,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6884,7 +6884,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -6983,7 +6983,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -7082,7 +7082,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -7181,7 +7181,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -7280,7 +7280,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -7765,7 +7765,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",
@@ -8449,7 +8449,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -8548,7 +8548,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -8647,7 +8647,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -8746,7 +8746,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -8845,7 +8845,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -8944,7 +8944,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -9043,7 +9043,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -9142,7 +9142,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -9241,7 +9241,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -9340,7 +9340,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 1,
@@ -9739,7 +9739,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",
@@ -10895,7 +10895,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -10994,7 +10994,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11093,7 +11093,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11192,7 +11192,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11291,7 +11291,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11390,7 +11390,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11489,7 +11489,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11588,7 +11588,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11687,7 +11687,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11786,7 +11786,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11885,7 +11885,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -11984,7 +11984,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -12083,7 +12083,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -12182,7 +12182,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -12281,7 +12281,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -12766,7 +12766,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",
@@ -13845,7 +13845,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -13944,7 +13944,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14043,7 +14043,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14142,7 +14142,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14241,7 +14241,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14340,7 +14340,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14439,7 +14439,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14538,7 +14538,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14637,7 +14637,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14736,7 +14736,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14835,7 +14835,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -14934,7 +14934,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -15033,7 +15033,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -15132,7 +15132,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -15231,7 +15231,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -15717,7 +15717,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",
@@ -16610,7 +16610,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -16709,7 +16709,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -16808,7 +16808,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -16907,7 +16907,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17006,7 +17006,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17105,7 +17105,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17204,7 +17204,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17303,7 +17303,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17402,7 +17402,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17501,7 +17501,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17600,7 +17600,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17699,7 +17699,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17798,7 +17798,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -17897,7 +17897,7 @@
         "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "min": 0,
@@ -20540,9 +20540,10 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
+      "unit": "%",
       "min": 1,
       "max": 100,
       "def": 1,
@@ -22349,7 +22350,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",
@@ -23769,7 +23770,7 @@
         "zh-cn": "亮度"
       },
       "type": "number",
-      "role": "level.brightness",
+      "role": "level.dimmer",
       "read": true,
       "write": true,
       "unit": "%",

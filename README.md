@@ -130,6 +130,8 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: the brightness of a light and of its segments uses the range Govee reports for that light, for example 1 to 100
 - Changed: scene, snapshot, music and mode lists are now text datapoints
 - Changed: each device shows its test status in info.tier; the separate diag folder is gone
+- Changed: every brightness in percent carries ioBroker's role for it, level.dimmer instead of level.brightness
+- Fixed: the night light brightness of the H7131 heater shows its unit, percent
 - Changed: a verification code stays in the settings after use; the adapter no longer clears the field and restarts itself
 - Changed: Govee's Cloud limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
 - Changed: needs js-controller 8.0.2 and Admin 8.3.27

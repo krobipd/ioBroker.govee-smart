@@ -1485,7 +1485,7 @@ export class StateManager {
           name: tNameWith("segmentBrightness", i),
           desc: tDesc("descSegmentBrightness"),
           type: "number",
-          role: "level.brightness",
+          role: "level.dimmer",
           read: true,
           write: true,
           min: segmentBrightness.min,

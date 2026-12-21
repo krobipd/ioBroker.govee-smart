@@ -19,7 +19,7 @@
  *  2. Boolean-Flag: per-SKU behaviour toggle (brokenPlatformApi, brokenBrokerCommands)
  *  3. Map-Override: per-operation routing/behaviour map (transportOverrides)
  *  4. Number-Override: API reports a wrong scalar (segmentCount, statusCmdVersion)
- *  5. Unit-Override: API reports a value in another unit (platformTempUnit)
+ *  5. Unit-Override: API reports a value in another unit (platformTempUnit) or names none (brightnessUnit)
  *  6. Capability-Ignore: API offers a capability the device never acts on (ignoredCloudCapabilities)
  *  7. Decoder-Select: which decoder reads the device's own status push (pushDecoder)
  *     or encodes its library scenes for the LAN (sceneEncoding)
@@ -79,6 +79,11 @@ export interface DeviceQuirks {
    * °C whatever the app shows (#18).
    */
   platformTempUnit?: "F";
+  /**
+   * The unit of `brightness` where Govee declares a range and no unit. Only for a model whose value is taken as a
+   * percentage — a range of 1 to 100 alone is no percentage. A unit Govee declares stays.
+   */
+  brightnessUnit?: "%";
   /**
    * Cloud capability instances Govee lists and acknowledges with "success"
    * that the device never acts on — no datapoint is offered for them, so a

@@ -227,7 +227,7 @@ export function getDefaultLanStates(): StateDefinition[] {
       name: tName("brightness"),
       desc: tDesc("descBrightness"),
       type: "number",
-      role: "level.brightness",
+      role: "level.dimmer",
       write: true,
       min: 0,
       max: 100,
@@ -391,7 +391,8 @@ function mapRange(cap: CloudCapability): StateDefinition[] {
       name: capabilityName(cap.instance),
       desc: capabilityDesc(cap.instance),
       type: "number",
-      role: isBrightness ? "level.brightness" : "level",
+      // ioBroker's role catalog: `level.dimmer` is a brightness in percent, `level.brightness` a luminance in lux
+      role: isBrightness ? "level.dimmer" : "level",
       write: true,
       // Only the limits Govee reported — an invented 0–100 on a range it did not
       // describe clamps a legitimate value in every UI (audit C-O1).
@@ -1391,7 +1392,7 @@ function mapMusicSetting(cap: CloudCapability): StateDefinition[] {
 
 /**
  * Apply device quirks to mapped state definitions.
- * Corrects wrong API data (e.g. color temperature range) for specific SKUs.
+ * Corrects wrong or missing API data (color temperature range, the unit of a brightness) for specific SKUs.
  *
  * @param sku Device model (e.g. "H60A1")
  * @param states State definitions to adjust
@@ -1404,7 +1405,13 @@ export function applyQuirksToStates(
   log: ioBroker.Logger,
   registry: DeviceRegistry,
 ): StateDefinition[] {
+  const brightnessUnit = registry.getQuirks(sku)?.brightnessUnit;
   for (const state of states) {
+    // Only where Govee names no unit; a unit it declares stays
+    if (state.id === "brightness" && brightnessUnit && !state.unit) {
+      state.unit = brightnessUnit;
+      log.debug(`Quirk applied for ${sku}: brightness unit ${brightnessUnit}`);
+    }
     if (state.id === "color_temperature") {
       const quirk = registry.getQuirks(sku)?.colorTempRange;
       if (!quirk) {

@@ -318,6 +318,14 @@ describe("devices.json — platformTempUnit (2.40.0, audit M18)", () => {
     expect(reg.getEntry("H7131")?.status).toBe("seed");
     expect(reg.getQuirks("H7131")?.platformTempUnit).toBe("F");
   });
+
+  it("exactly the H7131 takes its brightness as a percentage (accepted for that one datapoint, never by its range)", () => {
+    const { devices } = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "..", "devices.json"), "utf-8")) as {
+      devices: Record<string, { quirks?: { brightnessUnit?: string } }>;
+    };
+    expect(Object.keys(devices).filter(sku => devices[sku].quirks?.brightnessUnit)).toEqual(["H7131"]);
+    expect(devices.H7131.quirks?.brightnessUnit).toBe("%");
+  });
 });
 
 describe("devices.json — ignoredCloudCapabilities and the Bluetooth-only removal (2.40.0, audit C-O3, C15)", () => {

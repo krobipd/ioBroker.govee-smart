@@ -3249,7 +3249,8 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "platformTempUnit": "F",
+        "brightnessUnit": "%"
       }
     },
     "H7132": {

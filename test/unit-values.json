@@ -167,6 +167,12 @@
     "unit": "°F",
     "file": "test/fixtures/inventory/govee-h7130-state.json"
   },
+  "devices.h7131-0012.control.brightness": {
+    "id": "devices.h7131-0012.control.brightness",
+    "recorded": 11,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h7131-state.json"
+  },
   "devices.h7131-0012.control.target_temperature": {
     "id": "devices.h7131-0012.control.target_temperature",
     "recorded": 79,

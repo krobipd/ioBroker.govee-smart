@@ -70,6 +70,7 @@ Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese ne
 | `segmentCount: 1..56`                               | Die Cloud meldet mehr Segmente als der Streifen hat, und das Gerät korrigiert sich nicht selbst per Status-Push                       |
 | `statusCmdVersion: 1 \| 2`                          | Die Statusanfrage über das Konto braucht eine andere Protokoll-Version (H6121: 1)                                                     |
 | `platformTempUnit: "F"`                             | `/device/state` meldet die Temperatur in °F statt °C                                                                                  |
+| `brightnessUnit: "%"`                               | Govee nennt zur Helligkeit keine Einheit, der Wert ist eine Prozentangabe (z.B. Nachtlicht des H7131)                                 |
 | `ignoredCloudCapabilities: ["<instance>", …]`       | Govee bestätigt einen Befehl mit „success“, das Gerät tut nichts (z.B. H1250, H8120)                                                  |
 | `pushDecoder: "h7127-purifier" \| "h1741-battery"`  | Welcher Decoder den eigenen Status-Push des Geräts in Datenpunkte liest (H7127, H1741)                                                |
 | `brokenBrokerCommands: true`                        | Das Modell führt Lichtbefehle über den Govee-Account nicht aus — sie gehen über LAN, sonst über die API (heute trägt es kein Eintrag) |

@@ -21,6 +21,7 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   transportOverrides: true,
   statusCmdVersion: true,
   platformTempUnit: true,
+  brightnessUnit: true,
   ignoredCloudCapabilities: true,
   pushDecoder: true,
   sceneEncoding: true,
