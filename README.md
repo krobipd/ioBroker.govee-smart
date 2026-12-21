@@ -59,8 +59,8 @@ For details and how to disable it, see the [Sentry plugin documentation](https:/
 ## Requirements
 
 - Node.js >= 22
-- ioBroker js-controller >= 7.2.5
-- ioBroker Admin >= 8.3.15
+- ioBroker js-controller >= 8.0.2
+- ioBroker Admin >= 8.3.27
 - A Govee account and at least one Govee WiFi device. LAN control needs a light with LAN mode enabled in the Govee Home app — see Govee's [LAN-supported device list](https://app-h5.govee.com/user-manual/wlan-guide).
 
 ---
@@ -132,7 +132,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: each device shows its test status in info.tier; the separate diag folder is gone
 - Changed: a verification code stays in the settings after use; the adapter no longer clears the field and restarts itself
 - Changed: Govee's Cloud limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
-- Changed: needs js-controller 7.2.5 and Admin 8.3.15
+- Changed: needs js-controller 8.0.2 and Admin 8.3.27
 - New: every device shows as a card in the admin's device manager, with its connection ways LAN, Govee account and API
 - New: add a light by its IP address, and change a light's address on its card
 - New: setting "Find lights": network search and entered addresses, only the network search, or only entered addresses
