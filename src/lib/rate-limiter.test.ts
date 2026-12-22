@@ -1,7 +1,7 @@
 import type { ApiLimit, Counterpart } from "./api-limits";
 import { currentBooking } from "./call-booking";
 import { ACCOUNT_LIST_LANE, MAX_QUEUE_LENGTH, RateLimiter, applianceBudget, type CallLane } from "./rate-limiter";
-import { CLOUD_LIMITS, type CloudLimits } from "./timing-constants";
+import { CLOUD_LIMITS, HTTP_TIMEOUT_MS, type CloudLimits } from "./timing-constants";
 import type { GoveeDevice, TimerAdapter } from "./types";
 import { mockLog } from "../../test/test-helpers";
 
@@ -411,7 +411,7 @@ describe("RateLimiter — every window outlives a restart (the fleet's `a restar
     const { rl, clock } = bench(limitsOf(100, 10));
     const now = clock.now();
     rl.remember({
-      "test day|0|account": { seconds: 86_400, ends: [now - 86_400_000, now - 1000, now + 5000] },
+      "test day|0|account": { seconds: 86_400, ends: [now - 86_400_000, now - 1000, now + HTTP_TIMEOUT_MS + 1] },
       "test list|0|account": { seconds: 60, ends: [now - 60_000, now - 59_999] },
     });
     expect(rl.getUsageSnapshot().usedToday).toBe(1);
@@ -431,11 +431,11 @@ describe("RateLimiter — every window outlives a restart (the fleet's `a restar
     expect(await second.rl.tryExecute(() => Promise.resolve(), ACCOUNT_LIST_LANE, 0, budget)).toBe(false);
   });
 
-  it("an open call at the stop counts as ending then", () => {
+  it("an open call at the stop counts as ending at the latest moment it can", () => {
     const { rl, clock } = bench(limitsOf(100, 100));
     void rl.tryExecute(() => new Promise<void>(() => {}));
     clock.advance(5000);
-    expect(rl.memory()["test day|0|account"]).toEqual({ seconds: 86_400, ends: [clock.now()] });
+    expect(rl.memory()["test day|0|account"]).toEqual({ seconds: 86_400, ends: [clock.now() + HTTP_TIMEOUT_MS] });
   });
 });
 

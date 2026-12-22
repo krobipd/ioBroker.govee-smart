@@ -2,6 +2,7 @@
 // 170/171): a call holds its slot from the moment it is let through until `seconds · 1000` after it settled — the server
 // counts it at the latest when it answers, and a call without an answer from its send. A window is half open: a slot is
 // free again exactly `seconds · 1000` after its call settled. No calendar resets: every window slides.
+import { HTTP_TIMEOUT_MS } from "./timing-constants";
 
 /** One call's slot in one lane. */
 export interface Slot {
@@ -110,16 +111,17 @@ export class SlotLanes {
   }
 
   /**
-   * Every lane still held, with its window length and the settle times of its slots — an open one as `now`: what the
-   * next process of this instance must know. A restart within a window would otherwise hand the counterpart the window
-   * a second time (the fleet's suite `a restart right after the start`).
+   * Every lane still held, with its window length and the settle times of its slots: what the next process of this
+   * instance must know. A restart within a window would otherwise hand the counterpart the window a second time (the
+   * fleet's suite `a restart right after the start`). An open call has its request still on the way: the answer, and
+   * with it the counterpart's count, comes after this moment — so it is handed on with the latest moment it can end.
    *
    * @param now Current time (ms)
    */
   dump(now: number): LaneMemory {
     const memory: LaneMemory = {};
     for (const [key, seconds] of [...this.seconds]) {
-      const ends = this.held(key, seconds, now).map(s => s.end ?? now);
+      const ends = this.held(key, seconds, now).map(s => s.end ?? now + HTTP_TIMEOUT_MS);
       if (ends.length > 0) {
         memory[key] = { seconds, ends };
       }
@@ -128,8 +130,9 @@ export class SlotLanes {
   }
 
   /**
-   * Lay in what an earlier process of this instance held: every settle time still inside its window. A time after
-   * `now` (a clock set back since) is not taken — it would hold the window longer than its length.
+   * Lay in what an earlier process of this instance held: every settle time still inside its window, also one of a
+   * call that was open then ({@link dump}). A time later than such a call can end (a clock set back since) is not
+   * taken — it would hold the window longer than its length.
    *
    * @param memory What {@link dump} returned there
    * @param now Current time (ms)
@@ -137,7 +140,7 @@ export class SlotLanes {
   load(memory: LaneMemory, now: number): void {
     for (const [key, { seconds, ends }] of Object.entries(memory)) {
       for (const end of ends) {
-        if (end <= now && now - end < seconds * 1000) {
+        if (end <= now + HTTP_TIMEOUT_MS && now - end < seconds * 1000) {
           this.take(key, seconds).end = end;
         }
       }

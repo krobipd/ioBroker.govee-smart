@@ -3,6 +3,7 @@ import { CallGate } from "./call-gate";
 import type { Counterpart } from "./api-limits";
 import type * as httpClient from "./http-client";
 import { HttpError, httpsRequest } from "./http-client";
+import { HTTP_TIMEOUT_MS } from "./timing-constants";
 
 vi.mock("./http-client", async importOriginal => ({
   ...(await importOriginal<typeof httpClient>()),
@@ -225,6 +226,36 @@ describe("CallGate — requests: every counterpart they belong to, held until th
     after.gate.remember(memory);
     await lookup(after.gate);
     expect(after.waited).toEqual([50_000]);
+  });
+
+  // the account's library calls were on their way when the host stopped the instance; their answers came up to 25 ms after
+  // the windows were handed on, and the next process asked again a minute after the stop instead of a minute after the
+  // answers: eight calls within 60 s at a lowered maximum of four (inventory press, installation 26, CI 51066984964)
+  it("a restart while calls are open: the next process counts their answers, which come after the hand-over", async () => {
+    const before = waitingGate();
+    const request = vi.mocked(httpsRequest);
+    request.mockReset();
+    const answers: Array<() => void> = [];
+    request.mockImplementation(
+      () => new Promise(resolve => answers.push(() => resolve({ value: null, statusCode: 200 }))),
+    );
+    const lookup = (gate: CallGate): Promise<unknown> =>
+      gate.https()({ method: "GET", url: "https://itunes.apple.com/lookup", headers: {} });
+    const open = [lookup(before.gate), lookup(before.gate)]; // the App Store lookup: 2 per 60 s
+    await flush();
+    before.gate.close();
+    const memory = before.gate.memory();
+    before.c.advance(25);
+    answers.forEach(answer => answer());
+    await Promise.all(open);
+    const answered = before.c.now();
+    request.mockResolvedValue({ value: null, statusCode: 200 });
+    const after = waitingGate();
+    after.c.advance(4000); // the new process is up four seconds later
+    after.gate.remember(memory);
+    await lookup(after.gate);
+    expect(after.c.now() - answered).toBeGreaterThanOrEqual(60_000);
+    expect(after.waited).toEqual([HTTP_TIMEOUT_MS + 56_000]);
   });
 
   it("after a 429 lets no call reach that host before its Retry-After ran out — answered 429 here", async () => {

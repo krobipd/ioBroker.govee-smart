@@ -1,4 +1,5 @@
 import { SlotLanes, isStamp, readLaneMemory } from "./call-window";
+import { HTTP_TIMEOUT_MS } from "./timing-constants";
 
 describe("SlotLanes — a call holds its slot until the window's length after it ended", () => {
   it("fits while fewer than max slots are held, and names the wait once full", () => {
@@ -60,14 +61,14 @@ describe("SlotLanes — a call holds its slot until the window's length after it
 });
 
 describe("SlotLanes — what a restart carries over", () => {
-  it("hands over every held lane with its window and its ends — an open slot as now", () => {
+  it("hands over every held lane with its window and its ends — an open slot at the latest moment it can end", () => {
     const lanes = new SlotLanes();
     lanes.take("day", 86_400).end = 100;
     lanes.take("day", 86_400);
     lanes.take("minute", 60).end = 450;
     lanes.take("minute", 60).end = -100_000; // slid out
     expect(lanes.dump(500)).toEqual({
-      day: { seconds: 86_400, ends: [100, 500] },
+      day: { seconds: 86_400, ends: [100, 500 + HTTP_TIMEOUT_MS] },
       minute: { seconds: 60, ends: [450] },
     });
   });
@@ -78,11 +79,11 @@ describe("SlotLanes — what a restart carries over", () => {
     expect(lanes.dump(60_000)).toEqual({});
   });
 
-  it("lays in what lies inside each window — not what slid out, not what lies after now", () => {
+  it("lays in what lies inside each window — not what slid out, not what a clock set back left behind", () => {
     const next = new SlotLanes();
     next.load(
       {
-        day: { seconds: 86_400, ends: [100, 500, 900] },
+        day: { seconds: 86_400, ends: [100, 500, 601 + HTTP_TIMEOUT_MS] },
         minute: { seconds: 60, ends: [-60_000, -59_000] },
       },
       600,
@@ -94,6 +95,14 @@ describe("SlotLanes — what a restart carries over", () => {
       day: { seconds: 86_400, ends: [100, 500] },
       minute: { seconds: 60, ends: [-59_000] },
     });
+  });
+
+  it("holds a call that was open at the stop until its window ran out after the latest moment it can end", () => {
+    const first = new SlotLanes();
+    first.take("minute", 60);
+    const next = new SlotLanes();
+    next.load(first.dump(1000), 1000); // a process of the same host that starts at once
+    expect(next.waitMs("minute", 1, 60, 1000)).toBe(HTTP_TIMEOUT_MS + 60_000);
   });
 
   it("reads a memory from the file only where it has the shape: a positive window and stamps", () => {

@@ -183,6 +183,14 @@ export const LAN_CAPABLE_MEMORY_MS = 7 * 24 * 60 * 60 * 1000;
  */
 export const LIBRARY_RECHECK_MS = 7 * 24 * 60 * 60 * 1000;
 
+// === HTTP ===
+
+/**
+ * How long an HTTPS request waits on a silent connection before it fails (15 s) — so also the longest a request that is
+ * open when the instance stops can stay open: what the next process counts it until (call-window.ts).
+ */
+export const HTTP_TIMEOUT_MS = 15_000;
+
 // === Adapter lifecycle ===
 
 /** Hard timeout for cloud initialisation (60 s). */

@@ -1,6 +1,7 @@
 import type * as http from "node:http";
 import * as https from "node:https";
 import { currentBooking, isNeverSent } from "./call-booking";
+import { HTTP_TIMEOUT_MS } from "./timing-constants";
 import { errText } from "./types";
 
 /**
@@ -37,7 +38,7 @@ export interface HttpRequestOptions {
   headers: Record<string, string>;
   /** Request body (POST only, will be JSON-serialized) */
   body?: unknown;
-  /** Timeout in milliseconds (default 15000; the tests shorten it to reach the timeout path) */
+  /** Timeout in milliseconds (default {@link HTTP_TIMEOUT_MS}; the tests shorten it to reach the timeout path) */
   timeout?: number;
   /** The address the connection leaves from — the chosen network address (`native.bind`); absent = any address */
   localAddress?: string;
@@ -152,7 +153,7 @@ export function httpsRequest<T>(
             }
           : {}),
       },
-      timeout: options.timeout ?? 15_000,
+      timeout: options.timeout ?? HTTP_TIMEOUT_MS,
       agent: transport.agent,
     };
     // Non-default ports only ever appear in tests today, but dropping u.port
@@ -224,7 +225,7 @@ export function httpsRequest<T>(
     // just "Timeout" without context → the stack trace was the only source of
     // info, and that is dev-speak.
     req.on("timeout", () => {
-      const ms = reqOptions.timeout ?? 15_000;
+      const ms = reqOptions.timeout ?? HTTP_TIMEOUT_MS;
       const method = options.method ?? "GET";
       // The code is what classifyError reads — the text is for the reader only.
       req.destroy(
