@@ -151,7 +151,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: the log no longer asks for a diagnostics report for a group of the Govee app
 - Fixed: a group of the Govee app also shows a member as unreachable that went offline without anyone reporting it
 
-### 3.2.1 (2026-10-15)
+### 3.2.1 (2026-10-15) — stable
 
 - Fixed: the H1771 table lamp no longer offers a DreamView switch that Govee refuses for this model
 
