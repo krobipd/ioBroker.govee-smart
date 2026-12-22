@@ -44,7 +44,7 @@ function makeAdapter(devices: GoveeDevice[]): {
     stateManager: {
       devicePrefix: (d: GoveeDevice) => `devices.${d.sku.toLowerCase()}`,
       // The manual-segment update rebuilds the segment tree with the flags it just set.
-      createSegmentStates: (device: GoveeDevice) => {
+      rebuildSegments: (device: GoveeDevice) => {
         applied.push({ device, mode: device.manualMode === true, indices: device.manualSegments });
         return Promise.resolve();
       },

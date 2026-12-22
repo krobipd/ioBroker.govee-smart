@@ -126,7 +126,7 @@ function makeRig(devices: GoveeDevice[], opts: { refreshChanged?: boolean; refre
       devicePrefix: (d: GoveeDevice) =>
         d.sku === "BaseGroup" ? `groups.basegroup_${d.deviceId}` : `devices.${d.sku.toLowerCase()}_0011`,
       // The manual-segment update rebuilds the segment tree with the flags it just set.
-      createSegmentStates: (d: GoveeDevice) => {
+      rebuildSegments: (d: GoveeDevice) => {
         manualApplied.push({ mode: d.manualMode === true, indices: d.manualSegments });
         return Promise.resolve();
       },

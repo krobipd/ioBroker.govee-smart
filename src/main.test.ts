@@ -2408,6 +2408,7 @@ describe("GoveeAdapter — manual segments + manual sync", () => {
     const { adapter } = await setupReady();
     const i = internalOf(adapter);
     const device = makeDevice({ segmentCount: 6 });
+    (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6172_aabbccddee11", device);
     await applyManualSegments(i.handlerHost, device, true, [0, 1, 4]);
     expect(device.manualMode).toBe(true);
     expect(device.manualSegments).toEqual([0, 1, 4]);
@@ -2423,6 +2424,7 @@ describe("GoveeAdapter — manual segments + manual sync", () => {
     const { adapter } = await setupReady();
     const i = internalOf(adapter);
     const device = makeDevice({ segmentCount: 3, manualMode: true, manualSegments: [0, 2] });
+    (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6172_aabbccddee11", device);
     await applyManualSegments(i.handlerHost, device, false);
     expect(device.manualMode).toBe(false);
     expect(device.manualSegments).toBeUndefined();
@@ -3604,6 +3606,49 @@ describe("GoveeAdapter — callback wiring", () => {
     const prefix = i.stateManager!.devicePrefix(device);
     expect(i.objects.has(`${prefix}.segments.2`)).toBe(true);
     expect(i.objects.has(`${prefix}.segments.3`)).toBe(false);
+  });
+
+  // The upgrade suite on a slow machine (2026-12-22): the light's report came while the start still built its tree with
+  // the count Govee's device list gives. The rebuild ran beside that build, both wrote the same objects, and the older
+  // one's cleanup removed the segment the newer one had just created.
+  it.each([
+    [
+      "a reported segment count",
+      (i: ReturnType<typeof internalOf>, device: GoveeDevice): Promise<void> => {
+        device.segmentCount = 3;
+        (i.deviceManager as unknown as { onSegmentCountChanged: (d: GoveeDevice) => void }).onSegmentCountChanged(
+          device,
+        );
+        return Promise.resolve();
+      },
+    ],
+    [
+      "a manual segment list",
+      (i: ReturnType<typeof internalOf>, device: GoveeDevice): Promise<void> =>
+        applyManualSegments(i as never, device, true, [0, 1, 2]),
+    ],
+  ])("%s waits for the build of the same device that is still running", async (_name, change) => {
+    const { adapter } = await fullSetup();
+    const i = internalOf(adapter);
+    const device = makeDevice({ lanIp: "10.0.0.5", segmentCount: 2 });
+    (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6172_aabbccddee11", device);
+    const sm = i.stateManager as unknown as StateManager;
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => {
+      release = resolve;
+    });
+    const running = sm.runDeviceBuild(device, async () => {
+      await gate;
+      await sm.createSegmentStates(device, 2);
+    });
+    const changed = change(i, device);
+    await settle(5);
+    const prefix = sm.devicePrefix(device);
+    expect(i.objects.has(`${prefix}.segments.0`), "nothing is written beside the running build").toBe(false);
+    release();
+    await Promise.all([running, changed]);
+    await settle(5);
+    expect(i.objects.has(`${prefix}.segments.2`), "the newer build's segment stays").toBe(true);
   });
 
   it("the stale-device cleanup timer really reaps — object tree cleanup runs with the live list", async () => {

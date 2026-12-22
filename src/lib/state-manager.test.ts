@@ -700,6 +700,23 @@ describe("StateManager", () => {
       expect(under(objects, prefix)).toEqual([]);
     });
 
+    it("rebuildSegments asks for the count when its turn comes, not when it is queued", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      let release!: () => void;
+      const gate = new Promise<void>(resolve => {
+        release = resolve;
+      });
+      const running = sm.runDeviceBuild(device, () => gate);
+      let count = 2;
+      const rebuilt = sm.rebuildSegments(device, () => count);
+      count = 3;
+      release();
+      await Promise.all([running, rebuilt]);
+      expect(objects.has(`${sm.devicePrefix(device)}.segments.2`)).toBe(true);
+    });
+
     it("skips a build whose turn comes after the device left the device map", async () => {
       const { adapter, objects } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);

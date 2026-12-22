@@ -868,9 +868,12 @@ class GoveeAdapter extends utils.Adapter {
       if (!this.stateManager || !this.deviceManager) {
         return;
       }
-      this.stateManager.createSegmentStates(device, this.deviceManager.syncSegmentCount(device)).catch(e => {
-        this.log.warn(`Failed to rebuild segment tree for ${deviceLabel(device)} after count change: ${errText(e)}`);
-      });
+      const deviceManager = this.deviceManager;
+      this.stateManager
+        .rebuildSegments(device, () => deviceManager.syncSegmentCount(device))
+        .catch(e => {
+          this.log.warn(`Failed to rebuild segment tree for ${deviceLabel(device)} after count change: ${errText(e)}`);
+        });
     };
 
     // Log startup with configured channels

@@ -293,31 +293,38 @@ interface SegmentEcho {
  * exist: the wizard sends `segmentBatch` over indices 0..SEGMENT_HARD_MAX so
  * the strip reveals its real length, and a stale packet can carry indices above
  * it — a write there is js-controller's "has no existing object" warning per
- * index (e.g. segments.51..55 on a 19-segment strip). A report carries every
- * segment each time, so only a value that differs is written.
+ * index (e.g. segments.51..55 on a 19-segment strip). For the same reason it
+ * waits for a build of the device that is running: the count is known before
+ * the build has created the segment. A report carries every segment each time,
+ * so only a value that differs is written.
  *
  * @param adapter Adapter surface
  * @param device The device that echoed
  * @param echoes Its segment values
  */
 function writeSegmentEcho(adapter: DeviceEventsAdapter, device: GoveeDevice, echoes: readonly SegmentEcho[]): void {
-  const prefix = adapter.stateManager!.devicePrefix(device);
-  const cap = physicalSegmentCap(device, adapter.deviceRegistry);
-  for (const echo of echoes) {
-    if (cap === 0 || echo.index >= cap) {
-      continue;
+  const sm = adapter.stateManager!;
+  const logFailure = logRejected(adapter.log, "best-effort write");
+  sm.runDeviceBuild(device, async () => {
+    const prefix = sm.devicePrefix(device);
+    const cap = physicalSegmentCap(device, adapter.deviceRegistry);
+    const writes: Promise<unknown>[] = [];
+    const write = (id: string, val: string | number): void => {
+      writes.push(adapter.setStateChanged(id, { val, ack: true }).catch(logFailure));
+    };
+    for (const echo of echoes) {
+      if (cap === 0 || echo.index >= cap) {
+        continue;
+      }
+      if (echo.color !== undefined) {
+        write(`${prefix}.segments.${echo.index}.color`, echo.color);
+      }
+      if (echo.brightness !== undefined) {
+        write(`${prefix}.segments.${echo.index}.brightness`, echo.brightness);
+      }
     }
-    if (echo.color !== undefined) {
-      adapter
-        .setStateChanged(`${prefix}.segments.${echo.index}.color`, { val: echo.color, ack: true })
-        .catch(logRejected(adapter.log, "best-effort write"));
-    }
-    if (echo.brightness !== undefined) {
-      adapter
-        .setStateChanged(`${prefix}.segments.${echo.index}.brightness`, { val: echo.brightness, ack: true })
-        .catch(logRejected(adapter.log, "best-effort write"));
-    }
-  }
+    await Promise.all(writes);
+  }).catch(logFailure);
 }
 
 /**

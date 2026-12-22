@@ -319,7 +319,7 @@ export async function applyManualSegments(
   // Both exist: the router and the wizard run only after the start has built them.
   device.manualMode = mode;
   device.manualSegments = mode && Array.isArray(indices) && indices.length > 0 ? indices.slice() : undefined;
-  await adapter.stateManager!.createSegmentStates(device, adapter.deviceManager!.syncSegmentCount(device));
+  await adapter.stateManager!.rebuildSegments(device, () => adapter.deviceManager!.syncSegmentCount(device));
   adapter.deviceManager!.persistDeviceToCache(device);
 }
 

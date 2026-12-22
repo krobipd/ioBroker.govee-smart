@@ -1371,6 +1371,19 @@ export class StateManager {
   }
 
   /**
+   * Rebuild a device's segments because their number or the user's manual list changed. In the device's build chain
+   * ({@link runDeviceBuild}): beside a running build both wrote the same objects, and the older one's cleanup removed
+   * the segment the newer one had just created (upgrade suite, 2026-12-22). {@link createSegmentStates} itself is the
+   * step a running build calls.
+   *
+   * @param device Govee device
+   * @param segmentCount Settled segment count, asked when the build's turn comes
+   */
+  rebuildSegments(device: GoveeDevice, segmentCount: () => number): Promise<void> {
+    return this.runDeviceBuild(device, () => this.createSegmentStates(device, segmentCount()));
+  }
+
+  /**
    * Create segment channel with per-segment color + brightness states.
    *
    * The count is settled by the caller (`DeviceManager.syncSegmentCount`) —

@@ -411,7 +411,10 @@ describe("onGroupMembersReady (phase 3)", () => {
 });
 
 describe("segment echo — one writer for a batch command and an AA A5 push", () => {
-  function echoRig(): { adapter: Parameters<typeof onSegmentBatchEcho>[0]; writes: string[] } {
+  function echoRig(held?: Array<() => Promise<void>>): {
+    adapter: Parameters<typeof onSegmentBatchEcho>[0];
+    writes: string[];
+  } {
     const writes: string[] = [];
     const stored = new Map<string, unknown>();
     const write = (id: string, val: unknown): void => {
@@ -422,7 +425,16 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
       log: mockLog,
       namespace: "govee-smart.0",
       deviceManager: null,
-      stateManager: { devicePrefix: () => "devices.h6199-0011" } as never,
+      stateManager: {
+        devicePrefix: () => "devices.h6199-0011",
+        runDeviceBuild: (_d: GoveeDevice, build: () => Promise<void>) => {
+          if (held) {
+            held.push(build);
+            return Promise.resolve();
+          }
+          return build();
+        },
+      } as never,
       localSnapshots: null,
       deviceRegistry: new DeviceRegistry({ data: { devices: {} } }),
       statesReady: true,
@@ -482,6 +494,19 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
     onSegmentBatchEcho(adapter, device, { segments: [0], brightness: 55 });
     onSegmentBatchEcho(adapter, device, { segments: [1], color: 0x0000ff });
     expect(writes).toEqual(["0.brightness=55", "1.color=#0000ff"]);
+  });
+
+  it("an echo waits for the build of its device — a segment the build has yet to create gets its value after it", async () => {
+    const held: Array<() => Promise<void>> = [];
+    const { adapter, writes } = echoRig(held);
+    onMqttSegmentEcho(adapter, createTestDevice({ sku: "H6199", segmentCount: 2 }), [
+      { index: 1, r: 0, g: 255, b: 0, brightness: 7 },
+    ]);
+    expect(writes).toEqual([]);
+    for (const build of held) {
+      await build();
+    }
+    expect(writes).toEqual(["1.color=#00ff00", "1.brightness=7"]);
   });
 
   it("an unknown strip length drops every index", () => {
