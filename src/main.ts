@@ -431,9 +431,11 @@ class GoveeAdapter extends utils.Adapter {
     method("readFileAsync", (meta: string, name: string) => this.readFileAsync(meta, name));
     method("delFileAsync", (meta: string, name: string) => this.delFileAsync(meta, name));
     method("readDirAsync", (meta: string, path: string) => this.readDirAsync(meta, path));
-    method("delObjectAsync", (id: string, options?: { recursive?: boolean }) =>
-      this.objectWrites.run(() => this.delObjectAsync(id, options), undefined),
-    );
+    // the port the fleet's removal (object-removal.ts) and the old snapshot store delete through; a stop waits for it
+    const delObjectAsync = (id: string, options?: { recursive?: boolean }): Promise<void> => {
+      return this.objectWrites.run(() => this.delObjectAsync(id, options), undefined);
+    };
+    method("delObjectAsync", delObjectAsync);
     // what the fleet's removal (object-removal.ts) reads besides: the objects below an id, and the recording instances
     method("getObjectListAsync", (params: { startkey: string; endkey: string }) => this.getObjectListAsync(params));
     method("sendToAsync", (instance: string, command: string, message: unknown, options: { timeout: number }) =>
