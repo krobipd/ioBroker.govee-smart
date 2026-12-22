@@ -197,6 +197,18 @@
     "unit": "%",
     "file": "test/fixtures/inventory/govee-cloud.json"
   },
+  "devices.h66a1-0014.segments.*.brightness": {
+    "id": "devices.h66a1-0014.segments.0.brightness",
+    "recorded": 70,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h66a0-status.json",
+    "encoded": {
+      "field": ["op", "command", 1],
+      "encoding": "base64",
+      "offset": 3,
+      "bytes": 1
+    }
+  },
   "devices.h7121-0009.sensor.filter_life_time": {
     "id": "devices.h7121-0009.sensor.filter_life_time",
     "recorded": 71,

@@ -430,16 +430,26 @@ function stateFor(device) {
 }
 
 /**
- * What four lights reported themselves over the account, each a recorded report: `op.command` carries the brightness and
- * colour of every segment (frames `aa a5`). The broker sends only the frames, not `state`: the values under `control`
- * come from the Cloud answer, which was recorded at another moment than the report. Two reports change the tree Govee's
- * device list gives: the H1310 has a ninth segment, the H607C has 13 instead of 15.
+ * What the lights report themselves over the account: `op.command` carries the brightness and colour of every segment
+ * (frames `aa a5`). Four are recorded reports of the light itself. The H66A1's frames are those of a H66A0, the model
+ * Govee's app treats as the same one (goodsType 327, 14 segments): no recording of a H66A1 showing a colour exists.
+ * The broker sends only the frames, not `state`: the values under `control` come from the Cloud answer, which was
+ * recorded at another moment than the report. Two reports change the tree Govee's device list gives: the H1310 has a
+ * ninth segment, the H607C has 13 instead of 15.
+ *
+ * @type {{ cmd: string, sku: string, device: string, state?: object, op: { command: string[] } }[]}
  */
 const REPORTS = [
   require("./fixtures/inventory/govee-h1310-status.json"),
   require("./fixtures/inventory/govee-h6199-status.json"),
   require("./fixtures/inventory/govee-h61a8-status.json"),
   require("./fixtures/inventory/govee-h607c-status.json"),
+  {
+    ...require("./fixtures/inventory/govee-h66a0-status.json"),
+    sku: "H66A1",
+    device: "AA:BB:CC:DD:EE:FF:00:14",
+    cmd: "status",
+  },
 ];
 
 /** Segment brightnesses that stand once every report has arrived: the first and the last segment of each light. */
@@ -452,6 +462,8 @@ const REPORTED_SEGMENTS = {
   "devices.h61a8-000f.segments.14.brightness": 100,
   "devices.h607c-0015.segments.0.brightness": 100,
   "devices.h607c-0015.segments.12.brightness": 100,
+  "devices.h66a1-0014.segments.0.brightness": 70,
+  "devices.h66a1-0014.segments.13.brightness": 100,
 };
 
 /**
@@ -796,29 +808,59 @@ function makeFixtureTls() {
   };
 }
 
+/** While it exists, every connection that listens on the account topic gets the lights' own reports, once per content. */
+const REPORT_FLAG = path.join(RESOURCE_DIR, "report");
+
+/** Ask for the reports of every light (REPORTS) — each call is a new request. */
+function askForReports() {
+  fs.writeFileSync(REPORT_FLAG, String(process.hrtime.bigint()));
+}
+
+/**
+ * Send the lights' own reports over one connection whenever a feed asked for them. The connection looks for the request
+ * itself: nothing lives longer than it, so no suite leaves the next one a listener.
+ *
+ * @param {import("node:tls").TLSSocket} socket the connection that subscribed to the account topic
+ * @param {(packet: object) => unknown} send writes one MQTT packet to it
+ */
+function sendReportsOnRequest(socket, send) {
+  let answered = "";
+  const look = setInterval(() => {
+    const request = fs.existsSync(REPORT_FLAG) ? fs.readFileSync(REPORT_FLAG, "utf8") : "";
+    if (request === "" || request === answered) {
+      return;
+    }
+    answered = request;
+    for (const { state, ...frames } of REPORTS) {
+      if (!isDropped(frames.device)) {
+        const payload = JSON.stringify(frames);
+        send({ cmd: "publish", topic: ACCOUNT_TOPIC, payload, qos: 0, dup: false, retain: false });
+      }
+    }
+  }, 200);
+  socket.on("close", () => clearInterval(look));
+}
+
 /**
  * The fixture broker for both MQTT counterparts: it accepts every login, grants every subscription and takes every
- * publish. A device report goes out only when a feed asks for it (`report`), never as the answer to a command — a command
- * over it stays unconfirmed (K18).
+ * publish. A device report goes out only when a feed asks for it (`askForReports`), never as the answer to a command — a
+ * command over it stays unconfirmed (K18).
  *
- * @returns {Promise<{ report: () => void }>} `report` sends every light's own report to whoever listens on the account topic
+ * @returns {Promise<void>} once it listens
  */
 function startFakeBroker() {
   const mqttPacket = require("mqtt-packet");
-  /** @type {Set<(packet: any) => unknown>} the connections that listen on the account topic */
-  const listeners = new Set();
   const server = tls.createServer({ key: FIXTURE_TLS.serverKey, cert: FIXTURE_TLS.serverCert }, socket => {
     socket.on("error", () => socket.destroy());
     const parser = mqttPacket.parser({ protocolVersion: 4 });
     const send = packet => socket.writable && socket.write(mqttPacket.generate(packet));
-    socket.on("close", () => listeners.delete(send));
     parser.on("packet", packet => {
       if (packet.cmd === "connect") {
         send({ cmd: "connack", returnCode: 0, sessionPresent: false });
       } else if (packet.cmd === "subscribe") {
         send({ cmd: "suback", messageId: packet.messageId, granted: packet.subscriptions.map(s => s.qos) });
         if (packet.subscriptions.some(s => s.topic === ACCOUNT_TOPIC)) {
-          listeners.add(send);
+          sendReportsOnRequest(socket, send);
         }
       } else if (packet.cmd === "unsubscribe") {
         send({ cmd: "unsuback", messageId: packet.messageId });
@@ -833,24 +875,7 @@ function startFakeBroker() {
     parser.on("error", () => socket.destroy());
     socket.on("data", chunk => parser.parse(chunk));
   });
-  const report = () => {
-    for (const { state, ...frames } of REPORTS) {
-      if (isDropped(frames.device)) {
-        continue;
-      }
-      for (const send of listeners) {
-        send({
-          cmd: "publish",
-          topic: ACCOUNT_TOPIC,
-          payload: JSON.stringify(frames),
-          qos: 0,
-          dup: false,
-          retain: false,
-        });
-      }
-    }
-  };
-  return new Promise(resolve => server.listen(FIXTURE_MQTT_PORT, "127.0.0.1", () => resolve({ report })));
+  return new Promise(resolve => server.listen(FIXTURE_MQTT_PORT, "127.0.0.1", () => resolve(undefined)));
 }
 
 /**
@@ -869,7 +894,7 @@ const FIXTURE_SERVERS = Promise.all([startFakeCloud(), startFakeLanDevice(), sta
  * @param {import("@iobroker/testing").IntegrationTestHarness} harness
  */
 async function feedFixtures(harness) {
-  const [, lan, broker] = await FIXTURE_SERVERS;
+  const [, lan] = await FIXTURE_SERVERS;
   // An address of this host chosen in the settings: the adapter listens only there, and the light on loopback never
   // reaches it (suite "chosen network address"); an address the host does not carry falls back to every address.
   const native = (await harness.objects.getObjectAsync(`system.adapter.${ADAPTER}.0`))?.native ?? {};
@@ -921,7 +946,7 @@ async function feedFixtures(harness) {
     if (await goneForGood()) {
       return true;
     }
-    broker.report();
+    askForReports();
     missing = [];
     for (const [id, val] of Object.entries(REPORTED_SEGMENTS)) {
       const state = await harness.states.getStateAsync(`${NS}${id}`);
@@ -931,8 +956,12 @@ async function feedFixtures(harness) {
     }
     return missing.length === 0;
   };
-  if (!(await waitWindow("the lights report their segments", 60000, reported, 1000))) {
-    throw new Error(`the lights' own reports did not reach the tree within 60 s:\n${missing.join("\n")}`);
+  try {
+    if (!(await waitWindow("the lights report their segments", 60000, reported, 1000))) {
+      throw new Error(`the lights' own reports did not reach the tree within 60 s:\n${missing.join("\n")}`);
+    }
+  } finally {
+    fs.rmSync(REPORT_FLAG, { force: true });
   }
 }
 
