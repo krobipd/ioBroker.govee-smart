@@ -2375,6 +2375,8 @@ describe("DeviceManager", () => {
       const device = dm.getDevices()[0];
       device.segmentCount = 2;
 
+      // The state after the start: the tree exists, a push goes straight through.
+      dm.releaseHeldPushes();
       let segmentUpdates: MqttSegmentData[] | null = null;
       dm.setCallbacks({
         onUpdate: () => {},
@@ -2656,6 +2658,46 @@ describe("DeviceManager", () => {
         ],
       } as unknown as GoveeDevice;
       expect(resolveSegmentCount(device)).toBe(7);
+    });
+
+    it("holds segment values that arrive before the state tree exists — the newest per segment is applied on release", () => {
+      dm.handleLanDiscovery({ ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H61BE" });
+      dm.getDevices()[0].segmentCount = 8;
+      const received: Array<[number, number]> = [];
+      dm.onMqttSegmentUpdate = (_dev, segs) =>
+        received.push(...segs.map((s): [number, number] => [s.index, s.brightness]));
+      const packet = (packetNum: number, brightness: number): string => {
+        const bytes = Buffer.alloc(20);
+        bytes.set([0xaa, 0xa5, packetNum]);
+        for (let slot = 0; slot < 4; slot++) {
+          bytes.set([brightness, 255, 0, 0], 3 + slot * 4);
+        }
+        bytes[19] = bytes.subarray(0, 19).reduce((x, b) => x ^ b, 0);
+        return bytes.toString("base64");
+      };
+      const push = (...command: string[]): void =>
+        dm.handleMqttStatus({ sku: "H61BE", device: "AABBCCDDEEFF0011", op: { command } });
+      push(packet(1, 40), packet(2, 40));
+      push(packet(2, 60)); // a push can carry one packet alone (#49)
+      expect(received, "nothing is written before the tree exists").toEqual([]);
+
+      dm.releaseHeldPushes();
+      expect(received).toEqual([
+        [0, 40],
+        [1, 40],
+        [2, 40],
+        [3, 40],
+        [4, 60],
+        [5, 60],
+        [6, 60],
+        [7, 60],
+      ]);
+
+      received.length = 0;
+      dm.releaseHeldPushes();
+      expect(received, "a second release applies nothing").toEqual([]);
+      push(packet(1, 80));
+      expect(received, "after the release a push is applied immediately").toHaveLength(4);
     });
 
     it("should not call onMqttSegmentUpdate when no AA A5 packets in command", () => {
@@ -4577,6 +4619,13 @@ describe("DeviceManager.maybeNudgeSeedSku — an untested model says so (GV-25)"
     for (const line of infos) {
       expect(line).not.toMatch(/experimental|switch|toggle/i);
     }
+  });
+
+  it("an app group is no model — nobody is asked for a report about it", () => {
+    const { dm, warns, infos } = nudgeDm();
+    dm.maybeNudgeSeedSku("BaseGroup", "Living room");
+    expect(warns).toEqual([]);
+    expect(infos).toEqual([]);
   });
 
   it("verified / reported models stay silent, an unknown model asks for a diag export", () => {

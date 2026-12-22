@@ -134,6 +134,7 @@ process.env.GOVEE_FIXTURE_PORT = String(FIXTURE_PORT);
 // hosts and is issued by the fixture's own CA, which the hook hands to the clients: certificate and host name are still
 // checked, against the fixture.
 const FIXTURE_MQTT_PORT = 18883;
+const ACCOUNT_TOPIC = "GA/fixture-account"; // the topic the account's devices report on
 const FIXTURE_IOT_ENDPOINT = "a1fixture2govee-ats.iot.eu-central-1.amazonaws.com";
 const FIXTURE_TLS = makeFixtureTls();
 process.env.GOVEE_FIXTURE_MQTT_PORT = String(FIXTURE_MQTT_PORT);
@@ -367,6 +368,28 @@ function firstDeclared(cap, fallback) {
 }
 
 /**
+ * Fleet suite D6 (`one device gone while the channel lives`), INVENTORY_DROP_DEVICE=1: the H61A8 is unplugged. It reports
+ * nothing any more and Govee answers `online: false` for it; it stays in the account list (a list without it means
+ * removed from the account, and govee removes that tree on purpose). It belongs to no app group: a group is reachable
+ * only while every member is (krobi 2026-10-22), so an unplugged member rightly takes its group along — the outage suite
+ * shows that (`membersUnreachable` in OUTAGE_SHOWN).
+ */
+const DROPPED_DEVICE = "AA:BB:CC:DD:EE:FF:00:0F";
+const isDropped = device => process.env.INVENTORY_DROP_DEVICE === "1" && device === DROPPED_DEVICE;
+
+/**
+ * A recorded Cloud answer as Govee gives it for an unplugged device.
+ *
+ * @param {{ capabilities: any[] }} answer the recorded `/device/state` answer
+ */
+function unplugged(answer) {
+  return {
+    ...answer,
+    capabilities: answer.capabilities.map(c => (c.instance === "online" ? { ...c, state: { value: false } } : c)),
+  };
+}
+
+/**
  * The device state read. Returns the reachability Govee reports plus a reading
  * per capability kind, so the synthetic sensor/appliance datapoints are created
  * the same way a real account creates them.
@@ -406,9 +429,53 @@ function stateFor(device) {
   return caps;
 }
 
-// The H6199 answer is the recording of #26 (8e37b9a) and reports `online: false` — Govee's explicit word, so the adapter shows
-// devices.h6199-0002.info.online false in every run (resolveDeviceReachability, stage "Govee reported"); intended, the
-// fixture keeps the recording as it is.
+/**
+ * What four lights reported themselves over the account, each a recorded report: `op.command` carries the brightness and
+ * colour of every segment (frames `aa a5`). The broker sends only the frames, not `state`: the values under `control`
+ * come from the Cloud answer, which was recorded at another moment than the report. Two reports change the tree Govee's
+ * device list gives: the H1310 has a ninth segment, the H607C has 13 instead of 15.
+ */
+const REPORTS = [
+  require("./fixtures/inventory/govee-h1310-status.json"),
+  require("./fixtures/inventory/govee-h6199-status.json"),
+  require("./fixtures/inventory/govee-h61a8-status.json"),
+  require("./fixtures/inventory/govee-h607c-status.json"),
+];
+
+/** Segment brightnesses that stand once every report has arrived: the first and the last segment of each light. */
+const REPORTED_SEGMENTS = {
+  "devices.h1310-0013.segments.0.brightness": 32,
+  "devices.h1310-0013.segments.8.brightness": 100,
+  "devices.h6199-0002.segments.0.brightness": 92,
+  "devices.h6199-0002.segments.14.brightness": 100,
+  "devices.h61a8-000f.segments.0.brightness": 100,
+  "devices.h61a8-000f.segments.14.brightness": 100,
+  "devices.h607c-0015.segments.0.brightness": 100,
+  "devices.h607c-0015.segments.12.brightness": 100,
+};
+
+/**
+ * A light's recorded Cloud answer with the values of its own report. The H6199's answer was recorded while it showed a
+ * colour, its report minutes later in colour-temperature mode, where Govee's answers carry `colorRgb: 0`.
+ *
+ * @param {{ capabilities: any[] }} answer the recorded `/device/state` answer
+ * @param {{ onOff: number, brightness: number, colorTemInKelvin: number }} state `state` of the light's own report
+ */
+function withReported(answer, state) {
+  const values = {
+    powerSwitch: state.onOff,
+    brightness: state.brightness,
+    colorRgb: 0,
+    colorTemperatureK: state.colorTemInKelvin,
+  };
+  return {
+    ...answer,
+    capabilities: answer.capabilities.map(c =>
+      c.instance in values ? { ...c, state: { value: values[c.instance] } } : c,
+    ),
+  };
+}
+
 // Every path is written out: scripts/inventory-suites.mjs follows only a require it can name (round 165).
 const CAPTURED_LIGHTS = [
   {
@@ -419,7 +486,10 @@ const CAPTURED_LIGHTS = [
   {
     scenes: require("./fixtures/inventory/govee-h6199-scenes.json"),
     diyScenes: require("./fixtures/inventory/govee-h6199-diy-scenes.json"),
-    state: require("./fixtures/inventory/govee-h6199-state.json"),
+    state: withReported(
+      require("./fixtures/inventory/govee-h6199-state.json"),
+      require("./fixtures/inventory/govee-h6199-status.json").state,
+    ),
   },
 ];
 const CAPTURED = Object.fromEntries([
@@ -512,9 +582,8 @@ function startFakeCloud() {
       } else if (url.includes("/router/api/v1/device/state")) {
         const device = parsed.payload?.device;
         const captured = CAPTURED[device];
-        reply(
-          okPayload(captured ? captured.state : { sku: parsed.payload?.sku, device, capabilities: stateFor(device) }),
-        );
+        const answer = captured?.state ?? { sku: parsed.payload?.sku, device, capabilities: stateFor(device) };
+        reply(okPayload(isDropped(device) ? unplugged(answer) : answer));
       } else if (url.includes("/router/api/v1/device/diy-scenes")) {
         const captured = CAPTURED[parsed.payload?.device];
         reply(okPayload(captured?.diyScenes ?? scenesFor()));
@@ -550,7 +619,7 @@ function startFakeCloud() {
             client: {
               token: "fixture-bearer-token",
               accountId: "1000001",
-              topic: "GA/fixture-account",
+              topic: ACCOUNT_TOPIC,
               token_expire_cycle: 3600,
             },
           }),
@@ -623,12 +692,6 @@ function startFakeLanDevice() {
   const sock = dgram.createSocket({ type: "udp4", reuseAddr: true });
   const scanSock = dgram.createSocket({ type: "udp4", reuseAddr: true });
   const send = payload => {
-    // fleet suite D6 (`one device gone while the channel lives`): INVENTORY_DROP_DEVICE=1 — the light is unplugged, it
-    // answers nothing; it stays in the account list (a list without it means removed from the account, and govee
-    // removes that tree on purpose)
-    if (process.env.INVENTORY_DROP_DEVICE === "1") {
-      return;
-    }
     const buf = Buffer.from(JSON.stringify(payload));
     sock.send(buf, 0, buf.length, LAN_LISTEN_PORT, "127.0.0.1");
   };
@@ -735,19 +798,28 @@ function makeFixtureTls() {
 
 /**
  * The fixture broker for both MQTT counterparts: it accepts every login, grants every subscription and takes every
- * publish — and never reports a device state on its own (a command over it stays unconfirmed, K18).
+ * publish. A device report goes out only when a feed asks for it (`report`), never as the answer to a command — a command
+ * over it stays unconfirmed (K18).
+ *
+ * @returns {Promise<{ report: () => void }>} `report` sends every light's own report to whoever listens on the account topic
  */
 function startFakeBroker() {
   const mqttPacket = require("mqtt-packet");
+  /** @type {Set<(packet: any) => unknown>} the connections that listen on the account topic */
+  const listeners = new Set();
   const server = tls.createServer({ key: FIXTURE_TLS.serverKey, cert: FIXTURE_TLS.serverCert }, socket => {
     socket.on("error", () => socket.destroy());
     const parser = mqttPacket.parser({ protocolVersion: 4 });
     const send = packet => socket.writable && socket.write(mqttPacket.generate(packet));
+    socket.on("close", () => listeners.delete(send));
     parser.on("packet", packet => {
       if (packet.cmd === "connect") {
         send({ cmd: "connack", returnCode: 0, sessionPresent: false });
       } else if (packet.cmd === "subscribe") {
         send({ cmd: "suback", messageId: packet.messageId, granted: packet.subscriptions.map(s => s.qos) });
+        if (packet.subscriptions.some(s => s.topic === ACCOUNT_TOPIC)) {
+          listeners.add(send);
+        }
       } else if (packet.cmd === "unsubscribe") {
         send({ cmd: "unsuback", messageId: packet.messageId });
       } else if (packet.cmd === "publish" && packet.qos === 1) {
@@ -761,7 +833,24 @@ function startFakeBroker() {
     parser.on("error", () => socket.destroy());
     socket.on("data", chunk => parser.parse(chunk));
   });
-  return new Promise(resolve => server.listen(FIXTURE_MQTT_PORT, "127.0.0.1", () => resolve(server)));
+  const report = () => {
+    for (const { state, ...frames } of REPORTS) {
+      if (isDropped(frames.device)) {
+        continue;
+      }
+      for (const send of listeners) {
+        send({
+          cmd: "publish",
+          topic: ACCOUNT_TOPIC,
+          payload: JSON.stringify(frames),
+          qos: 0,
+          dup: false,
+          retain: false,
+        });
+      }
+    }
+  };
+  return new Promise(resolve => server.listen(FIXTURE_MQTT_PORT, "127.0.0.1", () => resolve({ report })));
 }
 
 /**
@@ -780,11 +869,7 @@ const FIXTURE_SERVERS = Promise.all([startFakeCloud(), startFakeLanDevice(), sta
  * @param {import("@iobroker/testing").IntegrationTestHarness} harness
  */
 async function feedFixtures(harness) {
-  const [, lan] = await FIXTURE_SERVERS;
-  // fleet suite D6 (`one device gone while the channel lives`): the unplugged light answers nothing — nothing to wait for
-  if (process.env.INVENTORY_DROP_DEVICE === "1") {
-    return;
-  }
+  const [, lan, broker] = await FIXTURE_SERVERS;
   // An address of this host chosen in the settings: the adapter listens only there, and the light on loopback never
   // reaches it (suite "chosen network address"); an address the host does not carry falls back to every address.
   const native = (await harness.objects.getObjectAsync(`system.adapter.${ADAPTER}.0`))?.native ?? {};
@@ -819,6 +904,23 @@ async function feedFixtures(harness) {
     }
   } finally {
     lan.socket.off("message", ask);
+  }
+  // The lights report themselves until their segments stand in the tree: a report before the tree is built is not kept,
+  // and the one that corrects the number of segments only rebuilds it.
+  let missing = [];
+  const reported = async () => {
+    broker.report();
+    missing = [];
+    for (const [id, val] of Object.entries(REPORTED_SEGMENTS)) {
+      const state = await harness.states.getStateAsync(`${NS}${id}`);
+      if (state?.val !== val) {
+        missing.push(`${id} = ${JSON.stringify(state?.val)}, want ${val}`);
+      }
+    }
+    return missing.length === 0 || harness.didAdapterStop();
+  };
+  if (!(await waitWindow("the lights report their segments", 60000, reported, 1000))) {
+    throw new Error(`the lights' own reports did not reach the tree within 60 s:\n${missing.join("\n")}`);
   }
 }
 
@@ -1001,8 +1103,7 @@ const MOVES = (() => {
 // govee-smart: the adapter's connection, the Cloud, both brokers, the groups' Cloud flag, every device the fixture shows
 // reachable and the rollups that count them. The LAN light goes with its reply freshness (90 s); every other device has
 // no Cloud path left once neither the Cloud, the account broker nor the account list answers (GV-16, markCloudPaths).
-// The two the fixture shows unreachable before the cut (h5109-0005, h6199-0002) and `devicesAllOnline` (already false)
-// do not change.
+// The one the fixture shows unreachable before the cut (h5109-0005) and `devicesAllOnline` (already false) do not change.
 const OUTAGE_SHOWN = {
   "info.connection": false,
   "info.cloudConnected": false,
@@ -1010,6 +1111,7 @@ const OUTAGE_SHOWN = {
   "info.openapiMqttConnected": false,
   "info.devicesOnline": 0,
   "groups.info.online": false,
+  "groups.basegroup-0001.info.online": false,
   "groups.basegroup-0001.info.membersUnreachable": "h6172-0001, h6199-0002",
   "devices.h1310-0013.info.online": false,
   "devices.h5042-0004.info.online": false,
@@ -1020,6 +1122,7 @@ const OUTAGE_SHOWN = {
   "devices.h5179-0003.info.online": false,
   "devices.h607c-0015.info.online": false,
   "devices.h6172-0001.info.online": false,
+  "devices.h6199-0002.info.online": false,
   "devices.h61a8-000f.info.online": false,
   "devices.h66a1-0014.info.online": false,
   "devices.h7102-0008.info.online": false,
@@ -1631,7 +1734,8 @@ function cachedSceneLibrary(answer) {
  * features and — the account token is there — one packet entry per snapshot without commands (the fake cloud's
  * snapshot answer is empty, 3.2.1 remembers that too); the online stamp where the state answer reports the device
  * online; the LAN-seen stamp for the fake LAN light (its status stamps are runtime-only since 3.1.0); the gateway the
- * account list names. No `pushReports`: the fixture broker never pushes a device state.
+ * account list names. No `pushReports` and no segment count from a report: the previous release's fixture broker never
+ * reported a device, and its inventory holds the tree of the device list alone.
  *
  * @param {object} device a FIXTURE device
  * @param {number} now the seed time

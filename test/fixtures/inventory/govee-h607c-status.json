@@ -1,0 +1,36 @@
+{
+  "sku": "H607C",
+  "device": "AA:BB:CC:DD:EE:FF:00:15",
+  "cmd": "status",
+  "state": {
+    "onOff": 1,
+    "brightness": 65,
+    "color": {
+      "r": 0,
+      "g": 0,
+      "b": 0
+    },
+    "colorTemInKelvin": 2200,
+    "mode": 5,
+    "sta": {
+      "stc": "0_0_52_-120729_-703_-106_0_400004_35"
+    },
+    "result": 1
+  },
+  "op": {
+    "command": [
+      "qgUVAAiYAAAAAAAAAAAAAAAAACo=",
+      "qqUBZP+YKWT/mClk/5gpZP+YKQ4=",
+      "qqUCZP+YKWT/mClk/5gpZP+YKQ0=",
+      "qqUDZP+YKWT/mClk/5gpZP+YKQw=",
+      "qqUEZP+YKQAAAAAAAAAAAAAAACE=",
+      "qhEAHg8PAP8yAAAAAAAAAAAAAGg=",
+      "qhL/ZAAAgAoA/65UAAAAAAAAAKw=",
+      "qiP/AAAAgAAAAIAAAACAAAAAgHY=",
+      "qgcHDQAAAAAAAAAAAAAAAAAAAKc=",
+      "qgcIQQcAAAAAAAAAAAAAAAAAAOM=",
+      "qqQBAAAAAAAAAAAAAAAAAAAAAA8=",
+      "qkECAAAAAAAAAAAAAAAAAAAAAOk="
+    ]
+  }
+}

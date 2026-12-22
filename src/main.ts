@@ -311,16 +311,6 @@ class GoveeAdapter extends utils.Adapter {
    * devices. Cleared synchronously in onUnload.
    */
   private onlineSyncTimer: ioBroker.Interval | undefined;
-  /**
-   * False until the first online-sync round has re-evaluated the groups.
-   *
-   * The group rollup used to ride purely on CHANGES — which means a restart
-   * left `info.membersUnreachable` carrying whatever the last transition wrote,
-   * possibly hours earlier, and it only ever got corrected once some device
-   * flipped. On a stable installation that is never (measured on the live
-   * system 2026-09-03: the value's timestamp was 28 h older than the restart).
-   */
-  private groupReachabilityPrimed = false;
   // === Sub-Komponenten ===
   private skuCache: SkuCache | null = null;
   private localSnapshots: LocalSnapshotStore | null = null;
@@ -513,11 +503,6 @@ class GoveeAdapter extends utils.Adapter {
       "cloudRetry",
       () => this.cloudRetry,
       v => (this.cloudRetry = v),
-    );
-    readWrite(
-      "groupReachabilityPrimed",
-      () => this.groupReachabilityPrimed,
-      v => (this.groupReachabilityPrimed = v),
     );
     readWrite(
       "segmentWizard",

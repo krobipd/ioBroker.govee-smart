@@ -2111,21 +2111,17 @@ export class StateManager {
    * rollup of the same round can count it without reading it back.
    *
    * For Lights: when the resolved online value changes, the internal
-   * `device.state.online` is also updated so downstream consumers
-   * (`updateGroupReachability`, `handleLanDiscovery` wasOffline check)
-   * stay in sync. Returns `true` in that case so the caller can fire
-   * the group-fanout reachability refresh.
+   * `device.state.online` is also updated so the `wasOffline` check of
+   * `handleLanDiscovery` stays in sync.
    *
    * Skips BaseGroup devices — a group's `info.online` follows its members
    * (`updateGroupMembersUnreachable`).
    *
    * @param device Govee device to sync
-   * @returns true if a Light's resolved online state changed (caller should
-   *          refresh group-reachability), false otherwise
    */
-  async syncInfoOnline(device: GoveeDevice): Promise<boolean> {
+  async syncInfoOnline(device: GoveeDevice): Promise<void> {
     if (isAppGroup(device)) {
-      return false;
+      return;
     }
     const prefix = this.devicePrefix(device);
     const stateId = `${prefix}.info.online`;
@@ -2147,14 +2143,10 @@ export class StateManager {
     this.resolvedOnline.set(stateId, desiredOnline);
     await this.writeReadOnly(stateId, desiredOnline).catch(() => undefined);
 
-    let lightOnlineChanged = false;
     // A derived value may raise the device's own flag but never lower it —
     // see the `proven` note above. Heard values write in both directions.
     if (device.type === GOVEE_DEVICE_TYPE.LIGHT && device.state.online !== desiredOnline && (proven || desiredOnline)) {
       device.state.online = desiredOnline;
-      lightOnlineChanged = true;
     }
-
-    return lightOnlineChanged;
   }
 }

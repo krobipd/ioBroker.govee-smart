@@ -413,6 +413,11 @@ describe("onGroupMembersReady (phase 3)", () => {
 describe("segment echo — one writer for a batch command and an AA A5 push", () => {
   function echoRig(): { adapter: Parameters<typeof onSegmentBatchEcho>[0]; writes: string[] } {
     const writes: string[] = [];
+    const stored = new Map<string, unknown>();
+    const write = (id: string, val: unknown): void => {
+      stored.set(id, val);
+      writes.push(`${id.replace("devices.h6199-0011.segments.", "")}=${String(val)}`);
+    };
     const adapter = {
       log: mockLog,
       namespace: "govee-smart.0",
@@ -423,7 +428,13 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
       statesReady: true,
       stateCreationQueue: [],
       setState: (id: string, state: { val: unknown }) => {
-        writes.push(`${id.replace("devices.h6199-0011.segments.", "")}=${String(state.val)}`);
+        write(id, state.val);
+        return Promise.resolve();
+      },
+      setStateChanged: (id: string, state: { val: unknown }) => {
+        if (stored.get(id) !== state.val) {
+          write(id, state.val);
+        }
         return Promise.resolve();
       },
     } as unknown as Parameters<typeof onSegmentBatchEcho>[0];
@@ -447,6 +458,22 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
       { index: 3, r: 0, g: 0, b: 255, brightness: 9 },
     ]);
     expect(writes).toEqual(["0.color=#00ff00", "0.brightness=7"]);
+  });
+
+  it("a push that repeats what stands writes nothing, one changed segment writes only its own value", () => {
+    const { adapter, writes } = echoRig();
+    const device = createTestDevice({ sku: "H6199", segmentCount: 2 });
+    const push = (brightness: number): void =>
+      onMqttSegmentEcho(adapter, device, [
+        { index: 0, r: 255, g: 0, b: 0, brightness: 92 },
+        { index: 1, r: 255, g: 0, b: 0, brightness },
+      ]);
+    push(92);
+    writes.length = 0;
+    push(92);
+    expect(writes).toEqual([]);
+    push(100);
+    expect(writes).toEqual(["1.brightness=100"]);
   });
 
   it("an echo writes only what the command carried — brightness alone, colour alone", () => {

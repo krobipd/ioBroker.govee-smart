@@ -146,6 +146,9 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: the datapoints in the object tree carry a description
 - Fixed: the H1741 battery shows the bars of the Govee app as 0, 25, 50, 75 or 100 % instead of the raw byte as a percentage
 - Fixed: lights such as the H6199 and the H605C no longer get a segment they do not have; a tree that has one gets back to the right number
+- Fixed: a light's own report writes only the segments that changed, and one that arrives during the start is kept until the datapoints exist
+- Fixed: the log no longer asks for a diagnostics report for a group of the Govee app
+- Fixed: a group of the Govee app also shows a member as unreachable that went offline without anyone reporting it
 
 ### 3.2.1 (2026-10-15)
 

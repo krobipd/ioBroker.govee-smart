@@ -36,17 +36,12 @@ export { resolveGroupMembers };
  * unreachable (see device-manager-pattern #46).
  *
  * @param adapter The adapter surface
- * @returns How many groups were actually written. The caller uses this to tell
- *   a real first round apart from one that ran before the device list arrived —
- *   a "primed" flag set on an empty round would be spent without ever having
- *   refreshed a group, which is the very drift this is meant to end.
  */
-export function updateGroupReachability(adapter: GroupFanoutHandlerAdapter): number {
+export function updateGroupReachability(adapter: GroupFanoutHandlerAdapter): void {
   if (!adapter.deviceManager || !adapter.stateManager) {
-    return 0;
+    return;
   }
   const devices = adapter.deviceManager.getDevices();
-  let written = 0;
   for (const group of devices) {
     if (!isAppGroup(group) || !group.groupMembers) {
       continue;
@@ -55,9 +50,7 @@ export function updateGroupReachability(adapter: GroupFanoutHandlerAdapter): num
     adapter.stateManager
       .updateGroupMembersUnreachable(group, memberDevices)
       .catch(logRejected(adapter.log, "write group members unreachable"));
-    written++;
   }
-  return written;
 }
 
 /**

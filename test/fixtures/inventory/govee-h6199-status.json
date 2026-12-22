@@ -1,0 +1,42 @@
+{
+  "proType": 2,
+  "sku": "H6199",
+  "device": "AA:BB:CC:DD:EE:FF:00:02",
+  "softVersion": "1.10.04",
+  "wifiSoftVersion": "1.00.33",
+  "cmd": "status",
+  "type": 0,
+  "pactType": 2,
+  "pactCode": 1,
+  "state": {
+    "onOff": 1,
+    "brightness": 100,
+    "color": {
+      "r": 255,
+      "g": 255,
+      "b": 255
+    },
+    "colorTemInKelvin": 6667,
+    "mode": 21,
+    "wifiHardVersion": "1.03.00",
+    "bleHardVersion": "3.02.01",
+    "result": 1
+  },
+  "op": {
+    "command": [
+      "qlUAZDIBAAAyAAAAAAAAAAAAAJo=",
+      "qgUVAQAAAAAAAAAAAAAAAAAAALs=",
+      "qqUBXP/5/Vz/+f1c//n9XP/5/Q4=",
+      "qqUCXP/5/Vz/+f1c//n9XP/5/Q0=",
+      "qqUDXP/5/Vz/+f1c//n9XP/5/Qw=",
+      "qqUEXP/5/Vz/+f1k//n9AFxcXMg=",
+      "qhEAHg8PAAAAAAAAAAAAAAAAAKU=",
+      "qhL/ZAAAgAoAAAAAAAAAAAAAAKk=",
+      "qiP/AAAAgAAAAIAAAACAAAAAgHY=",
+      "qq4BBGRkZGQAAAAAAAAAAAAAAAE=",
+      "qqkABgEQAwEQAwAAAAAAAAAAAAU=",
+      "qqkCATIAAAAAAAAAAAAAAAAAADI=",
+      "qqkKBgABCgAsAQAAAAAAAAAAACk="
+    ]
+  }
+}

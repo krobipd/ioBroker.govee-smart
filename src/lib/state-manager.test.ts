@@ -3656,7 +3656,7 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
     const sm = new StateManager(adapter as never, registry);
     const group = createTestDevice({ sku: "BaseGroup", deviceId: "9001", name: "Living room" });
     const before = calls.length;
-    expect(await sm.syncInfoOnline(group)).toBe(false);
+    await sm.syncInfoOnline(group);
     expect(calls.length).toBe(before); // not a single adapter call
   });
 

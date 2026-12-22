@@ -380,7 +380,6 @@ function internalOf(adapter: GoveeAdapter): {
   statesReady: boolean;
   cloudInitDone: boolean;
   appApiInitialPollDone: boolean;
-  groupReachabilityPrimed: boolean;
   stateCreationQueue: Promise<void>[];
   readyLogged: boolean;
   cloudWasConnected: boolean;
@@ -1175,11 +1174,40 @@ describe("GoveeAdapter onReady — timers", () => {
     expect(i.states.get("groups.basegroup-g1.info.membersUnreachable")?.val).toBe("h6172-ee11");
   });
 
-  it("a first round before the device list arrived does not burn the priming", async () => {
-    // The 20 s tick can fire while the cloud list is still loading. If the flag
-    // were spent on that empty round, the group rollup would be back to
-    // change-only — the same drift, only harder to see because the code looks
-    // primed.
+  it("a member that goes offline because nothing speaks for it any more is named by its group in the same round", async () => {
+    // The group followed only a reachability that was HEARD: a member whose evidence ran out, or whose cloud path was
+    // gone, showed offline itself while the group still called every member reachable (inventory outage, 2026-12-22).
+    const { adapter } = await setupReady();
+    const i = internalOf(adapter);
+    const devices = (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices;
+    i.mqttClient = { connected: true }; // a cloud path works
+    const member = makeDevice({ deviceId: "AA:BB:CC:DD:EE:11" });
+    devices.set("H6172_aabbccddee11", member);
+    devices.set(
+      "BaseGroup_g1",
+      makeDevice({
+        deviceId: "g1",
+        sku: "BaseGroup",
+        name: "living",
+        groupMembers: [{ sku: "H6172", deviceId: "AA:BB:CC:DD:EE:11" }],
+      }),
+    );
+    const syncCall = i.setInterval.mock.calls.find(c => c[1] === 20_000);
+    (syncCall![0] as () => void)();
+    await settle(5);
+    expect(i.states.get("groups.basegroup-g1.info.membersUnreachable")?.val).toBe("");
+    expect(i.states.get("groups.basegroup-g1.info.online")?.val).toBe(true);
+
+    i.mqttClient = { connected: false }; // the last cloud path is gone, nobody said the member is
+    (syncCall![0] as () => void)();
+    await settle(5);
+    expect(i.states.get("devices.h6172-ee11.info.online")?.val).toBe(false);
+    expect(i.states.get("groups.basegroup-g1.info.membersUnreachable")?.val).toBe("h6172-ee11");
+    expect(i.states.get("groups.basegroup-g1.info.online")?.val).toBe(false);
+  });
+
+  it("a group whose device list arrives after the first round is judged in the next one", async () => {
+    // The 20 s tick can fire while the cloud list is still loading.
     const { adapter } = await setupReady();
     const i = internalOf(adapter);
     const devices = (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices;
@@ -1188,7 +1216,6 @@ describe("GoveeAdapter onReady — timers", () => {
     // Round 1: no devices at all.
     (syncCall![0] as () => void)();
     await settle(5);
-    expect(i.groupReachabilityPrimed, "an empty round must not count as primed").toBe(false);
 
     // Round 2: the list has arrived, nothing has changed since — the rollup
     // must still be rebuilt.
@@ -1206,7 +1233,6 @@ describe("GoveeAdapter onReady — timers", () => {
     (syncCall![0] as () => void)();
     await settle(5);
     expect(i.states.get("groups.basegroup-g1.info.membersUnreachable")?.val).toBe("h6172-ee11");
-    expect(i.groupReachabilityPrimed).toBe(true);
   });
 
   // Audit B6: onReady awaits the broker login and the Cloud start; a stop in

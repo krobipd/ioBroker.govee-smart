@@ -46,6 +46,8 @@ export interface DeviceEventsAdapter {
   readonly stateCreationQueue: Promise<void>[];
   /** Re-fired into stateManager + connection-state + groupFanout-reachability. */
   setState(id: string, state: ioBroker.SettableState | ioBroker.StateValue): Promise<unknown>;
+  /** Writes only a value that differs — a strip reports every segment each time (GV-05). */
+  setStateChanged(id: string, state: ioBroker.SettableState | ioBroker.StateValue): Promise<unknown>;
 }
 
 /**
@@ -291,7 +293,8 @@ interface SegmentEcho {
  * exist: the wizard sends `segmentBatch` over indices 0..SEGMENT_HARD_MAX so
  * the strip reveals its real length, and a stale packet can carry indices above
  * it — a write there is js-controller's "has no existing object" warning per
- * index (e.g. segments.51..55 on a 19-segment strip).
+ * index (e.g. segments.51..55 on a 19-segment strip). A report carries every
+ * segment each time, so only a value that differs is written.
  *
  * @param adapter Adapter surface
  * @param device The device that echoed
@@ -306,12 +309,12 @@ function writeSegmentEcho(adapter: DeviceEventsAdapter, device: GoveeDevice, ech
     }
     if (echo.color !== undefined) {
       adapter
-        .setState(`${prefix}.segments.${echo.index}.color`, { val: echo.color, ack: true })
+        .setStateChanged(`${prefix}.segments.${echo.index}.color`, { val: echo.color, ack: true })
         .catch(logRejected(adapter.log, "best-effort write"));
     }
     if (echo.brightness !== undefined) {
       adapter
-        .setState(`${prefix}.segments.${echo.index}.brightness`, { val: echo.brightness, ack: true })
+        .setStateChanged(`${prefix}.segments.${echo.index}.brightness`, { val: echo.brightness, ack: true })
         .catch(logRejected(adapter.log, "best-effort write"));
     }
   }

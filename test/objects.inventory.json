@@ -1674,6 +1674,105 @@
     "native": {},
     "_id": "govee-smart.0.devices.h1310-0013.segments.7.color"
   },
+  "govee-smart.0.devices.h1310-0013.segments.8": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Segment 8",
+        "en": "Segment 8",
+        "es": "Segmento 8",
+        "fr": "Segment 8",
+        "it": "Segmento 8",
+        "nl": "Segment 8",
+        "pl": "Segment 8",
+        "pt": "Segmento 8",
+        "ru": "Сегмент 8",
+        "uk": "Сегмент 8",
+        "zh-cn": "分段 8"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h1310-0013.segments.8"
+  },
+  "govee-smart.0.devices.h1310-0013.segments.8.brightness": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Segment 8 Helligkeit",
+        "en": "Segment 8 brightness",
+        "es": "Brillo del segmento 8",
+        "fr": "Luminosité du segment 8",
+        "it": "Luminosità del segmento 8",
+        "nl": "Helderheid segment 8",
+        "pl": "Jasność segmentu 8",
+        "pt": "Brilho do segmento 8",
+        "ru": "Яркость сегмента 8",
+        "uk": "Яскравість сегмента 8",
+        "zh-cn": "分段 8 亮度"
+      },
+      "desc": {
+        "de": "Helligkeit dieses einen Segments in Prozent; die übrigen Segmente des Streifens behalten ihre.",
+        "en": "Brightness of this one segment in percent; the strip's other segments keep theirs.",
+        "es": "Brillo solo de este segmento en porcentaje; los demás segmentos de la tira conservan el suyo.",
+        "fr": "Luminosité de ce seul segment en pourcentage ; les autres segments du ruban gardent la leur.",
+        "it": "Luminosità solo di questo segmento in percentuale; gli altri segmenti della striscia mantengono la propria.",
+        "nl": "Helderheid van alleen dit segment in procent; de andere segmenten van de strip houden de hunne.",
+        "pl": "Jasność tylko tego segmentu w procentach; pozostałe segmenty taśmy zachowują swoją.",
+        "pt": "Brilho apenas deste segmento em percentagem; os outros segmentos da fita mantêm o seu.",
+        "ru": "Яркость только этого сегмента в процентах; остальные сегменты ленты сохраняют свою.",
+        "uk": "Яскравість лише цього сегмента у відсотках; інші сегменти стрічки зберігають свою.",
+        "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
+      },
+      "type": "number",
+      "role": "level.dimmer",
+      "read": true,
+      "write": true,
+      "min": 0,
+      "max": 100,
+      "unit": "%",
+      "def": 0
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h1310-0013.segments.8.brightness"
+  },
+  "govee-smart.0.devices.h1310-0013.segments.8.color": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Segment 8 Farbe",
+        "en": "Segment 8 color",
+        "es": "Color del segmento 8",
+        "fr": "Couleur du segment 8",
+        "it": "Colore del segmento 8",
+        "nl": "Kleur segment 8",
+        "pl": "Kolor segmentu 8",
+        "pt": "Cor do segmento 8",
+        "ru": "Цвет сегмента 8",
+        "uk": "Колір сегмента 8",
+        "zh-cn": "分段 8 颜色"
+      },
+      "desc": {
+        "de": "Farbe dieses einen Segments als #rrggbb; die übrigen Segmente des Streifens behalten ihre.",
+        "en": "Colour of this one segment as #rrggbb; the strip's other segments keep theirs.",
+        "es": "Color solo de este segmento como #rrggbb; los demás segmentos de la tira conservan el suyo.",
+        "fr": "Couleur de ce seul segment au format #rrggbb ; les autres segments du ruban gardent la leur.",
+        "it": "Colore solo di questo segmento come #rrggbb; gli altri segmenti della striscia mantengono il proprio.",
+        "nl": "Kleur van alleen dit segment als #rrggbb; de andere segmenten van de strip houden de hunne.",
+        "pl": "Kolor tylko tego segmentu jako #rrggbb; pozostałe segmenty taśmy zachowują swój.",
+        "pt": "Cor apenas deste segmento como #rrggbb; os outros segmentos da fita mantêm a sua.",
+        "ru": "Цвет только этого сегмента в формате #rrggbb; остальные сегменты ленты сохраняют свой.",
+        "uk": "Колір лише цього сегмента у форматі #rrggbb; інші сегменти стрічки зберігають свій.",
+        "zh-cn": "仅此一个分段的颜色，格式为 #rrggbb；灯带的其他分段保持各自的颜色。"
+      },
+      "type": "string",
+      "role": "level.color.rgb",
+      "read": true,
+      "write": true,
+      "def": "#000000"
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h1310-0013.segments.8.color"
+  },
   "govee-smart.0.devices.h1310-0013.segments.command": {
     "type": "state",
     "common": {
@@ -6338,204 +6437,6 @@
     },
     "native": {},
     "_id": "govee-smart.0.devices.h607c-0015.segments.12.color"
-  },
-  "govee-smart.0.devices.h607c-0015.segments.13": {
-    "type": "channel",
-    "common": {
-      "name": {
-        "de": "Segment 13",
-        "en": "Segment 13",
-        "es": "Segmento 13",
-        "fr": "Segment 13",
-        "it": "Segmento 13",
-        "nl": "Segment 13",
-        "pl": "Segment 13",
-        "pt": "Segmento 13",
-        "ru": "Сегмент 13",
-        "uk": "Сегмент 13",
-        "zh-cn": "分段 13"
-      }
-    },
-    "native": {},
-    "_id": "govee-smart.0.devices.h607c-0015.segments.13"
-  },
-  "govee-smart.0.devices.h607c-0015.segments.13.brightness": {
-    "type": "state",
-    "common": {
-      "name": {
-        "de": "Segment 13 Helligkeit",
-        "en": "Segment 13 brightness",
-        "es": "Brillo del segmento 13",
-        "fr": "Luminosité du segment 13",
-        "it": "Luminosità del segmento 13",
-        "nl": "Helderheid segment 13",
-        "pl": "Jasność segmentu 13",
-        "pt": "Brilho do segmento 13",
-        "ru": "Яркость сегмента 13",
-        "uk": "Яскравість сегмента 13",
-        "zh-cn": "分段 13 亮度"
-      },
-      "desc": {
-        "de": "Helligkeit dieses einen Segments in Prozent; die übrigen Segmente des Streifens behalten ihre.",
-        "en": "Brightness of this one segment in percent; the strip's other segments keep theirs.",
-        "es": "Brillo solo de este segmento en porcentaje; los demás segmentos de la tira conservan el suyo.",
-        "fr": "Luminosité de ce seul segment en pourcentage ; les autres segments du ruban gardent la leur.",
-        "it": "Luminosità solo di questo segmento in percentuale; gli altri segmenti della striscia mantengono la propria.",
-        "nl": "Helderheid van alleen dit segment in procent; de andere segmenten van de strip houden de hunne.",
-        "pl": "Jasność tylko tego segmentu w procentach; pozostałe segmenty taśmy zachowują swoją.",
-        "pt": "Brilho apenas deste segmento em percentagem; os outros segmentos da fita mantêm o seu.",
-        "ru": "Яркость только этого сегмента в процентах; остальные сегменты ленты сохраняют свою.",
-        "uk": "Яскравість лише цього сегмента у відсотках; інші сегменти стрічки зберігають свою.",
-        "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
-      },
-      "type": "number",
-      "role": "level.dimmer",
-      "read": true,
-      "write": true,
-      "min": 0,
-      "max": 100,
-      "unit": "%",
-      "def": 0
-    },
-    "native": {},
-    "_id": "govee-smart.0.devices.h607c-0015.segments.13.brightness"
-  },
-  "govee-smart.0.devices.h607c-0015.segments.13.color": {
-    "type": "state",
-    "common": {
-      "name": {
-        "de": "Segment 13 Farbe",
-        "en": "Segment 13 color",
-        "es": "Color del segmento 13",
-        "fr": "Couleur du segment 13",
-        "it": "Colore del segmento 13",
-        "nl": "Kleur segment 13",
-        "pl": "Kolor segmentu 13",
-        "pt": "Cor do segmento 13",
-        "ru": "Цвет сегмента 13",
-        "uk": "Колір сегмента 13",
-        "zh-cn": "分段 13 颜色"
-      },
-      "desc": {
-        "de": "Farbe dieses einen Segments als #rrggbb; die übrigen Segmente des Streifens behalten ihre.",
-        "en": "Colour of this one segment as #rrggbb; the strip's other segments keep theirs.",
-        "es": "Color solo de este segmento como #rrggbb; los demás segmentos de la tira conservan el suyo.",
-        "fr": "Couleur de ce seul segment au format #rrggbb ; les autres segments du ruban gardent la leur.",
-        "it": "Colore solo di questo segmento come #rrggbb; gli altri segmenti della striscia mantengono il proprio.",
-        "nl": "Kleur van alleen dit segment als #rrggbb; de andere segmenten van de strip houden de hunne.",
-        "pl": "Kolor tylko tego segmentu jako #rrggbb; pozostałe segmenty taśmy zachowują swój.",
-        "pt": "Cor apenas deste segmento como #rrggbb; os outros segmentos da fita mantêm a sua.",
-        "ru": "Цвет только этого сегмента в формате #rrggbb; остальные сегменты ленты сохраняют свой.",
-        "uk": "Колір лише цього сегмента у форматі #rrggbb; інші сегменти стрічки зберігають свій.",
-        "zh-cn": "仅此一个分段的颜色，格式为 #rrggbb；灯带的其他分段保持各自的颜色。"
-      },
-      "type": "string",
-      "role": "level.color.rgb",
-      "read": true,
-      "write": true,
-      "def": "#000000"
-    },
-    "native": {},
-    "_id": "govee-smart.0.devices.h607c-0015.segments.13.color"
-  },
-  "govee-smart.0.devices.h607c-0015.segments.14": {
-    "type": "channel",
-    "common": {
-      "name": {
-        "de": "Segment 14",
-        "en": "Segment 14",
-        "es": "Segmento 14",
-        "fr": "Segment 14",
-        "it": "Segmento 14",
-        "nl": "Segment 14",
-        "pl": "Segment 14",
-        "pt": "Segmento 14",
-        "ru": "Сегмент 14",
-        "uk": "Сегмент 14",
-        "zh-cn": "分段 14"
-      }
-    },
-    "native": {},
-    "_id": "govee-smart.0.devices.h607c-0015.segments.14"
-  },
-  "govee-smart.0.devices.h607c-0015.segments.14.brightness": {
-    "type": "state",
-    "common": {
-      "name": {
-        "de": "Segment 14 Helligkeit",
-        "en": "Segment 14 brightness",
-        "es": "Brillo del segmento 14",
-        "fr": "Luminosité du segment 14",
-        "it": "Luminosità del segmento 14",
-        "nl": "Helderheid segment 14",
-        "pl": "Jasność segmentu 14",
-        "pt": "Brilho do segmento 14",
-        "ru": "Яркость сегмента 14",
-        "uk": "Яскравість сегмента 14",
-        "zh-cn": "分段 14 亮度"
-      },
-      "desc": {
-        "de": "Helligkeit dieses einen Segments in Prozent; die übrigen Segmente des Streifens behalten ihre.",
-        "en": "Brightness of this one segment in percent; the strip's other segments keep theirs.",
-        "es": "Brillo solo de este segmento en porcentaje; los demás segmentos de la tira conservan el suyo.",
-        "fr": "Luminosité de ce seul segment en pourcentage ; les autres segments du ruban gardent la leur.",
-        "it": "Luminosità solo di questo segmento in percentuale; gli altri segmenti della striscia mantengono la propria.",
-        "nl": "Helderheid van alleen dit segment in procent; de andere segmenten van de strip houden de hunne.",
-        "pl": "Jasność tylko tego segmentu w procentach; pozostałe segmenty taśmy zachowują swoją.",
-        "pt": "Brilho apenas deste segmento em percentagem; os outros segmentos da fita mantêm o seu.",
-        "ru": "Яркость только этого сегмента в процентах; остальные сегменты ленты сохраняют свою.",
-        "uk": "Яскравість лише цього сегмента у відсотках; інші сегменти стрічки зберігають свою.",
-        "zh-cn": "仅此一个分段的亮度（百分比）；灯带的其他分段保持各自的亮度。"
-      },
-      "type": "number",
-      "role": "level.dimmer",
-      "read": true,
-      "write": true,
-      "min": 0,
-      "max": 100,
-      "unit": "%",
-      "def": 0
-    },
-    "native": {},
-    "_id": "govee-smart.0.devices.h607c-0015.segments.14.brightness"
-  },
-  "govee-smart.0.devices.h607c-0015.segments.14.color": {
-    "type": "state",
-    "common": {
-      "name": {
-        "de": "Segment 14 Farbe",
-        "en": "Segment 14 color",
-        "es": "Color del segmento 14",
-        "fr": "Couleur du segment 14",
-        "it": "Colore del segmento 14",
-        "nl": "Kleur segment 14",
-        "pl": "Kolor segmentu 14",
-        "pt": "Cor do segmento 14",
-        "ru": "Цвет сегмента 14",
-        "uk": "Колір сегмента 14",
-        "zh-cn": "分段 14 颜色"
-      },
-      "desc": {
-        "de": "Farbe dieses einen Segments als #rrggbb; die übrigen Segmente des Streifens behalten ihre.",
-        "en": "Colour of this one segment as #rrggbb; the strip's other segments keep theirs.",
-        "es": "Color solo de este segmento como #rrggbb; los demás segmentos de la tira conservan el suyo.",
-        "fr": "Couleur de ce seul segment au format #rrggbb ; les autres segments du ruban gardent la leur.",
-        "it": "Colore solo di questo segmento come #rrggbb; gli altri segmenti della striscia mantengono il proprio.",
-        "nl": "Kleur van alleen dit segment als #rrggbb; de andere segmenten van de strip houden de hunne.",
-        "pl": "Kolor tylko tego segmentu jako #rrggbb; pozostałe segmenty taśmy zachowują swój.",
-        "pt": "Cor apenas deste segmento como #rrggbb; os outros segmentos da fita mantêm a sua.",
-        "ru": "Цвет только этого сегмента в формате #rrggbb; остальные сегменты ленты сохраняют свой.",
-        "uk": "Колір лише цього сегмента у форматі #rrggbb; інші сегменти стрічки зберігають свій.",
-        "zh-cn": "仅此一个分段的颜色，格式为 #rrggbb；灯带的其他分段保持各自的颜色。"
-      },
-      "type": "string",
-      "role": "level.color.rgb",
-      "read": true,
-      "write": true,
-      "def": "#000000"
-    },
-    "native": {},
-    "_id": "govee-smart.0.devices.h607c-0015.segments.14.color"
   },
   "govee-smart.0.devices.h607c-0015.segments.2": {
     "type": "channel",

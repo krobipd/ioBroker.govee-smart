@@ -279,6 +279,14 @@ export class DeviceManager {
    */
   private stateTreeReady = false;
   private readonly heldPushes = new Map<string, { sku: string; deviceId: string; caps: CloudStateCapability[] }>();
+  /**
+   * Segment values that came before the tree existed, the newest per segment — a push can carry one packet alone.
+   * Written at once they met datapoints that were not created yet.
+   */
+  private readonly heldSegments = new Map<
+    string,
+    { sku: string; deviceId: string; segments: Map<number, MqttSegmentData> }
+  >();
 
   /**
    * main.ts calls this once after the initial state tree exists and the
@@ -300,6 +308,13 @@ export class DeviceManager {
       this.onCloudCapabilities?.(device, held.caps);
     }
     this.heldPushes.clear();
+    for (const held of this.heldSegments.values()) {
+      const device = this.findDeviceBySkuAndId(held.sku, held.deviceId);
+      if (device) {
+        this.onMqttSegmentUpdate?.(device, [...held.segments.values()]);
+      }
+    }
+    this.heldSegments.clear();
   }
   /**
    * Fired after devices were evicted from the account so the adapter runs the
@@ -1777,7 +1792,8 @@ export class DeviceManager {
    */
   public maybeNudgeSeedSku(sku: string, displayName: string | undefined): void {
     const upper = (typeof sku === "string" ? sku : "").toUpperCase();
-    if (!upper || this.nudgedSeedSkus.has(upper)) {
+    // The app's own group stands in the device list, but it is no model.
+    if (!upper || sku === APP_GROUP_SKU || this.nudgedSeedSkus.has(upper)) {
       return;
     }
     this.nudgedSeedSkus.add(upper);
@@ -2037,9 +2053,20 @@ export class DeviceManager {
       device.manualMode && Array.isArray(device.manualSegments) && device.manualSegments.length > 0
         ? segData.filter(s => device.manualSegments!.includes(s.index))
         : segData;
-    if (filtered.length > 0) {
-      this.onMqttSegmentUpdate?.(device, filtered);
+    if (filtered.length === 0) {
+      return;
     }
+    if (this.stateTreeReady) {
+      this.onMqttSegmentUpdate?.(device, filtered);
+      return;
+    }
+    // Held, newest per segment wins — released by main.ts after the tree and the seed.
+    const key = deviceKeyHelper(device.sku, device.deviceId);
+    const held = this.heldSegments.get(key) ?? { sku: device.sku, deviceId: device.deviceId, segments: new Map() };
+    for (const segment of filtered) {
+      held.segments.set(segment.index, segment);
+    }
+    this.heldSegments.set(key, held);
   }
 
   /**

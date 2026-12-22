@@ -1,0 +1,55 @@
+{
+  "proType": 2,
+  "sku": "H1310",
+  "device": "AA:BB:CC:DD:EE:FF:00:13",
+  "softVersion": "1.00.21",
+  "wifiSoftVersion": "1.01.05",
+  "wifiHardVersion": "1.07.05",
+  "cmd": "status",
+  "type": 0,
+  "pactType": 1,
+  "pactCode": 2,
+  "state": {
+    "onOff": 1,
+    "brightness": 6,
+    "color": {
+      "r": 255,
+      "g": 178,
+      "b": 91
+    },
+    "colorTemInKelvin": 0,
+    "mode": 5,
+    "sta": {
+      "stc": "0_0_49_-416095_-703_-106_0_400004_37"
+    },
+    "result": 1,
+    "wifiFuncList": [
+      {
+        "type": 1,
+        "subType": [1, 2, 3, 4, 5, 9, 10]
+      },
+      {
+        "type": 2,
+        "subType": {
+          "wifiPactType": 1,
+          "wifiPactCode": 1
+        }
+      }
+    ]
+  },
+  "op": {
+    "command": [
+      "qgUVAAAAAAAAAAAAAAAAAAAAALo=",
+      "qqUBIP+yW2T/AABk/38AZP8AANw=",
+      "qqUCZP9/AGT/AABk/38AZP8AAA0=",
+      "qqUDZP9/AAAAAAAAAAAAAAAAAOg=",
+      "qhEAAB4PDwD/MgAAAAAADw8DAGs=",
+      "qhL/AGQAAIAKAP+uVAAAAAEDAK4=",
+      "qiP/AAAAgAAAAIAAAACAAAAAgHY=",
+      "qkECAgAAAAAAAAAAAAAAAAAAAOs=",
+      "qjYAAAAAAAAAAAAAAAAAAAAAAJw=",
+      "qkIAAAAAAAAAAAAAAAAAAAAAAOg=",
+      "qjEBAgEAAAAAAAAAAAAAAAAAAJk="
+    ]
+  }
+}

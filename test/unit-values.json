@@ -11,6 +11,18 @@
     "unit": "K",
     "file": "test/fixtures/inventory/govee-h1310-state.json"
   },
+  "devices.h1310-0013.segments.*.brightness": {
+    "id": "devices.h1310-0013.segments.0.brightness",
+    "recorded": 32,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h1310-status.json",
+    "encoded": {
+      "field": ["op", "command", 1],
+      "encoding": "base64",
+      "offset": 3,
+      "bytes": 1
+    }
+  },
   "devices.h5109-0005.sensor.battery": {
     "id": "devices.h5109-0005.sensor.battery",
     "recorded": 100,
@@ -71,6 +83,18 @@
     "unit": "%",
     "file": "test/fixtures/inventory/govee-cloud.json"
   },
+  "devices.h607c-0015.segments.*.brightness": {
+    "id": "devices.h607c-0015.segments.0.brightness",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h607c-status.json",
+    "encoded": {
+      "field": ["op", "command", 1],
+      "encoding": "base64",
+      "offset": 3,
+      "bytes": 1
+    }
+  },
   "devices.h6172-0001.control.brightness": {
     "id": "devices.h6172-0001.control.brightness",
     "recorded": 45,
@@ -97,21 +121,33 @@
   },
   "devices.h6199-0002.control.brightness": {
     "id": "devices.h6199-0002.control.brightness",
-    "recorded": 1,
+    "recorded": 100,
     "unit": "%",
-    "file": "test/fixtures/inventory/govee-cloud.json"
+    "file": "test/fixtures/inventory/govee-h6199-status.json"
   },
   "devices.h6199-0002.control.color_temperature": {
     "id": "devices.h6199-0002.control.color_temperature",
-    "recorded": 2000,
+    "recorded": 6667,
     "unit": "K",
-    "file": "test/fixtures/inventory/govee-cloud.json"
+    "file": "test/fixtures/inventory/govee-h6199-status.json"
   },
   "devices.h6199-0002.music.music_sensitivity": {
     "id": "devices.h6199-0002.music.music_sensitivity",
     "recorded": 100,
     "unit": "%",
     "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "devices.h6199-0002.segments.*.brightness": {
+    "id": "devices.h6199-0002.segments.0.brightness",
+    "recorded": 92,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h6199-status.json",
+    "encoded": {
+      "field": ["op", "command", 2],
+      "encoding": "base64",
+      "offset": 3,
+      "bytes": 1
+    }
   },
   "devices.h61a8-000f.control.brightness": {
     "id": "devices.h61a8-000f.control.brightness",
@@ -130,6 +166,18 @@
     "recorded": 100,
     "unit": "%",
     "file": "test/fixtures/inventory/govee-cloud.json"
+  },
+  "devices.h61a8-000f.segments.*.brightness": {
+    "id": "devices.h61a8-000f.segments.0.brightness",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h61a8-status.json",
+    "encoded": {
+      "field": ["op", "command", 1],
+      "encoding": "base64",
+      "offset": 3,
+      "bytes": 1
+    }
   },
   "devices.h66a1-0014.control.brightness": {
     "id": "devices.h66a1-0014.control.brightness",
