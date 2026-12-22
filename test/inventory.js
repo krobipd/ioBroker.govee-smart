@@ -879,9 +879,18 @@ async function feedFixtures(harness) {
   }
   // The LAN scan runs every 30 s; announcing until the adapter asks the light for its status makes the first answer land
   // whenever the adapter's listen socket came up. A new process asks right after it found the light (claimLanStatusRequest:
-  // no status read yet), and every feed follows a fresh start — the fixture native gives the adapter no reason to write its
-  // instance object, so no host restart falls into a feed. A stopped adapter ends it too ("a taken port" waits 1 s for the
-  // feed; announcing on, it would reach the next suite's adapter before that suite's feed listens).
+  // no status read yet). A stopped adapter gets nothing (announcing on would reach the next suite's adapter before that
+  // suite's feed listens), and one that stays stopped ends the feed. In the upgrade suite the adapter removes a setting of
+  // the previous release and the host starts it again: the feed goes on with that second start, or it would never hear
+  // the lights' reports and keep the segments Govee's device list gives.
+  const goneForGood = async () =>
+    harness.didAdapterStop() &&
+    !(await waitWindow(
+      "the host starts the stopped adapter again",
+      RESTART_DELAY_MS + 2000,
+      () => !harness.didAdapterStop(),
+      250,
+    ));
   let asked = false;
   const ask = msg => {
     try {
@@ -890,8 +899,8 @@ async function feedFixtures(harness) {
       // not a command
     }
   };
-  const found = () => {
-    if (asked || harness.didAdapterStop()) {
+  const found = async () => {
+    if (asked || (await goneForGood())) {
       return true;
     }
     lan.announce();
@@ -905,10 +914,13 @@ async function feedFixtures(harness) {
   } finally {
     lan.socket.off("message", ask);
   }
-  // The lights report themselves until their segments stand in the tree: a report before the tree is built is not kept,
-  // and the one that corrects the number of segments only rebuilds it.
+  // The lights report themselves until their segments stand in the tree: the report that corrects the number of segments
+  // only rebuilds the tree, the next one fills it.
   let missing = [];
   const reported = async () => {
+    if (await goneForGood()) {
+      return true;
+    }
     broker.report();
     missing = [];
     for (const [id, val] of Object.entries(REPORTED_SEGMENTS)) {
@@ -917,7 +929,7 @@ async function feedFixtures(harness) {
         missing.push(`${id} = ${JSON.stringify(state?.val)}, want ${val}`);
       }
     }
-    return missing.length === 0 || harness.didAdapterStop();
+    return missing.length === 0;
   };
   if (!(await waitWindow("the lights report their segments", 60000, reported, 1000))) {
     throw new Error(`the lights' own reports did not reach the tree within 60 s:\n${missing.join("\n")}`);

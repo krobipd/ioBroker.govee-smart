@@ -84,8 +84,7 @@ describe("buildScenePackets", () => {
 });
 
 describe("scene type picks the command byte of the data frames (H612F, 2026-12-17)", () => {
-  // Govee's library for the H612F, recorded 2026-12-16 (`Ressourcen/govee-smart/szenen-bibliotheken-2026-12-16/H612F.json`):
-  // Sweet is sceneType 1. On krobi's strip it ran with `01` and showed the wrong animation with `02`.
+  // Govee's library for the H612F, recorded 2026-12-16: Sweet is sceneType 1. On krobi's strip it ran with `01` and showed the wrong animation with `02`.
   const sweet = "gwH/tP8yAATwAB7qACu8AP/jAP8=";
   const firstFrame = (packets: string[]): string => Buffer.from(packets[0], "base64").toString("hex");
 
@@ -117,8 +116,7 @@ describe("scene type picks the command byte of the data frames (H612F, 2026-12-1
 
 describe("scene encoding h6022 — the app's scene switch 12 (#126)", () => {
   // govee2mqtt PR #716 (`src/lan_api.rs`, test `scene_command_h6022`), proven on a H6022 by two users: the frames below
-  // are its snapshot, byte for byte. The data is Aurora (code 8481) of Govee's H6022 library, recorded 2026-12-16
-  // (`Ressourcen/govee-smart/szenen-bibliotheken-2026-12-16/H6022.json`, sceneType 5).
+  // are its snapshot, byte for byte. The data is Aurora (code 8481) of Govee's H6022 library, recorded 2026-12-16 (sceneType 5).
   const aurora =
     "QQD/AGQAAi0AAx8AARoAAP8LFRYgISorLDQ1Nj4/QElKS1VdYGdocnN8fVFkBgAB//8AAAAAIgADFAABD4sA/xchIiwtNjc4Qmhpc3R+f1lkBgAB//8AAAAA";
   const hex = (packets: string[]): string[] => packets.map(p => Buffer.from(p, "base64").toString("hex"));
