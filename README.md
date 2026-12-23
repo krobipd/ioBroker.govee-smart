@@ -114,7 +114,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: the diagnostics report carries the device's own answer to its live status request, not only how fast it came
 - Fixed: older lights such as the H6110 switch again when controlled over the Govee account
 - Fixed: the colour temperature no longer keeps its old value while the light shows a colour, and the colour no longer shows Govee's placeholder in colour-temperature mode
-- New: a colour temperature set in the Govee app as a white colour also shows as colour temperature — every step of the app's table from 1000 to 10000 K, within the light's own range
+- New: a white tone set in the Govee app also shows as colour temperature, at every step of the app's table from 1000 to 10000 K within the light's own range
 - Fixed: local snapshots and the segment wizard restore a colour as a colour and a colour temperature as a colour temperature
 - Fixed: a device renamed in the Govee app also shows its new name after a restart
 - Fixed: a device's IP address is no longer emptied when the adapter starts before it finds the device on the network again
@@ -132,8 +132,8 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: each device shows its test status in info.tier; the separate diag folder is gone
 - Changed: every brightness in percent carries ioBroker's role for it, level.dimmer instead of level.brightness
 - Fixed: the night light brightness of the H7131 heater shows its unit, percent
-- Changed: a verification code stays in the settings after use; the adapter no longer clears the field and restarts itself
-- Changed: Govee's Cloud limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
+- Changed: a verification code stays in the settings after use; the adapter no longer clears it and restarts itself
+- Changed: Govee's limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
 - Changed: needs js-controller 8.0.2 and Admin 8.3.27
 - New: every device shows as a card in the admin's device manager, with its connection ways LAN, Govee account and API
 - New: add a light by its IP address, and change a light's address on its card
@@ -142,7 +142,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: delete a device on its card; it stays out until it is admitted again from the excluded devices
 - New: two settings decide whether a deleted datapoint with a recording goes, and whether its recorded data goes with it
 - Fixed: a start that fails ends with an error line, and ioBroker starts the instance again
-- Fixed: with a Govee account, a cloud temperature that comes in °F is recognised by the account's own reading and shown in °C
+- Fixed: with a Govee account, a temperature the API sends in °F is recognised by the account's own reading and shown in °C
 - New: the datapoints in the object tree carry a description
 - Fixed: the H1741 battery shows the bars of the Govee app as 0, 25, 50, 75 or 100 % instead of the raw byte as a percentage
 - Fixed: lights such as the H6199 and the H605C no longer get a segment they do not have; a tree that has one gets back to the right number
