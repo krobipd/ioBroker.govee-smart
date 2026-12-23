@@ -507,7 +507,7 @@ export async function onStateChange(
     const allTook = await adapter.groupFanout!.fanOut(device, stateSuffix, val);
     if (allTook) {
       await adapter.setState(id, { val, ack: true });
-      await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val);
+      await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
     }
     return;
   }
@@ -530,7 +530,7 @@ export async function onStateChange(
         adapter.log.debug(`Command failed for ${deviceLabel(device)} — raw: ${errText(err)}`);
         return;
       }
-      await dropdownReset.resetRelatedDropdowns(adapter, prefix, "snapshotLocal");
+      await dropdownReset.resetRelatedDropdowns(adapter, prefix, "snapshotLocal", state.ts);
     }
     await adapter.setState(id, { val, ack: true });
     return;
@@ -650,7 +650,7 @@ export async function onStateChange(
         return;
       }
       await ackUnlessReported(adapter, device, id, stateSuffix, val);
-      await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val);
+      await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
       return;
     }
 
@@ -665,7 +665,7 @@ export async function onStateChange(
       stateSuffix,
       command === "colorTemperature" && typeof sent === "number" ? sent : val,
     );
-    await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val);
+    await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
   } catch (err) {
     adapter.log.warn(`Command failed for ${deviceLabel(device)}: ${describeError(err)}`);
     adapter.log.debug(`Command failed for ${deviceLabel(device)} — raw: ${errText(err)}`);

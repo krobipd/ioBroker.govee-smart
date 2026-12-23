@@ -137,6 +137,31 @@ describe("resetModeDropdowns", () => {
   });
 });
 
+describe("a selection made after the write that ends the other modes", () => {
+  const selection = (ack: boolean, ts: number, lc: number): ioBroker.State => ({ val: "2", ack, ts, lc, from: "" });
+  it.each([
+    ["chosen later, not confirmed yet", selection(false, 1003, 1003), false],
+    ["chosen later and confirmed", selection(true, 1005, 1003), false],
+    ["the same entry chosen again later", selection(false, 1003, 500), false],
+    ["chosen before, confirmed after", selection(true, 1005, 997), true],
+    ["chosen before and never confirmed", selection(false, 997, 997), true],
+  ])("%s", async (_name, stored, reset) => {
+    const { adapter, writes } = makeAdapter();
+    adapter.getStateAsync = stateId =>
+      Promise.resolve(structuredClone(stateId === id("music.music_mode") ? stored : null));
+    await resetAfterWrite(adapter, PREFIX, "control.color_rgb", "#123456", 1000);
+    expect(writes.map(w => w.id)).toEqual(reset ? [id("music.music_mode")] : []);
+  });
+
+  it("power off reported by the device ends every mode", async () => {
+    const { adapter, writes } = makeAdapter();
+    adapter.getStateAsync = stateId =>
+      Promise.resolve(stateId === id("music.music_mode") ? selection(true, 1005, 1003) : null);
+    await resetModeDropdowns(adapter, PREFIX, "");
+    expect(writes.map(w => w.id)).toEqual([id("music.music_mode")]);
+  });
+});
+
 describe("resetRelatedDropdowns", () => {
   it("resets the OTHER mode dropdowns but keeps the command's own", async () => {
     const { adapter, states } = makeAdapter({

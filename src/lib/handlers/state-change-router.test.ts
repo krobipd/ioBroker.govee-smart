@@ -917,6 +917,32 @@ describe("sendMusicCommand", () => {
     expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 8, sensitivity: 100, autoColor: 0 }]);
   });
 
+  it("a music mode chosen while a colour is still being sent stays, one chosen before the colour becomes ---", async () => {
+    // CI 51336808424: colour and power off went out over LAN, the music mode written 3 ms later waited for the API — and
+    // their reset confirmed it as "---".
+    for (const [musicAt, expected] of [
+      [1003, []],
+      [997, [{ id: id("music.music_mode"), val: "0" }]],
+    ] as const) {
+      const lanDev = { ...musicDevice([3, 5]), lanIp: "192.168.1.50" };
+      const rig = makeRig([lanDev]);
+      const adapter = rig.adapter as unknown as { getStateAsync: (id: string) => Promise<ioBroker.State | null> };
+      adapter.getStateAsync = stateId =>
+        Promise.resolve(
+          stateId === id("music.music_mode")
+            ? { val: "1", ack: false, ts: musicAt, lc: musicAt, from: "system.adapter.admin.0" }
+            : null,
+        );
+      await onStateChange(rig.adapter, id("control.color_rgb"), {
+        val: "#123456",
+        ack: false,
+        ts: 1000,
+      } as ioBroker.State);
+      expect(rig.commands).toHaveLength(1);
+      expect(rig.acks.filter(a => a.id === id("music.music_mode"))).toEqual(expected);
+    }
+  });
+
   it("LAN: a model whose catalog entry routes its music there goes over the API", async () => {
     const lanDev = musicDeviceNamed(STRIP_MODES);
     const rig = makeRig([lanDev], {

@@ -96,12 +96,14 @@ export function stateToCommand(suffix: string): string | null {
  * @param prefix Device or group state prefix
  * @param stateSuffix The written datapoint (`control.power`, `scenes.light_scene`, …)
  * @param val The value that went out
+ * @param since When the user wrote it — a selection made at that moment or later stays
  */
 export async function resetAfterWrite(
   adapter: GroupStateHelpersAdapter,
   prefix: string,
   stateSuffix: string,
   val: ioBroker.StateValue,
+  since?: number,
 ): Promise<void> {
   const command = stateToCommand(stateSuffix);
   if (!command) {
@@ -109,13 +111,13 @@ export async function resetAfterWrite(
   }
   // One setting of the projector switches it to its own mode, whatever scene ran before.
   if ((command === "power" && val === false) || command.startsWith(PROJECTOR_COMMAND)) {
-    await resetModeDropdowns(adapter, prefix, "");
+    await resetModeDropdowns(adapter, prefix, "", since);
     return;
   }
   if (command === "music" && stateSuffix !== "music.music_mode") {
     return;
   }
-  await resetRelatedDropdowns(adapter, prefix, command);
+  await resetRelatedDropdowns(adapter, prefix, command, since);
 }
 
 /**
@@ -125,17 +127,30 @@ export async function resetAfterWrite(
  * @param adapter ioBroker adapter surface
  * @param prefix Device state prefix
  * @param activeCommand The command that was just executed
+ * @param since When the user wrote it, see {@link resetAfterWrite}
  */
 export async function resetRelatedDropdowns(
   adapter: GroupStateHelpersAdapter,
   prefix: string,
   activeCommand: string,
+  since?: number,
 ): Promise<void> {
   if (!(activeCommand in COMMAND_DROPDOWN)) {
     return;
   }
   const ownDropdown = COMMAND_DROPDOWN[activeCommand];
-  await resetModeDropdowns(adapter, prefix, ownDropdown);
+  await resetModeDropdowns(adapter, prefix, ownDropdown, since);
+}
+
+/**
+ * Whether the user chose this selection at `since` or later. Its last change says so, not its timestamp alone — the
+ * confirmation of an earlier choice renews that; the same entry chosen again changes nothing and is still unconfirmed.
+ *
+ * @param selection The dropdown's state
+ * @param since The moment to compare with
+ */
+function chosenSince(selection: ioBroker.State, since: number): boolean {
+  return selection.lc >= since || (!selection.ack && selection.ts >= since);
 }
 
 /**
@@ -146,17 +161,21 @@ export async function resetRelatedDropdowns(
  * @param adapter ioBroker adapter surface
  * @param prefix Device state prefix
  * @param keep   Dropdown path to leave untouched (e.g. "music.music_mode"), or "" to reset all
+ * @param since When the user wrote the mode that ends the others. The reset runs after the send, and a selection made
+ *   meanwhile is the newer wish: without this the colour of a moment ago set the music mode chosen after it to "---",
+ *   confirmed, while its command was still on its way. A report of the device carries no such moment.
  */
 export async function resetModeDropdowns(
   adapter: GroupStateHelpersAdapter,
   prefix: string,
   keep: string,
+  since = Infinity,
 ): Promise<void> {
   await Promise.all(
     MODE_DROPDOWNS.filter(d => d !== keep).map(async dropdown => {
       const stateId = `${adapter.namespace}.${prefix}.${dropdown}`;
       const current = await adapter.getStateAsync(stateId);
-      if (current?.val && current.val !== "0" && current.val !== 0) {
+      if (current?.val && current.val !== "0" && current.val !== 0 && !chosenSince(current, since)) {
         await adapter.setState(stateId, { val: "0", ack: true });
       }
     }),
