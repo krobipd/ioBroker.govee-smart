@@ -1538,7 +1538,7 @@ function normalizeUnit(unit?: string): string | undefined {
  *
  * @param str Input string to sanitize
  */
-function sanitizeId(str: string): string {
+export function sanitizeId(str: string): string {
   return str
     .replace(/([a-z])([A-Z])/g, "$1_$2")
     .replace(/[^a-zA-Z0-9_]/g, "_")

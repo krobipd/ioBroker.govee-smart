@@ -26,6 +26,7 @@ interface SchemaNode {
   pattern?: string;
   minimum?: number;
   maximum?: number;
+  maxItems?: number;
   properties?: Record<string, SchemaNode>;
   patternProperties?: Record<string, SchemaNode>;
 }
@@ -47,6 +48,7 @@ interface CatalogRules {
   pushDecoders: Set<unknown>;
   sceneEncodings: Set<unknown>;
   segmentEncodings: Set<unknown>;
+  partSwitchesMax: number;
   overrideTargets: Map<string, Set<unknown>>;
 }
 
@@ -90,9 +92,9 @@ function list(root: unknown, path: string[], field: "enum" | "required"): unknow
  *
  * @param root The parsed schema
  * @param path Property names from the root
- * @param field `minimum`, `maximum`
+ * @param field `minimum`, `maximum`, `maxItems`
  */
-function bound(root: unknown, path: string[], field: "minimum" | "maximum"): number {
+function bound(root: unknown, path: string[], field: "minimum" | "maximum" | "maxItems"): number {
   const value = node(root, path)[field];
   if (typeof value !== "number") {
     throw new Error(`devices.schema.json: ${path.join(".")}.${field} is no number`);
@@ -153,6 +155,7 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
     pushDecoders: new Set(list(schema, [...quirks, "pushDecoder"], "enum")),
     sceneEncodings: new Set(list(schema, [...quirks, "sceneEncoding"], "enum")),
     segmentEncodings: new Set(list(schema, [...quirks, "segmentEncoding"], "enum")),
+    partSwitchesMax: bound(schema, [...quirks, "partSwitches"], "maxItems"),
     overrideTargets: new Map(
       keys(schema, overrides).map(cmd => [cmd, new Set(list(schema, [...overrides, cmd], "enum"))]),
     ),
@@ -245,8 +248,11 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
       msg: `'brightnessUnit' must be one of ${[...rules.brightnessUnits].join("/")} (got ${JSON.stringify(q.brightnessUnit)})`,
     });
   }
-  if (q.ignoredCloudCapabilities !== undefined) {
-    const caps = q.ignoredCloudCapabilities;
+  for (const field of ["ignoredCloudCapabilities", "partSwitches"] as const) {
+    const caps = q[field];
+    if (caps === undefined) {
+      continue;
+    }
     if (
       !Array.isArray(caps) ||
       caps.length === 0 ||
@@ -255,8 +261,10 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
     ) {
       issues.push({
         sku,
-        msg: `'ignoredCloudCapabilities' must be a non-empty list of distinct capability instances (got ${JSON.stringify(caps)})`,
+        msg: `'${field}' must be a non-empty list of distinct capability instances (got ${JSON.stringify(caps)})`,
       });
+    } else if (field === "partSwitches" && caps.length > rules.partSwitchesMax) {
+      issues.push({ sku, msg: `'partSwitches' names at most ${rules.partSwitchesMax} parts (got ${caps.length})` });
     }
   }
   if (q.transportOverrides !== undefined) {

@@ -115,6 +115,13 @@ export interface DeviceQuirks {
    * A model without the quirk keeps the strip form.
    */
   segmentEncoding?: SegmentEncoding;
+  /**
+   * The toggle capabilities that switch one part of the lamp each, in the order of the part number the device knows
+   * them by (the first is part 0). Such a toggle goes over the LAN as `33 30 <part> <on>`, and the device's own
+   * `aa 30 <part 0> <part 1>` fills the datapoints — Govee's API never carries their state, and on some models it
+   * confirms the command without effect (H607C #15; H1252, lasswellt/govee-homeassistant #223).
+   */
+  partSwitches?: string[];
 }
 
 /** The push decoders a catalogue entry may name — each measured on the device it is named after (`appliance-frames.ts`). */

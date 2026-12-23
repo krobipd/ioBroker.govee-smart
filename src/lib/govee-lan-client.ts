@@ -6,6 +6,7 @@ import {
   buildScenePackets,
   buildDiyPackets,
   buildGradientPacket,
+  buildPartSwitchPacket,
   buildMusicModePacket,
   buildSegmentColorPacket,
   buildSegmentBrightnessPacket,
@@ -805,6 +806,17 @@ export class GoveeLanClient {
    */
   setGradient(ip: string, on: boolean): void {
     this.sendPtReal(ip, [buildGradientPacket(on)]);
+  }
+
+  /**
+   * Switch one part of a lamp via ptReal BLE-passthrough.
+   *
+   * @param ip Device IP address
+   * @param part The device's part number (catalogue quirk `partSwitches`)
+   * @param on Part on/off
+   */
+  setPartSwitch(ip: string, part: number, on: boolean): void {
+    this.sendPtReal(ip, [buildPartSwitchPacket(part, on)]);
   }
 
   /**

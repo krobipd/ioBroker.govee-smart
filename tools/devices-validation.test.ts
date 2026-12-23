@@ -60,6 +60,9 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ sceneEncoding: "h6022" })).toEqual([]);
     expect(msgs({ segmentEncoding: "h6061" })[0]).toMatch(/segmentEncoding/);
     expect(msgs({ segmentEncoding: "panel" })).toEqual([]);
+    expect(msgs({ partSwitches: ["a", "a"] })[0]).toMatch(/'partSwitches' .* distinct/);
+    expect(msgs({ partSwitches: ["a", "b", "c"] })[0]).toMatch(/at most 2/);
+    expect(msgs({ partSwitches: ["a", "b"] })).toEqual([]);
     expect(msgs({ ignoredCloudCapabilities: ["a", "a"] })[0]).toMatch(/distinct/);
     expect(msgs({ brokenPlatformApi: "yes" })[0]).toMatch(/boolean/);
   });

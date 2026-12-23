@@ -1656,6 +1656,47 @@ describe("DeviceManager", () => {
       expect(dev.pushReports).toEqual(expect.arrayContaining(["control.mode_value", "control.work_mode"]));
     });
 
+    it("a lamp's own report of its parts reaches their switches, and only that report confirms them from then on", () => {
+      const parts = new DeviceRegistry({
+        data: {
+          devices: {
+            H1252: {
+              name: "Ceiling Light",
+              type: "light",
+              status: "seed",
+              quirks: { partSwitches: ["mainLightToggle", "backgroundLightToggle"] },
+            },
+          },
+        },
+      });
+      const dm2 = new DeviceManager(mockLog, mockTimers, parts, new DeviceIdRegistry());
+      dm2.handleLanDiscovery({ ip: "192.168.1.96", device: "AABBCCDDEEFF0096", sku: "H1252" });
+      const dev = dm2.getDevices()[0];
+      dev.capabilities = [
+        { type: "devices.capabilities.toggle", instance: "mainLightToggle" },
+        { type: "devices.capabilities.toggle", instance: "backgroundLightToggle" },
+      ] as CloudCapability[];
+      dm2.releaseHeldPushes();
+      const received: Array<{ instance?: string; value: unknown }> = [];
+      dm2.setOnCloudCapabilities((_, caps) =>
+        caps.forEach(c => received.push({ instance: c.instance, value: c.state?.value })),
+      );
+      const frame = Buffer.alloc(20);
+      frame.set([0xaa, 0x30, 0x01, 0x00]);
+      frame[19] = 0xaa ^ 0x30 ^ 0x01;
+      dm2.handleMqttStatus({
+        sku: "H1252",
+        device: "AABBCCDDEEFF0096",
+        cmd: "status",
+        op: { command: [frame.toString("base64")] },
+      });
+      expect(received).toEqual([
+        { instance: "mainLightToggle", value: 1 },
+        { instance: "backgroundLightToggle", value: 0 },
+      ]);
+      expect(dev.pushReports).toEqual(["control.background_light_toggle", "control.main_light_toggle"]);
+    });
+
     it("a push that arrives before the state tree exists is held — and applied once the tree is released, newest packet only", () => {
       // Same device as above, but the adapter has not finished its state
       // creation yet (stateTreeReady is false — the default). Applying the

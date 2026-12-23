@@ -60,7 +60,7 @@ Promotion-Pfad: ⚪ → 🟢 → ✅. Linear, jede neue Bestätigung kann hochpr
 
 ### Quirk-Felder / Quirk fields
 
-Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese zwölf Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these twelve fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
+Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese dreizehn Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these thirteen fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
 
 | Feld / Field                                        | Wann verwenden / When to use                                                                                                          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -75,6 +75,7 @@ Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese zw
 | `pushDecoder: "h7127-purifier" \| "h1741-battery"`  | Welcher Decoder den eigenen Status-Push des Geräts in Datenpunkte liest (H7127, H1741)                                                |
 | `sceneEncoding: "h6022"`                            | Szenen der Art 5 brauchen über LAN eine eigene Form (H6022)                                                                           |
 | `segmentEncoding: "panel" \| "h60b0"`               | Einzelne Segmente werden über LAN anders adressiert als bei einem Streifen (Wandpaneele H6061 …, H60B0)                               |
+| `partSwitches: ["…", "…"]`                          | Diese Schalter der API schalten je einen Teil der Lampe und gehen über LAN (erster Eintrag = Teil 0; H607C, H1252)                    |
 | `brokenBrokerCommands: true`                        | Der Govee-Account überträgt die Lichtbefehle dieses Modells nicht                                                                     |
 | `brokenBrokerCommands: true`                        | Das Modell führt Lichtbefehle über den Govee-Account nicht aus — sie gehen über LAN, sonst über die API (heute trägt es kein Eintrag) |
 

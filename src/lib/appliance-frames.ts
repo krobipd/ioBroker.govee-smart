@@ -121,6 +121,33 @@ const DECODERS: Readonly<Record<PushDecoder, FrameDecoder>> = {
 };
 
 /**
+ * The switched parts of a lamp from its own status push: `aa 30 <part 0> <part 1>`, 1 = lit (H1252 and H60A6,
+ * lasswellt/govee-homeassistant #223). A lamp that is off reports its parts as off. Other models use `aa 30` for
+ * something else, hence only with the quirk, and a byte other than 0 or 1 drops the frame.
+ *
+ * @param device    The device the packet belongs to
+ * @param opCommand `op.command` of the status packet (base64 frames), unchecked
+ * @param parts     The catalogue's `partSwitches` quirk — none: nothing is decoded
+ */
+export function decodePartSwitches(
+  device: GoveeDevice,
+  opCommand: unknown,
+  parts: readonly string[] | undefined,
+): CloudStateCapability[] {
+  if (!parts || !Array.isArray(opCommand)) {
+    return [];
+  }
+  const frame = opCommand.map(parseFrame).find(f => f?.fn === 0x30);
+  const values = frame ? parts.map((_, part) => frame.bytes[2 + part]) : [];
+  if (values.some(value => value > 1)) {
+    return [];
+  }
+  return values
+    .map((value, part) => ({ type: GOVEE_CAP_TYPE.TOGGLE, instance: parts[part], state: { value } }))
+    .filter(({ instance }) => device.capabilities.some(c => c.instance === instance));
+}
+
+/**
  * Decode an appliance's own status push into the capability shape the cloud
  * pipeline already understands (`applyCloudCapabilities`). Local first: the
  * device says what it does; the cloud read is only the seed at start.

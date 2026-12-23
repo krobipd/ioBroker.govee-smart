@@ -651,7 +651,7 @@ export class CommandRouter {
   }
 
   /**
-   * Send a generic capability command via Cloud API.
+   * Send a generic capability command: a part switch of a lamp over the LAN, everything else via Cloud API.
    * Used for capability types not explicitly handled (toggle, dynamic_scene, etc.)
    *
    * @param device Target device
@@ -665,6 +665,14 @@ export class CommandRouter {
     capabilityInstance: string,
     value: unknown,
   ): Promise<void> {
+    const part = this.registry.getQuirks(device.sku)?.partSwitches?.indexOf(capabilityInstance) ?? -1;
+    if (part >= 0 && device.lanIp && this.lanClient) {
+      const on = Boolean(value);
+      this.onDiagLog?.(device.deviceId, "debug", `sendCommand ${capabilityInstance}=${on} → LAN`);
+      this.lanClient.setPartSwitch(device.lanIp, part, on);
+      this.onCommandResult?.(device, { stateId: capabilityInstance, value: on, transport: "LAN", ok: true });
+      return;
+    }
     if (!this.cloudClient || !device.channels.cloud) {
       // Throw rather than return, same rule as sendCloudCommand below: the
       // command did NOT run, and a silent return let every caller ack the

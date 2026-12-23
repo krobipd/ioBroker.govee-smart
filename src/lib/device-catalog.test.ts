@@ -27,6 +27,7 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   pushDecoder: true,
   sceneEncoding: true,
   segmentEncoding: true,
+  partSwitches: true,
 };
 
 interface SchemaNode {

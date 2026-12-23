@@ -46,6 +46,7 @@ function makeLanStub(): { client: GoveeLanClient; calls: LanCall[] } {
     setDiyScene: record("setDiyScene"),
     setMusicMode: record("setMusicMode"),
     setGradient: record("setGradient"),
+    setPartSwitch: record("setPartSwitch"),
     setSegmentColor: record("setSegmentColor"),
     setSegmentBrightness: record("setSegmentBrightness"),
     sendPtReal: record("sendPtReal"),
@@ -805,6 +806,70 @@ describe("CommandRouter", () => {
       await router.sendCapabilityCommand(makeDevice(), "devices.capabilities.toggle", "gradientToggle", true);
       expect(cloud.calls).toHaveLength(1);
       expect(cloud.calls[0].value).toBe(1);
+    });
+
+    describe("the part switches of a lamp (catalog quirk partSwitches, issue #15)", () => {
+      const TOGGLE = "devices.capabilities.toggle";
+      const setup = (): {
+        router: CommandRouter;
+        lan: ReturnType<typeof makeLanStub>;
+        cloud: ReturnType<typeof makeCloudStub>;
+        results: Array<{ stateId: string; value: unknown; transport: string; ok: boolean }>;
+      } => {
+        const parts = new DeviceRegistry({
+          data: {
+            devices: {
+              H607C: {
+                name: "Floor Lamp 2",
+                type: "light",
+                status: "seed",
+                quirks: { partSwitches: ["pillarLightToggle", "baseLightToggle"] },
+              },
+            },
+          } as never,
+        });
+        const lan = makeLanStub();
+        const cloud = makeCloudStub();
+        const router = new CommandRouter(mockLog, noopTimers, parts);
+        router.setLanClient(lan.client);
+        router.setCloudClient(cloud.client);
+        router.setRateLimiter(makeRateLimiter());
+        const results: Array<{ stateId: string; value: unknown; transport: string; ok: boolean }> = [];
+        router.onCommandResult = (_, r) => results.push(r);
+        return { router, lan, cloud, results };
+      };
+
+      it("go over the LAN with the part number of the device, and the report names the LAN", async () => {
+        const { router, lan, cloud, results } = setup();
+        const device = makeDevice({ sku: "H607C" });
+        await router.sendCapabilityCommand(device, TOGGLE, "pillarLightToggle", true);
+        await router.sendCapabilityCommand(device, TOGGLE, "baseLightToggle", false);
+        expect(lan.calls).toEqual([
+          { method: "setPartSwitch", args: ["192.168.1.42", 0, true] },
+          { method: "setPartSwitch", args: ["192.168.1.42", 1, false] },
+        ]);
+        expect(cloud.calls).toEqual([]);
+        expect(results).toEqual([
+          { stateId: "pillarLightToggle", value: true, transport: "LAN", ok: true },
+          { stateId: "baseLightToggle", value: false, transport: "LAN", ok: true },
+        ]);
+      });
+
+      it("go through the API without a LAN address, and so does every other toggle of the lamp", async () => {
+        const { router, lan, cloud } = setup();
+        await router.sendCapabilityCommand(
+          makeDevice({ sku: "H607C", lanIp: undefined }),
+          TOGGLE,
+          "baseLightToggle",
+          true,
+        );
+        await router.sendCapabilityCommand(makeDevice({ sku: "H607C" }), TOGGLE, "dreamViewToggle", true);
+        expect(cloud.calls.map(c => [c.instance, c.value])).toEqual([
+          ["baseLightToggle", 1],
+          ["dreamViewToggle", 1],
+        ]);
+        expect(lan.calls).toEqual([]);
+      });
     });
 
     it("forwards non-toggle value verbatim", async () => {

@@ -227,6 +227,16 @@ export function buildGradientPacket(on: boolean): string {
 }
 
 /**
+ * Build a Base64-encoded BLE packet that switches one part of a lamp via ptReal: `33 30 <part> <on>`.
+ *
+ * @param part The device's part number (catalogue quirk `partSwitches`)
+ * @param on Part on/off
+ */
+export function buildPartSwitchPacket(part: number, on: boolean): string {
+  return Buffer.from(finishPacket([0x33, 0x30, part, on ? 0x01 : 0x00])).toString("base64");
+}
+
+/**
  * Build a Base64-encoded BLE packet for music mode via ptReal
  * (`33 05 <sub-mode> <effect code> <sensitivity> [<lead> 01 R G B]`). Without a
  * colour the effect picks its own; the zeros of the padding say so.

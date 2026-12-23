@@ -7,7 +7,7 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
-import { decodeApplianceFrames } from "./appliance-frames";
+import { decodeApplianceFrames, decodePartSwitches } from "./appliance-frames";
 import { createTestDevice } from "../../test/test-helpers";
 import type { CloudCapability, GoveeDevice } from "./types";
 
@@ -269,5 +269,50 @@ describe("decodeApplianceFrames — H1741 battery (issue #50)", () => {
   it("reads nothing from another device's `aa 42` — mains devices send it too", () => {
     const h1310 = createTestDevice({ sku: "H1310", type: "devices.types.fan" });
     expect(decodeApplianceFrames(h1310, h1741Push("qkIwAAAAAAAAAAAAAAAAAAAAANg="), undefined)).toEqual([]);
+  });
+});
+
+describe("decodePartSwitches — the lit parts of a lamp (aa 30 <part 0> <part 1>)", () => {
+  const PARTS = ["mainLightToggle", "backgroundLightToggle"];
+  const lamp = (instances = PARTS): GoveeDevice =>
+    createTestDevice({
+      sku: "H1252",
+      capabilities: instances.map(instance => ({ type: "devices.capabilities.toggle", instance })),
+    });
+  const frame = (...head: number[]): string => {
+    const bytes = Buffer.alloc(20);
+    Buffer.from(head).copy(bytes);
+    bytes[19] = bytes.subarray(0, 19).reduce((xor, b) => xor ^ b, 0);
+    return bytes.toString("base64");
+  };
+  const read = (command: unknown, parts: string[] | undefined = PARTS, device = lamp()): unknown[] =>
+    decodePartSwitches(device, command, parts).map(c => [c.instance, c.state?.value]);
+
+  it("reads each part from its own byte", () => {
+    expect(read([frame(0xaa, 0x05, 0x15), frame(0xaa, 0x30, 1, 0)])).toEqual([
+      ["mainLightToggle", 1],
+      ["backgroundLightToggle", 0],
+    ]);
+    expect(read([frame(0xaa, 0x30, 0, 1)])).toEqual([
+      ["mainLightToggle", 0],
+      ["backgroundLightToggle", 1],
+    ]);
+  });
+
+  it("reads nothing without the quirk, without the frame, and from junk", () => {
+    expect(decodePartSwitches(lamp(), [frame(0xaa, 0x30, 1, 0)], undefined)).toEqual([]);
+    expect(read([frame(0xaa, 0x05, 0x15)])).toEqual([]);
+    expect(read("aa30")).toEqual([]);
+  });
+
+  it("drops a frame that says something else — another byte value or a wrong checksum", () => {
+    expect(read([frame(0xaa, 0x30, 8, 1)])).toEqual([]);
+    const broken = Buffer.from(frame(0xaa, 0x30, 1, 0), "base64");
+    broken[19] ^= 1;
+    expect(read([broken.toString("base64")])).toEqual([]);
+  });
+
+  it("fills only a switch the device declares", () => {
+    expect(read([frame(0xaa, 0x30, 1, 1)], PARTS, lamp(["mainLightToggle"]))).toEqual([["mainLightToggle", 1]]);
   });
 });

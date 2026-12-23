@@ -21,6 +21,7 @@ export const GOVEE_CAP_TYPE = {
   MUSIC_SETTING: "devices.capabilities.music_setting",
   ONLINE: "devices.capabilities.online",
   WORK_MODE: "devices.capabilities.work_mode",
+  TOGGLE: "devices.capabilities.toggle",
   TEMPERATURE_SETTING: "devices.capabilities.temperature_setting",
 } as const;
 

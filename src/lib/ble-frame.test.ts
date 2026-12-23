@@ -4,6 +4,7 @@ import {
   sceneCommandAndData,
   usesSceneEncoding,
   buildGradientPacket,
+  buildPartSwitchPacket,
   buildMusicModePacket,
   buildDiyPackets,
   buildSegmentBitmask,
@@ -186,6 +187,16 @@ describe("buildGradientPacket", () => {
       xor ^= buf[i];
     }
     expect(buf[19]).toBe(xor);
+  });
+});
+
+describe("buildPartSwitchPacket", () => {
+  it("builds the frames the Govee app stored in a H607C's own snapshot (issue #15)", () => {
+    const hex = (part: number, on: boolean): string =>
+      Buffer.from(buildPartSwitchPacket(part, on), "base64").toString("hex");
+    expect(hex(0, true)).toBe(`33300001${"00".repeat(15)}02`);
+    expect(hex(1, true)).toBe(`33300101${"00".repeat(15)}03`);
+    expect(hex(1, false)).toBe(`33300100${"00".repeat(15)}02`);
   });
 });
 

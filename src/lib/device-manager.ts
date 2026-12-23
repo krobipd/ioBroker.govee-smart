@@ -37,7 +37,7 @@ import type { AppDeviceEntry, GoveeApiClient } from "./govee-api-client";
 import { isUnreachable, type GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
 import { isLightAddress } from "./ipv4";
-import { decodeApplianceFrames } from "./appliance-frames";
+import { decodeApplianceFrames, decodePartSwitches } from "./appliance-frames";
 import {
   ACCOUNT_LIST_LANE,
   APP_API_LANE,
@@ -76,7 +76,7 @@ import {
 } from "./types";
 import { classifyError, formatChannelFail, logCallFailure, type ErrorCategory } from "./error-category";
 import { rgbToHex } from "./color";
-import { colorTableRange } from "./capability-mapper";
+import { colorTableRange, sanitizeId } from "./capability-mapper";
 import { colorModeOf } from "./color-mode";
 import { extractHttpStatus, HttpError } from "./http-client";
 
@@ -1868,10 +1868,16 @@ export class DeviceManager {
       // device family and routed through the same pipe as the App-API and
       // cloud-event values. Local first: the cloud state read is only the seed
       // at start, the push keeps the datapoints live without a cloud call.
-      const pushed = decodeApplianceFrames(device, update.op.command, this.registry.getQuirks(device.sku)?.pushDecoder);
+      const quirks = this.registry.getQuirks(device.sku);
+      const parts = decodePartSwitches(device, update.op.command, quirks?.partSwitches);
+      const pushed = [...decodeApplianceFrames(device, update.op.command, quirks?.pushDecoder), ...parts];
       if (pushed.some(c => c.instance === "workMode")) {
         this.learnPushReports(device, ["control.work_mode", "control.mode_value"]);
       }
+      this.learnPushReports(
+        device,
+        parts.map(c => `control.${sanitizeId(c.instance)}`),
+      );
       if (pushed.length > 0) {
         if (!this.stateTreeReady) {
           // Held, newest wins — released by main.ts after the tree and the seed.

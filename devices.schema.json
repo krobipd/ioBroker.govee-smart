@@ -126,6 +126,14 @@
           "enum": ["panel", "h60b0"],
           "description": "How single segments are addressed over the LAN — 'panel' is the Govee app's form for the wall panels (H6061 and relatives: the segment mask directly behind the colour temperature), 'h60b0' the side light of the H60B0 (frames 2c 02 instead of 15, proven on the device). Without it the strip form applies."
         },
+        "partSwitches": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "minItems": 1,
+          "maxItems": 2,
+          "uniqueItems": true,
+          "description": "The toggle capabilities that switch one part of the lamp each, in the order of the device's part number (the first is part 0) — they go over the LAN as 33 30 <part> <on>, and the device's own aa 30 report fills their datapoints. Without it the toggles go through the API."
+        },
         "brokenPlatformApi": {
           "type": "boolean",
           "description": "Cloud platform-API metadata is unreliable — adapter skips Cloud-cap mapping and falls back to LAN-default states."
