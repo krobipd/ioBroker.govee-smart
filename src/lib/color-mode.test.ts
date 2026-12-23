@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { colorModeOf, isColorPlaceholder, KELVIN_OF_TABLE_COLOR, restoresAsColorTemperature } from "./color-mode";
+import {
+  colorModeOf,
+  isColorPlaceholder,
+  KELVIN_OF_TABLE_COLOR,
+  restoresAsColorTemperature,
+  tableColorOf,
+} from "./color-mode";
 
 describe("colorModeOf — the colour mode a report names (GV-32)", () => {
   it("Kelvin > 0 is colour temperature: Govee's colour beside it is a placeholder, not the light's colour", () => {
@@ -69,6 +75,13 @@ describe("the colour-temperature table", () => {
     expect(kelvins).toHaveLength(91);
     expect(Math.min(...kelvins)).toBe(1000);
     expect(Math.max(...kelvins)).toBe(10000);
+  });
+
+  it("gives the colour of the nearest step, at the ends the outermost one", () => {
+    expect(tableColorOf(4000)).toBe("#ffd5a1");
+    expect(tableColorOf(4049)).toBe("#ffd5a1");
+    expect(tableColorOf(500)).toBe("#ff3300");
+    expect(tableColorOf(20000)).toBe("#cfdaff");
   });
 });
 

@@ -28,6 +28,8 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   sceneEncoding: true,
   segmentEncoding: true,
   partSwitches: true,
+  accountBrightnessMin: true,
+  accountOldColor: true,
 };
 
 interface SchemaNode {

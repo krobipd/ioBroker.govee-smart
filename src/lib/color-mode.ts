@@ -139,6 +139,16 @@ export const KELVIN_OF_TABLE_COLOR: ReadonlyMap<string, number> = new Map(
 );
 
 /**
+ * The table colour (`#rrggbb`) of a colour temperature — the nearest 100-K step inside the table.
+ *
+ * @param kelvin The colour temperature
+ */
+export function tableColorOf(kelvin: number): string {
+  const step = Math.max(0, Math.min(TABLE.length - 1, Math.round((kelvin - TABLE[0][0]) / 100)));
+  return `#${TABLE[step][1]}`;
+}
+
+/**
  * `#rrggbb` of three channels, each clamped to 0–255.
  *
  * @param r Red

@@ -49,6 +49,7 @@ interface CatalogRules {
   sceneEncodings: Set<unknown>;
   segmentEncodings: Set<unknown>;
   partSwitchesMax: number;
+  accountBrightnessMin: { min: number; max: number };
   overrideTargets: Map<string, Set<unknown>>;
 }
 
@@ -156,6 +157,10 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
     sceneEncodings: new Set(list(schema, [...quirks, "sceneEncoding"], "enum")),
     segmentEncodings: new Set(list(schema, [...quirks, "segmentEncoding"], "enum")),
     partSwitchesMax: bound(schema, [...quirks, "partSwitches"], "maxItems"),
+    accountBrightnessMin: {
+      min: bound(schema, [...quirks, "accountBrightnessMin"], "minimum"),
+      max: bound(schema, [...quirks, "accountBrightnessMin"], "maximum"),
+    },
     overrideTargets: new Map(
       keys(schema, overrides).map(cmd => [cmd, new Set(list(schema, [...overrides, cmd], "enum"))]),
     ),
@@ -247,6 +252,19 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
       sku,
       msg: `'brightnessUnit' must be one of ${[...rules.brightnessUnits].join("/")} (got ${JSON.stringify(q.brightnessUnit)})`,
     });
+  }
+  if (q.accountBrightnessMin !== undefined) {
+    const lowest = q.accountBrightnessMin;
+    const { min, max } = rules.accountBrightnessMin;
+    if (typeof lowest !== "number" || !Number.isInteger(lowest) || lowest < min || lowest > max) {
+      issues.push({
+        sku,
+        msg: `'accountBrightnessMin' must be a whole number ${min}..${max} (got ${JSON.stringify(lowest)})`,
+      });
+    }
+  }
+  if (q.accountOldColor !== undefined && q.accountOldColor !== true) {
+    issues.push({ sku, msg: `'accountOldColor' can only be true (got ${JSON.stringify(q.accountOldColor)})` });
   }
   for (const field of ["ignoredCloudCapabilities", "partSwitches"] as const) {
     const caps = q[field];

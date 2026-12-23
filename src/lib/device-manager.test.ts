@@ -5745,6 +5745,46 @@ describe("requestStaleStatuses — the status request over the account broker (i
     expect(d.iotTopic).toBe("GD/0123456789abcdef0123456789abcdef");
   });
 
+  it("the account list names the hardware generation, and an old light's own brightness arrives as percent (#64)", async () => {
+    const old = new DeviceRegistry({
+      data: {
+        devices: {
+          H6199: {
+            name: "TV Strip",
+            type: "light",
+            status: "seed",
+            quirks: { accountBrightnessMin: 20 },
+          },
+        },
+      },
+    });
+    const dm = new DeviceManager(mockLog, mockTimers, old, new DeviceIdRegistry());
+    const d = createTestDevice({ sku: "H6199", lanIp: undefined, lastLanSeenAt: undefined });
+    (dm as any).devices.set("H6199_aabbccddeeff0011", d);
+    let versionHard: string | undefined = "1.00.01";
+    dm.setApiClient({
+      hasBearerToken: () => true,
+      fetchDeviceList: () =>
+        Promise.resolve([
+          { sku: "H6199", device: "AABBCCDDEEFF0011", deviceName: "TV", versionHard } satisfies AppDeviceEntry,
+        ]),
+    } as never);
+    const report = (brightness: number): number | undefined => {
+      dm.handleMqttStatus({ sku: "H6199", device: "AABBCCDDEEFF0011", cmd: "status", state: { onOff: 1, brightness } });
+      return d.state.brightness;
+    };
+    await dm.pollAppApi();
+    expect(report(20), "issue #26: the bottom of the scale").toBe(1);
+    expect(report(254)).toBe(100);
+    versionHard = undefined;
+    await dm.pollAppApi();
+    expect(d.accountHardware, "a partial answer never takes the generation away").toBe("1.00.01");
+    expect(goveeDeviceToCached(d)).not.toHaveProperty("accountHardware");
+    versionHard = "3.02.01";
+    await dm.pollAppApi();
+    expect(report(20), "the later generation of the same model reports percent").toBe(20);
+  });
+
   it("the report gets Govee's entry as it came, not the parser's projection (issue #50)", async () => {
     const dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
     const d = createTestDevice({ lanIp: undefined, lastLanSeenAt: undefined });

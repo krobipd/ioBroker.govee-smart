@@ -20,7 +20,7 @@ import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_DEVICE_TYPE } from "./govee-constants";
 import { resolveSegmentCount } from "./device-manager/lookups";
 import { SEGMENT_HARD_MAX } from "./segment-list";
-import { brokerCarries, brokerMessage } from "./broker-commands";
+import { brokerCarries, brokerForm, brokerMessage } from "./broker-commands";
 
 /**
  * Outcome of `resolveTransport` — decides which channel handles a command
@@ -513,7 +513,7 @@ export class CommandRouter {
       };
     }
     if (decision.kind === "broker") {
-      const message = brokerMessage(command, value);
+      const message = brokerMessage(command, value, brokerForm(device, this.registry.getQuirks(device.sku)));
       if (device.iotTopic && this.brokerClient?.publishCommand(device.iotTopic, message.cmd, message.data)) {
         this.scheduleBrokerReadBack(device);
         return { sent: message.sent, via: "broker" };

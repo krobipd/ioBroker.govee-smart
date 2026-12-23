@@ -63,6 +63,12 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ partSwitches: ["a", "a"] })[0]).toMatch(/'partSwitches' .* distinct/);
     expect(msgs({ partSwitches: ["a", "b", "c"] })[0]).toMatch(/at most 2/);
     expect(msgs({ partSwitches: ["a", "b"] })).toEqual([]);
+    expect(msgs({ accountBrightnessMin: 0 })[0]).toMatch(/accountBrightnessMin/);
+    expect(msgs({ accountBrightnessMin: 101 })[0]).toMatch(/accountBrightnessMin/);
+    expect(msgs({ accountBrightnessMin: 6.5 })[0]).toMatch(/accountBrightnessMin/);
+    expect(msgs({ accountBrightnessMin: 20 })).toEqual([]);
+    expect(msgs({ accountOldColor: false })[0]).toMatch(/accountOldColor/);
+    expect(msgs({ accountOldColor: true })).toEqual([]);
     expect(msgs({ ignoredCloudCapabilities: ["a", "a"] })[0]).toMatch(/distinct/);
     expect(msgs({ brokenPlatformApi: "yes" })[0]).toMatch(/boolean/);
   });

@@ -1581,6 +1581,32 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
     expect(router.transportUsed(device, "power")).toBe("broker");
   });
 
+  it("an old light gets brightness and colour in its own form, and the written percent is what was sent", async () => {
+    const { router } = cloudRouter(
+      new DeviceRegistry({
+        data: {
+          devices: {
+            H6110: {
+              name: "Strip",
+              type: "light",
+              status: "seed",
+              quirks: { accountBrightnessMin: 6, accountOldColor: true },
+            },
+          },
+        } as never,
+      }),
+    );
+    const broker = makeBroker();
+    router.setBrokerClient(broker.client);
+    const device = makeDevice({ sku: "H6110", lanIp: undefined, iotTopic: TOPIC, accountHardware: "1.00.02" });
+    expect(await router.sendCommand(device, "brightness", 100)).toBe(100);
+    await router.sendCommand(device, "colorRgb", "#ff0000");
+    expect(broker.published.map(({ cmd, data }) => [cmd, data])).toEqual([
+      ["brightness", { val: 254 }],
+      ["color", { r: 255, g: 0, b: 0, red: 255, green: 0, blue: 0 }],
+    ]);
+  });
+
   it("LAN goes first: a light with a LAN address never touches the broker", async () => {
     const lan = makeLanStub();
     const broker = makeBroker();

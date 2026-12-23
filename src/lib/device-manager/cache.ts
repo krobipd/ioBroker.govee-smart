@@ -72,7 +72,7 @@ export function snapshotPacketsFromCache(raw: unknown): SnapshotPackets[] | unde
  * - `lastLanReplyAt` — the live LAN freshness stamp; a stale one would survive
  *   a restart and skew online logic (L11) — `lastLanSeenAt` is its persisted twin
  * - `iotTopic`, `lastStatusRequestAt` — the broker address the account list
- *   hands over every two minutes, and the request stamp (2.39.0)
+ *   hands over every two minutes, and the request stamp (2.39.0); `accountHardware` comes with it
  * - `lastReachabilityRefreshAt`, `lastLanStatusAt`, `lastLanStatusAskedAt` —
  *   attempt stamps; a restart allows one immediate attempt (they were written
  *   to the cache until 3.0.1 although their documentation said otherwise)
@@ -86,6 +86,7 @@ export const RUNTIME_ONLY_KEYS = [
   "groupMembers",
   "lastLanReplyAt",
   "iotTopic",
+  "accountHardware",
   "lastStatusRequestAt",
   "lastReachabilityRefreshAt",
   "unconfirmedSince",
@@ -166,6 +167,7 @@ export function mergeCachedIntoLive(live: GoveeDevice, cached: CachedDeviceData)
     groupMembers: live.groupMembers,
     lastLanReplyAt: live.lastLanReplyAt,
     iotTopic: live.iotTopic,
+    accountHardware: live.accountHardware,
     lastStatusRequestAt: live.lastStatusRequestAt,
     lastReachabilityRefreshAt: live.lastReachabilityRefreshAt,
     unconfirmedSince: live.unconfirmedSince,

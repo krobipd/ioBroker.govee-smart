@@ -122,6 +122,20 @@ export interface DeviceQuirks {
    * confirms the command without effect (H607C #15; H1252, lasswellt/govee-homeassistant #223).
    */
   partSwitches?: string[];
+  /**
+   * The first hardware generation of the model (`versionHard` 1.x) counts brightness from this value to 254 over the
+   * Govee account, in the command and in its status, instead of 1 to 100 (`broker-commands.ts`). Model list and formula
+   * are the Govee app's (`BrightnessConfig`, 7.7.10); proven on the device for the H6054: 50 % is reported as 136,
+   * 100 % as 254 (lasswellt/govee-homeassistant #307), and its 100 % arrived as 35–39 % when sent unscaled
+   * (homebridge-govee #1262). A later generation counts in percent whatever the model — owners of a H6159, H6182 and
+   * H6199 confirmed it (homebridge-govee `awsBrightnessNoScale`, 2023-03).
+   */
+  accountBrightnessMin?: number;
+  /**
+   * The first hardware generation of the model (`versionHard` 1.x) takes colour and colour temperature over the Govee
+   * account as `color` and `colorTem` instead of `colorwc` (the Govee app's `CmdColor`/`CmdColorTem`, 7.7.10).
+   */
+  accountOldColor?: true;
 }
 
 /** The push decoders a catalogue entry may name — each measured on the device it is named after (`appliance-frames.ts`). */

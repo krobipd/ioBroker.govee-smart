@@ -452,6 +452,11 @@ export interface GoveeDevice {
    * never cached, never in the report.
    */
   iotTopic?: string;
+  /**
+   * The hardware version of the account list (`versionHard`, `1.00.02`) — it names the generation an older light
+   * speaks over the account broker (`brokerForm`). Memory only, it comes with the topic.
+   */
+  accountHardware?: string;
   /** When the last status request went to this device (ms). Runtime-only. */
   lastStatusRequestAt?: number;
   /**

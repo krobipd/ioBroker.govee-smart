@@ -76,6 +76,7 @@ import {
 } from "./types";
 import { classifyError, formatChannelFail, logCallFailure, type ErrorCategory } from "./error-category";
 import { rgbToHex } from "./color";
+import { brokerBrightnessPercent, brokerForm } from "./broker-commands";
 import { colorTableRange, sanitizeId } from "./capability-mapper";
 import { colorModeOf } from "./color-mode";
 import { extractHttpStatus, HttpError } from "./http-client";
@@ -1976,7 +1977,7 @@ export class DeviceManager {
     }
     const brightness = coerceFiniteNumber(update.state.brightness);
     if (brightness !== null) {
-      state.brightness = brightness;
+      state.brightness = brokerBrightnessPercent(brightness, brokerForm(device, this.registry.getQuirks(device.sku)));
     }
     let rgb: { r: number; g: number; b: number } | null = null;
     if (update.state.color && typeof update.state.color === "object") {
@@ -2466,6 +2467,9 @@ export class DeviceManager {
       const topic = entry.settings?.topic;
       if (typeof topic === "string" && topic) {
         device.iotTopic = topic;
+      }
+      if (entry.versionHard) {
+        device.accountHardware = entry.versionHard;
       }
       const gw = formatGatewayLabel(entry.settings?.gatewayInfo);
       if (gw && device.gateway !== gw) {

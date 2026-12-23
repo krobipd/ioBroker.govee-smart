@@ -134,6 +134,16 @@
           "uniqueItems": true,
           "description": "The toggle capabilities that switch one part of the lamp each, in the order of the device's part number (the first is part 0) — they go over the LAN as 33 30 <part> <on>, and the device's own aa 30 report fills their datapoints. Without it the toggles go through the API."
         },
+        "accountBrightnessMin": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100,
+          "description": "The model's first hardware generation (versionHard 1.x) counts brightness from this value to 254 over the Govee account, in the command and in its status, instead of 1 to 100. Without it the account carries percent."
+        },
+        "accountOldColor": {
+          "const": true,
+          "description": "The model's first hardware generation (versionHard 1.x) takes colour and colour temperature over the Govee account as the commands color and colorTem instead of colorwc."
+        },
         "brokenPlatformApi": {
           "type": "boolean",
           "description": "Cloud platform-API metadata is unreliable — adapter skips Cloud-cap mapping and falls back to LAN-default states."

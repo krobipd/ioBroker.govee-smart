@@ -1,6 +1,8 @@
 // K18: which command goes over the account broker — LAN first, then the broker, then the Cloud (krobi 2026-10-08 10:02).
 // One rule for the command router (where the command goes) and the confirmation (who acks it, GV-13).
 import { hexToRgb } from "./color";
+import { tableColorOf } from "./color-mode";
+import type { DeviceQuirks } from "./device-catalog";
 import { GOVEE_DEVICE_TYPE } from "./govee-constants";
 import type { GoveeDevice } from "./types";
 
@@ -61,14 +63,76 @@ export interface BrokerMessage {
   sent: unknown;
 }
 
+/** Where an older light differs from {@link brokerMessage}'s usual form. */
+export interface BrokerForm {
+  /** Lowest brightness of a light that counts to 254 — absent: percent. */
+  brightnessMin?: number;
+  /** The light takes `color` and `colorTem` instead of `colorwc`. */
+  oldColor?: boolean;
+}
+
+/** The top of the older lights' brightness scale. */
+const OLD_BRIGHTNESS_MAX = 254;
+
+/**
+ * One percent step on the scale from `min` to 254, as the Govee app counts it (`NumberUtil.calculateProgress`).
+ *
+ * @param min Lowest brightness of the light
+ */
+const brightnessStep = (min: number): number => (OLD_BRIGHTNESS_MAX - min + 3) / 100;
+
+/**
+ * A colour with its channels under the short and the long names — which of them an old light reads differs by model.
+ *
+ * @param color The colour
+ * @param color.r Red
+ * @param color.g Green
+ * @param color.b Blue
+ */
+const bothNames = ({ r, g, b }: { r: number; g: number; b: number }): Record<string, number> => ({
+  r,
+  g,
+  b,
+  red: r,
+  green: g,
+  blue: b,
+});
+
+/**
+ * How this light speaks over the account broker: the catalogue's quirks, for the first hardware generation only.
+ * The generation comes with the topic from the same account list, so it is known whenever a command can go out.
+ *
+ * @param device The light
+ * @param quirks Its catalogue quirks
+ */
+export function brokerForm(device: GoveeDevice, quirks: DeviceQuirks | null | undefined): BrokerForm {
+  if (!device.accountHardware?.startsWith("1.")) {
+    return {};
+  }
+  return { brightnessMin: quirks?.accountBrightnessMin, oldColor: quirks?.accountOldColor };
+}
+
+/**
+ * The percent behind a brightness the light reported over the account broker.
+ *
+ * @param raw The reported value
+ * @param form How this light speaks over the broker
+ */
+export function brokerBrightnessPercent(raw: number, form: BrokerForm): number {
+  const min = form.brightnessMin;
+  return min === undefined ? raw : Math.max(1, Math.min(100, Math.ceil((raw - min) / brightnessStep(min)) + 1));
+}
+
 /**
  * The broker message for a light command, in govee2mqtt's form: `turn` 1/0, `brightness` 0–100, `colorwc` with either
- * the colour (and 0 K) or the colour temperature (and black).
+ * the colour (and 0 K) or the colour temperature (and black). An older light differs by its `form`: brightness up to
+ * 254, `color` with the channels under both names the app and homebridge-govee use, `colorTem` with the table colour.
  *
  * @param command Command token
  * @param value Written value
+ * @param form How this light speaks over the broker
  */
-export function brokerMessage(command: string, value: unknown): BrokerMessage {
+export function brokerMessage(command: string, value: unknown, form: BrokerForm = {}): BrokerMessage {
   switch (command) {
     case "power": {
       const on = value === true || value === 1 || value === "true";
@@ -79,16 +143,32 @@ export function brokerMessage(command: string, value: unknown): BrokerMessage {
       if (!Number.isFinite(pct)) {
         throw new Error(`Brightness ${JSON.stringify(value)} is no number`);
       }
+      const min = form.brightnessMin;
+      if (min !== undefined) {
+        const percent = Math.max(1, pct);
+        return {
+          cmd: "brightness",
+          data: { val: Math.floor(min + (percent - 1) * brightnessStep(min)) },
+          sent: percent,
+        };
+      }
       return { cmd: "brightness", data: { val: pct }, sent: pct };
     }
     case "colorRgb": {
       const color = hexToRgb(String(value));
+      if (form.oldColor) {
+        return { cmd: "color", data: bothNames(color), sent: value };
+      }
       return { cmd: "colorwc", data: { color, colorTemInKelvin: 0 }, sent: value };
     }
     case "colorTemperature": {
       const kelvin = Math.round(Number(value));
       if (!Number.isFinite(kelvin) || kelvin <= 0) {
         throw new Error(`Colour temperature ${JSON.stringify(value)} is no Kelvin value`);
+      }
+      if (form.oldColor) {
+        const color = bothNames(hexToRgb(tableColorOf(kelvin)));
+        return { cmd: "colorTem", data: { color, colorTemInKelvin: kelvin }, sent: kelvin };
       }
       return { cmd: "colorwc", data: { color: { r: 0, g: 0, b: 0 }, colorTemInKelvin: kelvin }, sent: kelvin };
     }
