@@ -245,7 +245,7 @@
   "dmDetailsTree": "ID oggetto: %s",
   "dmDetailsAddress": "Indirizzo IP: %s",
   "dmDelete": "Elimina",
-  "dmDeleteConfirm": "Eliminare \"%s\" insieme a tutti i suoi punti dati? La cronologia e i collegamenti alle visualizzazioni vanno persi. L’adattatore non lo riprende dal tuo account Govee né dalla ricerca LAN finché non lo riammetti in \"Dispositivi esclusi…\".",
+  "dmDeleteConfirm": "Eliminare \"%s\" insieme a tutti i suoi punti dati? L’adattatore non lo riprende dal tuo account Govee né dalla ricerca LAN finché non lo riammetti in \"Dispositivi esclusi…\".",
   "dmActionFailed": "L’azione non è riuscita: %s",
   "dmExcluded": "Dispositivi esclusi…",
   "dmExcludedTitle": "Dispositivi eliminati che l’adattatore non riprende",

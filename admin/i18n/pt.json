@@ -245,7 +245,7 @@
   "dmDetailsTree": "ID do objeto: %s",
   "dmDetailsAddress": "Endereço IP: %s",
   "dmDelete": "Eliminar",
-  "dmDeleteConfirm": "Eliminar \"%s\" juntamente com todos os seus pontos de dados? O histórico e as ligações de visualização perdem-se. O adaptador não o volta a aceitar da sua conta Govee nem da pesquisa LAN até que o admita novamente em \"Dispositivos excluídos…\".",
+  "dmDeleteConfirm": "Eliminar \"%s\" juntamente com todos os seus pontos de dados? O adaptador não o volta a aceitar da sua conta Govee nem da pesquisa LAN até que o admita novamente em \"Dispositivos excluídos…\".",
   "dmActionFailed": "A ação falhou: %s",
   "dmExcluded": "Dispositivos excluídos…",
   "dmExcludedTitle": "Dispositivos eliminados que o adaptador não volta a aceitar",

@@ -245,7 +245,7 @@
   "dmDetailsTree": "ID obiektu: %s",
   "dmDetailsAddress": "Adres IP: %s",
   "dmDelete": "Usuń",
-  "dmDeleteConfirm": "Usunąć „%s” wraz ze wszystkimi punktami danych? Historia i powiązania wizualizacji zostaną utracone. Adapter nie przyjmie go ponownie z konta Govee ani z wyszukiwania LAN, dopóki nie dopuścisz go ponownie w „Wykluczone urządzenia…”.",
+  "dmDeleteConfirm": "Usunąć „%s” wraz ze wszystkimi punktami danych? Adapter nie przyjmie go ponownie z konta Govee ani z wyszukiwania LAN, dopóki nie dopuścisz go ponownie w „Wykluczone urządzenia…”.",
   "dmActionFailed": "Akcja nie powiodła się: %s",
   "dmExcluded": "Wykluczone urządzenia…",
   "dmExcludedTitle": "Usunięte urządzenia, których adapter nie przyjmuje ponownie",

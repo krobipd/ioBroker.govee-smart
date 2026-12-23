@@ -245,7 +245,7 @@
   "dmDetailsTree": "Object ID: %s",
   "dmDetailsAddress": "IP address: %s",
   "dmDelete": "Delete",
-  "dmDeleteConfirm": "Delete \"%s\" together with all of its datapoints? Its history and any visualisation bindings are lost. The adapter does not take it back from your Govee account or the LAN search until you admit it again under \"Excluded devices…\".",
+  "dmDeleteConfirm": "Delete \"%s\" together with all of its datapoints? The adapter does not take it back from your Govee account or the LAN search until you admit it again under \"Excluded devices…\".",
   "dmActionFailed": "The action failed: %s",
   "dmExcluded": "Excluded devices…",
   "dmExcludedTitle": "Deleted devices the adapter does not take back",
