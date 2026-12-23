@@ -1,4 +1,6 @@
+import type { SegmentEncoding } from "../device-catalog";
 import type { DeviceManager } from "../device-manager";
+import type { DeviceRegistry } from "../device-registry";
 import type { GoveeLanClient } from "../govee-lan-client";
 import type { SegmentWizard, WizardHost, WizardResult } from "../segment-wizard";
 import { SegmentWizard as SegmentWizardClass } from "../segment-wizard";
@@ -19,6 +21,8 @@ export interface WizardHandlerAdapter {
   readonly namespace: string;
   /** The LAN client. */
   readonly lanClient: GoveeLanClient | null;
+  /** This instance's device catalog — it names how a model's segments are addressed. */
+  readonly deviceRegistry: DeviceRegistry;
   /** The device manager — null until the start built it. */
   readonly deviceManager: DeviceManager | null;
   /** The state manager — null until the start built it. */
@@ -61,6 +65,8 @@ export function findDeviceByKey(adapter: WizardHandlerAdapter, key: string): Gov
  * @param adapter The adapter surface
  */
 export function buildWizardHost(adapter: WizardHandlerAdapter): WizardHost {
+  const encodingOf = (device: GoveeDevice): SegmentEncoding | undefined =>
+    adapter.deviceRegistry.getQuirks(device.sku)?.segmentEncoding;
   return {
     log: adapter.log,
     getState: id => adapter.getStateAsync(id),
@@ -71,7 +77,7 @@ export function buildWizardHost(adapter: WizardHandlerAdapter): WizardHost {
       if (!device.lanIp || !adapter.lanClient) {
         return Promise.resolve(false);
       }
-      adapter.lanClient.flashSingleSegment(device.lanIp, idx);
+      adapter.lanClient.flashSingleSegment(device.lanIp, idx, encodingOf(device));
       return Promise.resolve(true);
     },
     restoreStripAtomic: (device, total, color, brightness) => {
@@ -81,7 +87,7 @@ export function buildWizardHost(adapter: WizardHandlerAdapter): WizardHost {
       const r = (color >> 16) & 0xff;
       const g = (color >> 8) & 0xff;
       const b = color & 0xff;
-      adapter.lanClient.restoreAllSegments(device.lanIp, total, r, g, b, brightness);
+      adapter.lanClient.restoreAllSegments(device.lanIp, total, r, g, b, brightness, encodingOf(device));
       return Promise.resolve(true);
     },
     findDevice: key => findDeviceByKey(adapter, key),

@@ -7,6 +7,7 @@ import {
   DEVICE_TYPES,
   PUSH_DECODERS,
   SCENE_ENCODINGS,
+  SEGMENT_ENCODINGS,
   TRANSPORT_TARGETS,
   type DeviceQuirks,
 } from "./device-catalog";
@@ -25,6 +26,7 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   ignoredCloudCapabilities: true,
   pushDecoder: true,
   sceneEncoding: true,
+  segmentEncoding: true,
 };
 
 interface SchemaNode {
@@ -58,6 +60,10 @@ describe("device-catalog — the schema carries the same words as the code (audi
 
   it("scene encodings: the schema enum IS SCENE_ENCODINGS, word for word", () => {
     expect(quirks.sceneEncoding.enum).toEqual([...SCENE_ENCODINGS]);
+  });
+
+  it("segment encodings: the schema enum IS SEGMENT_ENCODINGS, word for word", () => {
+    expect(quirks.segmentEncoding.enum).toEqual([...SEGMENT_ENCODINGS]);
   });
 
   it("transport overrides: the schema keys ARE the configurable commands, each with the transport targets", () => {

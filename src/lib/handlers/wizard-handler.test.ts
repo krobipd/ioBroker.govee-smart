@@ -23,10 +23,15 @@ import {
   runWizardStep,
   type WizardHandlerAdapter,
 } from "./wizard-handler";
+import type { DeviceEntry } from "../device-catalog";
+import { DeviceRegistry } from "../device-registry";
 import type { GoveeDevice } from "../types";
 import { createTestDevice, mockLog } from "../../../test/test-helpers";
 
-function makeAdapter(devices: GoveeDevice[]): {
+function makeAdapter(
+  devices: GoveeDevice[],
+  catalog: Record<string, DeviceEntry> = {},
+): {
   adapter: WizardHandlerAdapter;
   applied: Array<{ device: GoveeDevice; mode: boolean; indices?: number[] }>;
 } {
@@ -35,6 +40,7 @@ function makeAdapter(devices: GoveeDevice[]): {
     log: mockLog,
     namespace: "govee-smart.0",
     lanClient: null,
+    deviceRegistry: new DeviceRegistry({ data: { devices: catalog } }),
     deviceManager: {
       getDevices: () => devices,
       sendCommand: () => Promise.resolve(undefined),
@@ -153,6 +159,25 @@ describe("buildWizardHost — atomic LAN closures", () => {
     const host = buildWizardHost(adapter);
     expect(await host.flashSegmentAtomic(device, 7)).toBe(true);
     expect(flashes).toEqual([{ ip: "10.0.0.5", idx: 7 }]);
+  });
+
+  it("the flash and the restore address the segments the way the model's catalog entry says", async () => {
+    const device = createTestDevice({ sku: "H6061", lanIp: "10.0.0.5" });
+    const { adapter } = makeAdapter([device], {
+      H6061: { name: "Hexa", type: "light", status: "seed", quirks: { segmentEncoding: "panel" } },
+    });
+    const calls: unknown[][] = [];
+    (adapter as { lanClient: unknown }).lanClient = {
+      flashSingleSegment: (...args: unknown[]) => calls.push(args),
+      restoreAllSegments: (...args: unknown[]) => calls.push(args),
+    };
+    const host = buildWizardHost(adapter);
+    await host.flashSegmentAtomic(device, 7);
+    await host.restoreStripAtomic(device, 12, 0xff8040, 75);
+    expect(calls).toEqual([
+      ["10.0.0.5", 7, "panel"],
+      ["10.0.0.5", 12, 255, 128, 64, 75, "panel"],
+    ]);
   });
 
   it("flashSegmentAtomic reports false for cloud-only devices so the wizard falls back to segmentBatch", async () => {

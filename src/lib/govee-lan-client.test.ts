@@ -726,6 +726,14 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
         data: { command: [buildSegmentColorPacket(255, 0, 0, all), buildSegmentBrightnessPacket(60, all)] },
       },
     });
+    client.restoreAllSegments("10.0.0.5", 3, 255, 0, 0, 60, "h60b0");
+    expect(decode(sendSock.sends[1])).toMatchObject({
+      msg: {
+        data: {
+          command: [buildSegmentColorPacket(255, 0, 0, all, "h60b0"), buildSegmentBrightnessPacket(60, all, "h60b0")],
+        },
+      },
+    });
     client.stop();
   });
 
@@ -760,11 +768,18 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
       buildSegmentColorPacket(0xff, 0xff, 0xff, [4]),
       buildSegmentBrightnessPacket(100, [4]),
     ]);
+    client.flashSingleSegment("10.0.0.5", 4, "h60b0");
+    timeouts[1]();
+    expect((decode(sendSock.sends[3]) as { msg: { data: { command: string[] } } }).msg.data.command).toEqual([
+      buildSegmentBrightnessPacket(0, others, "h60b0"),
+      buildSegmentColorPacket(0xff, 0xff, 0xff, [4], "h60b0"),
+      buildSegmentBrightnessPacket(100, [4], "h60b0"),
+    ]);
     // An index the protocol cannot address sends nothing at all.
     client.flashSingleSegment("10.0.0.5", 56);
     client.flashSingleSegment("10.0.0.5", -1);
-    expect(sendSock.sends).toHaveLength(2);
-    expect(timeouts).toHaveLength(1);
+    expect(sendSock.sends).toHaveLength(4);
+    expect(timeouts).toHaveLength(2);
     client.stop();
   });
 

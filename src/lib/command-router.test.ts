@@ -383,7 +383,7 @@ describe("CommandRouter", () => {
       expect(setColorCall).toBeDefined();
       const segColorCall = lan.calls.find(c => c.method === "setSegmentColor");
       expect(segColorCall).toBeDefined();
-      expect(segColorCall!.args).toEqual(["192.168.1.42", 0x00, 0x00, 0xff, [3]]);
+      expect(segColorCall!.args).toEqual(["192.168.1.42", 0x00, 0x00, 0xff, [3], undefined]);
     });
 
     it("routes segmentBrightness:N to setSegmentBrightness", async () => {
@@ -393,7 +393,28 @@ describe("CommandRouter", () => {
       await router.sendCommand(makeDevice(), "segmentBrightness:5", 50);
       const segBrightCall = lan.calls.find(c => c.method === "setSegmentBrightness");
       expect(segBrightCall).toBeDefined();
-      expect(segBrightCall!.args).toEqual(["192.168.1.42", 50, [5]]);
+      expect(segBrightCall!.args).toEqual(["192.168.1.42", 50, [5], undefined]);
+    });
+
+    it("every segment command names the way the model's catalog entry addresses segments", async () => {
+      const panels = new DeviceRegistry({
+        data: {
+          devices: { H6061: { name: "Hexa", type: "light", status: "seed", quirks: { segmentEncoding: "panel" } } },
+        } as never,
+      });
+      const lan = makeLanStub();
+      const router = new CommandRouter(mockLog, noopTimers, panels);
+      router.setLanClient(lan.client);
+      const device = makeDevice({ sku: "H6061", segmentCount: 8 });
+      await router.sendCommand(device, "segmentColor:3", "#0000FF");
+      await router.sendCommand(device, "segmentBrightness:5", 50);
+      await router.sendCommand(device, "segmentBatch", "0-1:#ff0000:40");
+      expect(lan.calls.filter(c => c.method.startsWith("setSegment")).map(c => c.args.slice(1))).toEqual([
+        [0, 0, 255, [3], "panel"],
+        [50, [5], "panel"],
+        [255, 0, 0, [0, 1], "panel"],
+        [40, [0, 1], "panel"],
+      ]);
     });
 
     it("rejects negative segment index — and says so, so the router does not confirm it", async () => {

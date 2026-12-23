@@ -60,7 +60,7 @@ Promotion-Pfad: ⚪ → 🟢 → ✅. Linear, jede neue Bestätigung kann hochpr
 
 ### Quirk-Felder / Quirk fields
 
-Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese neun Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these nine fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
+Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese zwölf Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these twelve fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
 
 | Feld / Field                                        | Wann verwenden / When to use                                                                                                          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -73,6 +73,9 @@ Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese ne
 | `brightnessUnit: "%"`                               | Govee nennt zur Helligkeit keine Einheit, der Wert ist eine Prozentangabe (z.B. Nachtlicht des H7131)                                 |
 | `ignoredCloudCapabilities: ["<instance>", …]`       | Govee bestätigt einen Befehl mit „success“, das Gerät tut nichts (z.B. H1250, H8120)                                                  |
 | `pushDecoder: "h7127-purifier" \| "h1741-battery"`  | Welcher Decoder den eigenen Status-Push des Geräts in Datenpunkte liest (H7127, H1741)                                                |
+| `sceneEncoding: "h6022"`                            | Szenen der Art 5 brauchen über LAN eine eigene Form (H6022)                                                                           |
+| `segmentEncoding: "panel" \| "h60b0"`               | Einzelne Segmente werden über LAN anders adressiert als bei einem Streifen (Wandpaneele H6061 …, H60B0)                               |
+| `brokenBrokerCommands: true`                        | Der Govee-Account überträgt die Lichtbefehle dieses Modells nicht                                                                     |
 | `brokenBrokerCommands: true`                        | Das Modell führt Lichtbefehle über den Govee-Account nicht aus — sie gehen über LAN, sonst über die API (heute trägt es kein Eintrag) |
 
 Wenn dein Gerät einen Quirk braucht der hier fehlt: erst Issue mit Diagnostics-JSON aufmachen — wir entscheiden gemeinsam ob es ein neues Feld im Schema rechtfertigt oder im bestehenden Vokabular abgebildet werden kann. Schema-Erweiterungen kommen mit dem Code-Pfad der sie auswertet zusammen rein.

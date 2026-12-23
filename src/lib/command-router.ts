@@ -15,7 +15,7 @@ import type { GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
 import { lanColorTemperatureK } from "./govee-lan-client";
 import { applySceneSpeed, usesSceneEncoding } from "./ble-frame";
-import type { ConfigurableOverrideCommand, TransportTarget } from "./device-catalog";
+import type { ConfigurableOverrideCommand, SegmentEncoding, TransportTarget } from "./device-catalog";
 import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_DEVICE_TYPE } from "./govee-constants";
 import { resolveSegmentCount } from "./device-manager/lookups";
@@ -528,6 +528,15 @@ export class CommandRouter {
   }
 
   /**
+   * How this model's segments are addressed over the LAN — undefined = the strip form.
+   *
+   * @param device Target device
+   */
+  private segmentEncoding(device: GoveeDevice): SegmentEncoding | undefined {
+    return this.registry.getQuirks(device.sku)?.segmentEncoding;
+  }
+
+  /**
    * Segment-color dispatcher honouring the resolved transport decision.
    *
    * @param device Target device
@@ -551,7 +560,7 @@ export class CommandRouter {
     if (decision.kind === "lan" && device.lanIp && this.lanClient) {
       await this.forceColorMode(device);
       const { r, g, b } = hexToRgb(value as string);
-      this.lanClient.setSegmentColor(device.lanIp, r, g, b, [segIdx]);
+      this.lanClient.setSegmentColor(device.lanIp, r, g, b, [segIdx], this.segmentEncoding(device));
       return;
     }
     if (decision.kind === "cloud") {
@@ -593,10 +602,15 @@ export class CommandRouter {
         const r = (parsed.color >> 16) & 0xff;
         const g = (parsed.color >> 8) & 0xff;
         const b = parsed.color & 0xff;
-        this.lanClient.setSegmentColor(device.lanIp, r, g, b, parsed.segments);
+        this.lanClient.setSegmentColor(device.lanIp, r, g, b, parsed.segments, this.segmentEncoding(device));
       }
       if (parsed.brightness !== undefined) {
-        this.lanClient.setSegmentBrightness(device.lanIp, parsed.brightness, parsed.segments);
+        this.lanClient.setSegmentBrightness(
+          device.lanIp,
+          parsed.brightness,
+          parsed.segments,
+          this.segmentEncoding(device),
+        );
       }
       this.onSegmentBatchUpdate?.(device, parsed);
       return;
@@ -628,7 +642,7 @@ export class CommandRouter {
     }
     if (decision.kind === "lan" && device.lanIp && this.lanClient) {
       await this.forceColorMode(device);
-      this.lanClient.setSegmentBrightness(device.lanIp, value as number, [segIdx]);
+      this.lanClient.setSegmentBrightness(device.lanIp, value as number, [segIdx], this.segmentEncoding(device));
       return;
     }
     if (decision.kind === "cloud") {

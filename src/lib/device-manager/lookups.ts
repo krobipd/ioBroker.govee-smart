@@ -1,4 +1,5 @@
-import { decodeBleFrame } from "../ble-frame";
+import { decodeBleFrame, segmentsOfColorFrame } from "../ble-frame";
+import type { SegmentEncoding } from "../device-catalog";
 import { SEGMENT_HARD_MAX } from "../segment-list";
 import {
   normalizeDeviceId,
@@ -169,9 +170,8 @@ export function parseMqttSegmentData(commands: string[]): ParsedMqttSegments {
 
 /**
  * The segment count the app's own snapshots address — an independent
- * reference for a count read from an AA-A5 push. Decodes the `33 05 15 01`
- * frames (`RR GG BB`, five bytes, then the 7-byte segment mask in bytes 12-18,
- * least significant bit first — the layout `buildSegmentBitmask` writes) and
+ * reference for a count read from an AA-A5 push. Decodes the segment colour
+ * frames in the model's form ({@link segmentsOfColorFrame}) and
  * returns the highest addressed segment + 1 over all snapshots; `null` when no
  * snapshot carries such a frame (other sub-commands, e.g. the H1310's `03`/`04`,
  * are not decoded — their layout is not known).
@@ -180,8 +180,9 @@ export function parseMqttSegmentData(commands: string[]): ParsedMqttSegments {
  * H1741 8 (`ff 00`) — each equal to the model's AA-A5 count.
  *
  * @param snapshotBleCmds Snapshot BLE packets (per snapshot, per command group)
+ * @param encoding The model's `segmentEncoding` quirk, if any
  */
-export function segmentCountFromSnapshotFrames(snapshotBleCmds: unknown): number | null {
+export function segmentCountFromSnapshotFrames(snapshotBleCmds: unknown, encoding?: SegmentEncoding): number | null {
   if (!Array.isArray(snapshotBleCmds)) {
     return null;
   }
@@ -194,17 +195,8 @@ export function segmentCountFromSnapshotFrames(snapshotBleCmds: unknown): number
         if (typeof frame !== "string") {
           continue;
         }
-        const b = Buffer.from(frame, "base64");
-        if (b.length !== 20 || b[0] !== 0x33 || b[1] !== 0x05 || b[2] !== 0x15 || b[3] !== 0x01) {
-          continue;
-        }
-        for (let i = 0; i < 7; i++) {
-          for (let bit = 0; bit < 8; bit++) {
-            if ((b[12 + i] >> bit) & 1) {
-              highest = Math.max(highest, i * 8 + bit);
-            }
-          }
-        }
+        const segments = segmentsOfColorFrame(Buffer.from(frame, "base64"), encoding);
+        highest = Math.max(highest, ...(segments ?? []));
       }
     }
   }

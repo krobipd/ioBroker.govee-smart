@@ -22,7 +22,7 @@
  *  5. Unit-Override: API reports a value in another unit (platformTempUnit) or names none (brightnessUnit)
  *  6. Capability-Ignore: API offers a capability the device never acts on (ignoredCloudCapabilities)
  *  7. Decoder-Select: which decoder reads the device's own status push (pushDecoder)
- *     or encodes its library scenes for the LAN (sceneEncoding)
+ *     or encodes its library scenes (sceneEncoding) or its segments (segmentEncoding) for the LAN
  */
 export interface DeviceQuirks {
   /** Override color-temperature range (Govee API often claims a flat 2000-9000K, real range is narrower). */
@@ -108,6 +108,13 @@ export interface DeviceQuirks {
    * come from the app alone. A model without the quirk keeps the generic form (command `02`, data whole).
    */
   sceneEncoding?: SceneEncoding;
+  /**
+   * How single segments are addressed over the LAN (`ble-frame.ts`, `SEGMENT_FORMS`). `panel` is the app's form for the
+   * wall panels (H6061 and its relatives): the segment mask starts three bytes earlier. `h60b0` is the side light of the
+   * H60B0, whose frames start with `2c 02` instead of `15` — proven on the device (lasswellt/govee-homeassistant #211).
+   * A model without the quirk keeps the strip form.
+   */
+  segmentEncoding?: SegmentEncoding;
 }
 
 /** The push decoders a catalogue entry may name — each measured on the device it is named after (`appliance-frames.ts`). */
@@ -121,6 +128,12 @@ export const SCENE_ENCODINGS = ["h6022"] as const;
 
 /** A scene encoding name. */
 export type SceneEncoding = (typeof SCENE_ENCODINGS)[number];
+
+/** The segment encodings a catalogue entry may name (`ble-frame.ts`). */
+export const SEGMENT_ENCODINGS = ["panel", "h60b0"] as const;
+
+/** A segment encoding name. */
+export type SegmentEncoding = (typeof SEGMENT_ENCODINGS)[number];
 
 /**
  * The commands that may appear as a key of `transportOverrides` in devices.json.

@@ -361,6 +361,27 @@ describe("buildSegmentColorPacket", () => {
   });
 });
 
+describe("segment frames of lights that are no strip", () => {
+  const hex = (packet: string): string => Buffer.from(packet, "base64").subarray(0, 19).toString("hex");
+  const padded = (head: string): string => head.replace(/ /g, "").padEnd(38, "0");
+
+  it("a wall panel carries the mask right behind the colour temperature; its brightness frame is the strip's", () => {
+    expect(hex(buildSegmentColorPacket(1, 2, 3, [0, 9], "panel"))).toBe(padded("33 05 15 01 01 02 03 00 00 01 02"));
+    expect(buildSegmentBrightnessPacket(40, [0, 9], "panel")).toBe(buildSegmentBrightnessPacket(40, [0, 9]));
+  });
+
+  // The two frames as measured on an H60B0 (lasswellt/govee-homeassistant #211): `33 05 2c 02 01 R G B 00 00 <mask>`
+  // and `33 05 2c 02 02 <1-100> <mask>`, two mask bytes, bit i = segment i.
+  it("the side light of the H60B0 answers to 2c 02", () => {
+    expect(hex(buildSegmentColorPacket(1, 2, 3, [0, 7], "h60b0"))).toBe(padded("33 05 2c 02 01 01 02 03 00 00 81"));
+    expect(hex(buildSegmentBrightnessPacket(40, [1], "h60b0"))).toBe(padded("33 05 2c 02 02 28 02"));
+  });
+
+  it("the H60B0 frames stay inside the brightness and the mask width the light takes", () => {
+    expect(hex(buildSegmentBrightnessPacket(0, [0, 15, 16, 55], "h60b0"))).toBe(padded("33 05 2c 02 02 01 01 80"));
+  });
+});
+
 describe("buildSegmentBrightnessPacket", () => {
   it("should build 20-byte packet with correct header", () => {
     const buf = Buffer.from(buildSegmentBrightnessPacket(30, [5]), "base64");

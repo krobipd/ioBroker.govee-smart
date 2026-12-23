@@ -15,7 +15,7 @@ import { FORCE_COLOR_MODE_SETTLE_MS } from "./timing-constants";
 import { logCallFailure } from "./error-category";
 import { LogOnce } from "./log-once";
 import { counterpartNamed } from "./api-limits";
-import type { SceneEncoding } from "./device-catalog";
+import type { SceneEncoding, SegmentEncoding } from "./device-catalog";
 import type { MusicEffect } from "./music-codes";
 import { carriesAddress, chosenAddress, localNets, type LocalNet } from "./network-address";
 import { CallGate } from "./call-gate";
@@ -840,27 +840,29 @@ export class GoveeLanClient {
   }
 
   /**
-   * Set segment color via ptReal BLE-passthrough (command 33 05 15 01).
+   * Set segment color via ptReal BLE-passthrough.
    *
    * @param ip Device IP address
    * @param r Red 0-255
    * @param g Green 0-255
    * @param b Blue 0-255
    * @param segments Array of 0-based segment indices
+   * @param encoding The model's `segmentEncoding` quirk, if any
    */
-  setSegmentColor(ip: string, r: number, g: number, b: number, segments: number[]): void {
-    this.sendPtReal(ip, [buildSegmentColorPacket(r, g, b, segments)]);
+  setSegmentColor(ip: string, r: number, g: number, b: number, segments: number[], encoding?: SegmentEncoding): void {
+    this.sendPtReal(ip, [buildSegmentColorPacket(r, g, b, segments, encoding)]);
   }
 
   /**
-   * Set segment brightness via ptReal BLE-passthrough (command 33 05 15 02).
+   * Set segment brightness via ptReal BLE-passthrough.
    *
    * @param ip Device IP address
    * @param brightness Brightness 0-100
    * @param segments Array of 0-based segment indices
+   * @param encoding The model's `segmentEncoding` quirk, if any
    */
-  setSegmentBrightness(ip: string, brightness: number, segments: number[]): void {
-    this.sendPtReal(ip, [buildSegmentBrightnessPacket(brightness, segments)]);
+  setSegmentBrightness(ip: string, brightness: number, segments: number[], encoding?: SegmentEncoding): void {
+    this.sendPtReal(ip, [buildSegmentBrightnessPacket(brightness, segments, encoding)]);
   }
 
   /**
@@ -883,8 +885,9 @@ export class GoveeLanClient {
    *
    * @param ip Device IP address
    * @param idx Target segment index (0-based) to flash white
+   * @param encoding The model's `segmentEncoding` quirk, if any
    */
-  flashSingleSegment(ip: string, idx: number): void {
+  flashSingleSegment(ip: string, idx: number, encoding?: SegmentEncoding): void {
     if (idx < 0 || idx >= SEGMENT_COUNT_MAX) {
       return;
     }
@@ -909,9 +912,9 @@ export class GoveeLanClient {
         return;
       }
       this.sendPtReal(ip, [
-        buildSegmentBrightnessPacket(0, others),
-        buildSegmentColorPacket(0xff, 0xff, 0xff, [idx]),
-        buildSegmentBrightnessPacket(100, [idx]),
+        buildSegmentBrightnessPacket(0, others, encoding),
+        buildSegmentColorPacket(0xff, 0xff, 0xff, [idx], encoding),
+        buildSegmentBrightnessPacket(100, [idx], encoding),
       ]);
     }, delayMs);
     if (handle !== undefined) {
@@ -930,13 +933,25 @@ export class GoveeLanClient {
    * @param g Green 0-255
    * @param b Blue 0-255
    * @param brightness Brightness 0-100
+   * @param encoding The model's `segmentEncoding` quirk, if any
    */
-  restoreAllSegments(ip: string, total: number, r: number, g: number, b: number, brightness: number): void {
+  restoreAllSegments(
+    ip: string,
+    total: number,
+    r: number,
+    g: number,
+    b: number,
+    brightness: number,
+    encoding?: SegmentEncoding,
+  ): void {
     if (total <= 0) {
       return;
     }
     const all = Array.from({ length: total }, (_, i) => i);
-    this.sendPtReal(ip, [buildSegmentColorPacket(r, g, b, all), buildSegmentBrightnessPacket(brightness, all)]);
+    this.sendPtReal(ip, [
+      buildSegmentColorPacket(r, g, b, all, encoding),
+      buildSegmentBrightnessPacket(brightness, all, encoding),
+    ]);
   }
 
   /**

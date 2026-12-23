@@ -122,6 +122,10 @@
           "enum": ["h6022"],
           "description": "How the model's library scenes of Govee's sceneType 5 go over the LAN — 'h6022' is the Govee app's scene switch 12 (first data byte 41/40: command 58 and data 5a + the rest, else command 04 and the data from byte 1; the 41 and 00 cases as in govee2mqtt PR #716, proven on a H6022). Without it the generic form applies."
         },
+        "segmentEncoding": {
+          "enum": ["panel", "h60b0"],
+          "description": "How single segments are addressed over the LAN — 'panel' is the Govee app's form for the wall panels (H6061 and relatives: the segment mask directly behind the colour temperature), 'h60b0' the side light of the H60B0 (frames 2c 02 instead of 15, proven on the device). Without it the strip form applies."
+        },
         "brokenPlatformApi": {
           "type": "boolean",
           "description": "Cloud platform-API metadata is unreliable — adapter skips Cloud-cap mapping and falls back to LAN-default states."

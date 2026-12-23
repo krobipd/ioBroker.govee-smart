@@ -7,6 +7,7 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
+import { buildSegmentColorPacket } from "../ble-frame";
 import { parseMqttSegmentData, resolveSegmentCountWithSource, segmentCountFromSnapshotFrames } from "./lookups";
 import { DeviceManager } from "../device-manager";
 import { DeviceRegistry } from "../device-registry";
@@ -498,6 +499,14 @@ describe("segmentCountFromSnapshotFrames — the app's snapshot masks", () => {
         SNAPSHOT_RECORDINGS["issue-56-govee-smart_h605c-3799_v3.2.1_2026-10-18_122715.json"],
       ),
     ).toBe(14);
+  });
+
+  it("reads the mask where the model's own form has it", () => {
+    const panel = [{ name: "S", cmds: [[buildSegmentColorPacket(1, 2, 3, [0, 9], "panel")]] }];
+    expect(segmentCountFromSnapshotFrames(panel, "panel")).toBe(10);
+    const sideLight = [{ name: "S", cmds: [[buildSegmentColorPacket(1, 2, 3, [7], "h60b0")]] }];
+    expect(segmentCountFromSnapshotFrames(sideLight, "h60b0")).toBe(8);
+    expect(segmentCountFromSnapshotFrames(sideLight)).toBeNull();
   });
 
   it("answers null where no snapshot carries such a frame (the H1310 uses 03/04 frames of unknown layout)", () => {

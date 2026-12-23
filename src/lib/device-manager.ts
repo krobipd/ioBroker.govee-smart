@@ -2088,7 +2088,7 @@ export class DeviceManager {
     if (!trailGuess) {
       return true;
     }
-    const reference = segmentCountFromSnapshotFrames(device.snapshotBleCmds);
+    const reference = this.snapshotSegmentCount(device);
     if (reference === seen) {
       return true;
     }
@@ -2096,6 +2096,15 @@ export class DeviceManager {
       this.deferredSegmentShrink.set(deviceKeyHelper(device.sku, device.deviceId), seen);
     }
     return false;
+  }
+
+  /**
+   * The segment count the device's own app snapshots address, in the model's segment form.
+   *
+   * @param device The light
+   */
+  private snapshotSegmentCount(device: GoveeDevice): number | null {
+    return segmentCountFromSnapshotFrames(device.snapshotBleCmds, this.registry.getQuirks(device.sku)?.segmentEncoding);
   }
 
   /**
@@ -2112,7 +2121,7 @@ export class DeviceManager {
     }
     this.deferredSegmentShrink.delete(key);
     const current = resolveSegmentCount(device, this.registry);
-    if (seen < current && segmentCountFromSnapshotFrames(device.snapshotBleCmds) === seen) {
+    if (seen < current && this.snapshotSegmentCount(device) === seen) {
       this.adoptSegmentCount(device, seen, "corrected to", current);
     }
   }

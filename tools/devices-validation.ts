@@ -46,6 +46,7 @@ interface CatalogRules {
   brightnessUnits: Set<unknown>;
   pushDecoders: Set<unknown>;
   sceneEncodings: Set<unknown>;
+  segmentEncodings: Set<unknown>;
   overrideTargets: Map<string, Set<unknown>>;
 }
 
@@ -151,6 +152,7 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
     brightnessUnits: new Set(list(schema, [...quirks, "brightnessUnit"], "enum")),
     pushDecoders: new Set(list(schema, [...quirks, "pushDecoder"], "enum")),
     sceneEncodings: new Set(list(schema, [...quirks, "sceneEncoding"], "enum")),
+    segmentEncodings: new Set(list(schema, [...quirks, "segmentEncoding"], "enum")),
     overrideTargets: new Map(
       keys(schema, overrides).map(cmd => [cmd, new Set(list(schema, [...overrides, cmd], "enum"))]),
     ),
@@ -223,6 +225,12 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
     issues.push({
       sku,
       msg: `'sceneEncoding' must be one of ${[...rules.sceneEncodings].join("/")} (got ${JSON.stringify(q.sceneEncoding)})`,
+    });
+  }
+  if (q.segmentEncoding !== undefined && !rules.segmentEncodings.has(q.segmentEncoding)) {
+    issues.push({
+      sku,
+      msg: `'segmentEncoding' must be one of ${[...rules.segmentEncodings].join("/")} (got ${JSON.stringify(q.segmentEncoding)})`,
     });
   }
   if (q.platformTempUnit !== undefined && !rules.platformTempUnits.has(q.platformTempUnit)) {

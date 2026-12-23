@@ -1,7 +1,7 @@
 // Govee's BLE frames as the LAN API relays them (ptReal): the encoders for scenes, DIY, music, gradient and
 // segments, the scene-speed byte, and the one rule a received frame has to pass.
 import { clampByte } from "./color";
-import type { SceneEncoding } from "./device-catalog";
+import type { SceneEncoding, SegmentEncoding } from "./device-catalog";
 import type { MusicEffect } from "./music-codes";
 
 /**
@@ -269,49 +269,111 @@ export function buildSegmentBitmask(segments: number[], byteCount: number): numb
   return mask;
 }
 
+/** One way to address segments: the bytes behind `33 05`, the zeros in front of the colour's mask, the mask widths. */
+interface SegmentForm {
+  readonly color: readonly number[];
+  readonly colorGap: number;
+  readonly colorMaskBytes: number;
+  readonly brightness: readonly number[];
+  readonly brightnessMaskBytes: number;
+  readonly brightnessMin: number;
+}
+
+/** The strip form, valid for every model without a `segmentEncoding` quirk. */
+const STRIP_FORM: SegmentForm = {
+  color: [0x15, 0x01],
+  colorGap: 5,
+  colorMaskBytes: SEGMENT_COLOR_BITMASK_BYTES,
+  brightness: [0x15, 0x02],
+  brightnessMaskBytes: SEGMENT_BRIGHTNESS_BITMASK_BYTES,
+  brightnessMin: 0,
+};
+
+/** The other forms, by the quirk that names them. */
+const SEGMENT_FORMS: Readonly<Record<SegmentEncoding, SegmentForm>> = {
+  panel: { ...STRIP_FORM, colorGap: 2 },
+  h60b0: {
+    color: [0x2c, 0x02, 0x01],
+    colorGap: 2,
+    colorMaskBytes: 2,
+    brightness: [0x2c, 0x02, 0x02],
+    brightnessMaskBytes: 2,
+    brightnessMin: 1,
+  },
+};
+
+const segmentForm = (encoding: SegmentEncoding | undefined): SegmentForm =>
+  encoding ? SEGMENT_FORMS[encoding] : STRIP_FORM;
+
 /**
- * Build a Base64-encoded BLE packet for segment color via ptReal.
- * Command: 33 05 15 01 RR GG BB 00×5 bitmask×7
+ * The segments a colour frame of a Govee app snapshot addresses, or null when the frame is no segment colour.
+ *
+ * @param frame The 20 bytes
+ * @param encoding The model's `segmentEncoding` quirk, if any
+ */
+export function segmentsOfColorFrame(frame: Buffer, encoding: SegmentEncoding | undefined): number[] | null {
+  const { color, colorGap, colorMaskBytes } = segmentForm(encoding);
+  const head = [0x33, 0x05, ...color];
+  if (frame.length !== BLE_FRAME_BYTES || head.some((byte, i) => frame[i] !== byte)) {
+    return null;
+  }
+  const maskAt = head.length + 3 + colorGap;
+  return Array.from({ length: colorMaskBytes * 8 }, (_, i) => i).filter(
+    i => (frame[maskAt + Math.floor(i / 8)] >> (i % 8)) & 1,
+  );
+}
+
+/**
+ * Build a Base64-encoded BLE packet for segment color via ptReal. The strip's
+ * command: 33 05 15 01 RR GG BB 00×5 bitmask×7
  *
  * @param r Red 0-255
  * @param g Green 0-255
  * @param b Blue 0-255
  * @param segments Array of 0-based segment indices
+ * @param encoding The model's `segmentEncoding` quirk, if any
  */
-export function buildSegmentColorPacket(r: number, g: number, b: number, segments: number[]): string {
+export function buildSegmentColorPacket(
+  r: number,
+  g: number,
+  b: number,
+  segments: number[],
+  encoding?: SegmentEncoding,
+): string {
+  const form = segmentForm(encoding);
   const data = [
     0x33,
     0x05,
-    0x15,
-    0x01,
+    ...form.color,
     clampByte(r),
     clampByte(g),
     clampByte(b),
-    0x00,
-    0x00,
-    0x00,
-    0x00,
-    0x00,
-    ...buildSegmentBitmask(segments, SEGMENT_COLOR_BITMASK_BYTES),
+    ...new Array<number>(form.colorGap).fill(0),
+    ...buildSegmentBitmask(segments, form.colorMaskBytes),
   ];
   return Buffer.from(finishPacket(data)).toString("base64");
 }
 
 /**
- * Build a Base64-encoded BLE packet for segment brightness via ptReal.
- * Command: 33 05 15 02 BB bitmask×14
+ * Build a Base64-encoded BLE packet for segment brightness via ptReal. The
+ * strip's command: 33 05 15 02 BB bitmask×14
  *
  * @param brightness Brightness 0-100
  * @param segments Array of 0-based segment indices
+ * @param encoding The model's `segmentEncoding` quirk, if any
  */
-export function buildSegmentBrightnessPacket(brightness: number, segments: number[]): string {
+export function buildSegmentBrightnessPacket(
+  brightness: number,
+  segments: number[],
+  encoding?: SegmentEncoding,
+): string {
+  const form = segmentForm(encoding);
   const data = [
     0x33,
     0x05,
-    0x15,
-    0x02,
-    clampByte0_100(brightness),
-    ...buildSegmentBitmask(segments, SEGMENT_BRIGHTNESS_BITMASK_BYTES),
+    ...form.brightness,
+    Math.max(form.brightnessMin, clampByte0_100(brightness)),
+    ...buildSegmentBitmask(segments, form.brightnessMaskBytes),
   ];
   return Buffer.from(finishPacket(data)).toString("base64");
 }
