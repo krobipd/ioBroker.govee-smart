@@ -84,6 +84,12 @@ const QUIRK_TEST_REGISTRY = {
     H9999: { name: "Segment Quirk Strip", type: "light", status: "verified", quirks: { segmentCount: 5 } },
     // Synthetic too: a quirk past the bitmask (57+) that resolveSegmentCount ignores.
     H9998: { name: "Implausible Quirk Strip", type: "light", status: "verified", quirks: { segmentCount: 80 } },
+    H9997: {
+      name: "One-surface Lamp",
+      type: "light",
+      status: "verified",
+      quirks: { ignoredCloudCapabilities: ["segmentedColorRgb"] },
+    },
   },
 };
 
@@ -2687,6 +2693,26 @@ describe("DeviceManager", () => {
 
       expect(changed).toBeNull(); // quirk-locked — no rebuild
       expect(dm.getDevices()[0].segmentCount).toBe(5);
+    });
+
+    it("a light that is one surface has no segments, whatever the cache, a manual list or a report says (#126)", () => {
+      dm.handleLanDiscovery({ ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H9997" });
+      const lamp = dm.getDevices()[0];
+      lamp.segmentCount = 15;
+      lamp.manualSegments = [0, 1, 2];
+      const seen: string[] = [];
+      dm.onSegmentCountChanged = () => seen.push("count");
+      dm.onMqttSegmentUpdate = () => seen.push("segments");
+      dm.releaseHeldPushes();
+      const real: [number, number, number, number] = [100, 255, 206, 146];
+      const page = buildAaA5Packet(1, [real, real, real, real]);
+
+      dm.handleMqttStatus({ sku: "H9997", device: "AABBCCDDEEFF0011", op: { command: [page] } });
+
+      expect(seen).toEqual([]);
+      expect(lamp.pushReports ?? []).not.toContain("segments");
+      expect(dm.syncSegmentCount(lamp)).toBe(0);
+      expect(dm.physicalSegmentCount(lamp)).toBe(0);
     });
 
     it("a quirk resolveSegmentCount ignores (past the bitmask) locks nothing — one validity rule (YAGNI-6)", () => {

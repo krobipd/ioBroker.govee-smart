@@ -229,6 +229,17 @@ export function resolveSegmentCount(device: GoveeDevice, registry: DeviceRegistr
 }
 
 /**
+ * Whether a light is ONE surface although Govee's API names segments for it — the catalog says so by ignoring the
+ * segment capability. It has no segments then, whatever the API, the cache or a report says.
+ *
+ * @param device Target device
+ * @param registry This instance's device catalog
+ */
+export function isOneSurface(device: Pick<GoveeDevice, "sku">, registry: DeviceRegistry): boolean {
+  return registry.getQuirks(device.sku)?.ignoredCloudCapabilities?.includes("segmentedColorRgb") === true;
+}
+
+/**
  * {@link resolveSegmentCount} together with the source that settled it. The
  * diagnostics report names the source from THIS answer — it used to re-derive
  * it with its own copy of the priority, without the plausibility gate, and
@@ -241,6 +252,9 @@ export function resolveSegmentCountWithSource(
   device: GoveeDevice,
   registry: DeviceRegistry,
 ): { count: number; source: SegmentCountSource } {
+  if (isOneSurface(device, registry)) {
+    return { count: 0, source: "quirk" };
+  }
   // A segmentCount quirk is a hard override — Govee's capability count lies for
   // some SKUs; this wins over Cloud, cache and the live MQTT value.
   const override = plausibleSegmentCount(registry.getQuirks(device.sku)?.segmentCount);
@@ -449,6 +463,9 @@ export const SEGMENT_COUNT_MAX = SEGMENT_HARD_MAX + 1;
  * @param registry This instance's device catalog
  */
 export function effectiveSegmentCount(device: GoveeDevice, registry: DeviceRegistry): number {
+  if (isOneSurface(device, registry)) {
+    return 0;
+  }
   const resolved = resolveSegmentCount(device, registry);
   const manualMax =
     Array.isArray(device.manualSegments) && device.manualSegments.length > 0

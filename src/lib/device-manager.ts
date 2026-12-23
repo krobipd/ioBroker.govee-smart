@@ -6,6 +6,7 @@ import { LogOnce } from "./log-once";
 import {
   deviceKey as deviceKeyHelper,
   effectiveSegmentCount,
+  isOneSurface,
   findDeviceBySkuAndId as findDeviceBySkuAndIdHelper,
   isLanDriven,
   parseMqttSegmentData,
@@ -2028,6 +2029,9 @@ export class DeviceManager {
    * @param opCommand Raw `op.command` payload from the MQTT update (string[] when AA A5)
    */
   private processMqttSegmentPacket(device: GoveeDevice, opCommand: string[]): void {
+    if (isOneSurface(device, this.registry)) {
+      return;
+    }
     const { segments: segData, complete, trailGuess } = parseMqttSegmentData(opCommand);
     if (segData.length === 0) {
       return;

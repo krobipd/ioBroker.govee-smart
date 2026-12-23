@@ -18,7 +18,7 @@ import { applySceneSpeed, buildSegmentBrightnessPacket, buildSegmentColorPacket,
 import type { ConfigurableOverrideCommand, SegmentEncoding, TransportTarget } from "./device-catalog";
 import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE } from "./govee-constants";
-import { resolveSegmentCount } from "./device-manager/lookups";
+import { isOneSurface, resolveSegmentCount } from "./device-manager/lookups";
 import { SEGMENT_HARD_MAX } from "./segment-list";
 import { PROJECTOR_COMMAND, projectorPackets, withProjectorValue } from "./projector";
 import { brokerCarries, brokerCarriesFrames, brokerForm, brokerMessage } from "./broker-commands";
@@ -313,7 +313,8 @@ export class CommandRouter {
    * @param command Command type
    */
   private shouldHeuristicallyUseCloud(device: GoveeDevice, command: string): boolean {
-    if (command !== "lightScene") {
+    // A light the catalog knows as one surface is no curtain: its scenes run over the LAN (H6022, issue #126).
+    if (command !== "lightScene" || isOneSurface(device, this.registry)) {
       return false;
     }
     // The count the tree is built from, not the learned value: an unmeasured

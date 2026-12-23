@@ -3493,6 +3493,34 @@ describe("StateManager", () => {
       expect(objects.has("devices.h6160-0011.segments.5")).toBe(false);
     });
 
+    it("takes the segments of an earlier version away from a light that is one surface (#126)", async () => {
+      const oneSurface = new DeviceRegistry({
+        data: {
+          devices: {
+            H6160: {
+              name: "Lamp",
+              type: "light",
+              status: "reported",
+              quirks: { ignoredCloudCapabilities: ["segmentedColorRgb"] },
+            },
+          },
+        } as never,
+      });
+      for (const [reg, left] of [
+        [oneSurface, 0],
+        [registry, 3],
+      ] as const) {
+        const { adapter, objects } = createMockAdapter();
+        const sm = new StateManager(adapter as never, reg);
+        objects.set("devices.h6160-0011.segments", { type: "channel" });
+        objects.set("devices.h6160-0011.segments.0", { type: "channel" });
+        objects.set("devices.h6160-0011.segments.0.color", { type: "state" });
+        // An empty list of definitions alone proves nothing: only the catalog's word removes them
+        await sm.createCloudStates(createTestDevice({}), [], 0);
+        expect([...objects.keys()].filter(k => k.includes(".segments"))).toHaveLength(left);
+      }
+    });
+
     it("should return 0 segments when capability has no fields", async () => {
       const { adapter, objects } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);

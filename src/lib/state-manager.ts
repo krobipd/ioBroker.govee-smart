@@ -9,7 +9,7 @@ import {
 import { GROUP_ICON, iconForGoveeType } from "./device-icons";
 import { extendIfChanged, ObjectWrites } from "./object-write";
 import { infoTypeStates, infoTypeValue, UNKNOWN_DEVICE_TYPE } from "./value-labels";
-import { SEGMENT_COUNT_MAX, resolveDeviceReachability } from "./device-manager/lookups";
+import { SEGMENT_COUNT_MAX, isOneSurface, resolveDeviceReachability } from "./device-manager/lookups";
 import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_DEVICE_TYPE, isAppGroup, PSEUDO_GROUP_SKUS } from "./govee-constants";
 import type { I18nKey } from "./i18n";
@@ -1250,6 +1250,21 @@ export class StateManager {
     // Segment channel if device has segment caps
     if (stateDefs.some(d => d.id.startsWith("_segment_"))) {
       await this.createSegmentStates(device, segmentCount);
+    } else if (isOneSurface(device, this.registry)) {
+      await this.removeSegmentsOnce(prefix);
+    }
+  }
+
+  /**
+   * Take the segments an earlier version built away from a light that is one surface.
+   *
+   * @param prefix Device prefix
+   */
+  private async removeSegmentsOnce(prefix: string): Promise<void> {
+    const id = `${prefix}.segments`;
+    if (this.firstThisRun(id)) {
+      this.forgetReadOnly(id);
+      await this.remove(id, true);
     }
   }
 

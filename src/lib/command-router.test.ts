@@ -592,6 +592,28 @@ describe("CommandRouter", () => {
       expect(call?.args.slice(1)).toEqual([1170, "gwH/tP8yAATwAB7qACu8AP/jAP8=", 1, undefined]);
     });
 
+    it("a light that is one surface runs its scenes over the LAN, though it has no segments (#126)", async () => {
+      const quirks = { ignoredCloudCapabilities: ["segmentedColorRgb"] };
+      const reg = new DeviceRegistry({
+        data: { devices: { H6022: { name: "Table Lamp 2", type: "light", status: "seed", quirks } } } as never,
+      });
+      const lan = makeLanStub();
+      const cloud = makeCloudStub();
+      const router = new CommandRouter(mockLog, noopTimers, reg);
+      router.setLanClient(lan.client);
+      router.setCloudClient(cloud.client);
+      const device = makeDevice({
+        sku: "H6022",
+        segmentCount: 15,
+        channels: { lan: true, mqtt: false, cloud: true },
+        scenes: [{ name: "Aurora", value: {} }],
+        sceneLibrary: [{ name: "Aurora", sceneCode: 8481 }],
+      });
+      await router.sendCommand(device, "lightScene", "1");
+      expect(lan.calls.map(c => c.method)).toContain("setScene");
+      expect(cloud.calls).toEqual([]);
+    });
+
     it("a type-5 scene of a model with sceneEncoding reaches the LAN client with the encoding and without the speed byte (#126)", async () => {
       const h6022 = new DeviceRegistry({
         data: {
