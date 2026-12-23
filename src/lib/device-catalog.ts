@@ -55,7 +55,8 @@ export interface DeviceQuirks {
    * Value "cloud" forces sendCloudCommand. Value "lan" is a no-op (identical
    * to omitting the field) and exists for schema symmetry. `segmentBatch`
    * routes the batch command (`segments.command`) only; the per-segment
-   * commands carry no override.
+   * commands carry no override. `music` is for a model whose mode names are
+   * those of another lamp type while its frame differs (`music-codes.ts`).
    */
   transportOverrides?: Partial<Record<ConfigurableOverrideCommand, TransportTarget>>;
   /**
@@ -136,6 +137,7 @@ export const CONFIGURABLE_OVERRIDE_COMMANDS = [
   "snapshot",
   "gradientToggle",
   "segmentBatch",
+  "music",
 ] as const;
 
 /** A command that may carry a transport override in devices.json. */

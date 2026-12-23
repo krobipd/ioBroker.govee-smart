@@ -1,11 +1,13 @@
-// The music command: one STRUCT from the three music datapoints, over LAN where the light has a local API (mode
-// only — the local packet carries no sensitivity or auto colour), otherwise over the Cloud. Its own module so the
-// group fan-out and the state router share it without importing each other.
-import { getMusicModeOptions, musicModeNameUsesRgb } from "../capability-mapper";
+// The music command: the three music datapoints in one command, over LAN where the light has a local API and the effect's
+// own code is known, otherwise as one STRUCT over the Cloud. Its own module so the group fan-out and the state router
+// share it without importing each other.
+import { getMusicModeOptions } from "../capability-mapper";
 import type { DeviceManager } from "../device-manager";
+import type { DeviceRegistry } from "../device-registry";
 import { GOVEE_CAP_TYPE } from "../govee-constants";
 import type { GoveeLanClient } from "../govee-lan-client";
-import { deviceLabel, type GoveeDevice } from "../types";
+import { localMusicEffect } from "../music-codes";
+import type { GoveeDevice } from "../types";
 import { hexToRgb } from "../color";
 
 /** The adapter surface the music command needs. */
@@ -16,6 +18,8 @@ export interface MusicCommandAdapter {
   readonly namespace: string;
   /** The device manager — null until the start built it. */
   readonly deviceManager: DeviceManager | null;
+  /** This instance's device catalog — a model may route its music over the Cloud. */
+  readonly deviceRegistry: DeviceRegistry;
   /** The LAN client. */
   readonly lanClient: GoveeLanClient | null;
   /** Read one own state. */
@@ -67,7 +71,8 @@ export async function sendMusicCommand(
   // SAME option list the dropdown was built from (getMusicModeOptions), so the
   // index→value mapping can't drift: index N → options[N-1].value.
   const musicCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.MUSIC_SETTING && c.instance === "musicMode");
-  const chosen = musicCap ? getMusicModeOptions(musicCap)[selectedIndex - 1] : undefined;
+  const options = musicCap ? getMusicModeOptions(musicCap) : [];
+  const chosen = options[selectedIndex - 1];
   const musicMode = chosen ? Number(chosen.value) : NaN;
   if (!Number.isFinite(musicMode)) {
     adapter.log.debug(`Music mode index ${selectedIndex} has no matching numeric option, skipping command`);
@@ -75,38 +80,24 @@ export async function sendMusicCommand(
   }
 
   if (device.lanIp && adapter.lanClient) {
-    // The local music packet (33 05 01 <mode> [rgb]) carries no sensitivity /
-    // auto-color fields, so those changes can't be applied over LAN. Warn
-    // instead of silently re-sending just the mode and acking "ok" (A3) — the
-    // music mode itself still works over LAN.
-    if (changedSuffix === "music.music_sensitivity" || changedSuffix === "music.music_auto_color") {
-      adapter.log.warn(
-        `${deviceLabel(device)}: music sensitivity / auto-color can't be set over the local API — ` +
-          `only the music mode applies for LAN-controlled lights.`,
-      );
-      return false;
-    }
-    let r = 0,
-      g = 0,
-      b = 0;
-    // A2: which modes carry a custom RGB colour is keyed on the mode NAME
-    // (Spectrum/Rolling), not the numeric value — Govee's music-mode values are
-    // SKU-specific (A1: 0-based vs 1-based SKUs), so a value gate appended RGB
-    // on the wrong mode for a non-standard-value SKU.
-    const includeRgb = musicModeNameUsesRgb(chosen?.name);
-    if (includeRgb) {
-      const colorState = await adapter.getStateAsync(`${adapter.namespace}.${prefix}.control.color_rgb`);
-      if (colorState?.val && typeof colorState.val === "string") {
-        ({ r, g, b } = hexToRgb(colorState.val));
+    const effect = localMusicEffect(
+      options.map(o => o.name),
+      chosen.name,
+    );
+    if (effect && adapter.deviceRegistry.getQuirks(device.sku)?.transportOverrides?.music !== "cloud") {
+      // Auto colour switched off = the light's own colour. Only a frame with a colour field says that; the others go
+      // over the Cloud, which carries the switch for every mode.
+      const ownColor = changedSuffix === "music.music_auto_color" ? !newValue : autoState?.val === false;
+      const colorState =
+        ownColor && effect.colorLead
+          ? await adapter.getStateAsync(`${adapter.namespace}.${prefix}.control.color_rgb`)
+          : null;
+      const color = colorState?.val && typeof colorState.val === "string" ? hexToRgb(colorState.val) : undefined;
+      if (!ownColor || color) {
+        adapter.lanClient.setMusicMode(device.lanIp, effect, sensitivity, color);
+        return true;
       }
     }
-    // NOTE (A2 residual): the sub-mode BYTE is the raw capability value, which
-    // equals the ptReal sub-mode on every SKU seen so far (0-3). A SKU that
-    // reports music-mode values outside that range is untested — the byte may
-    // then be wrong and needs hardware validation. The RGB gate above is
-    // already name-correct regardless of the numbering.
-    adapter.lanClient.setMusicMode(device.lanIp, musicMode, includeRgb, r, g, b);
-    return true;
   }
 
   const structValue: Record<string, unknown> = {

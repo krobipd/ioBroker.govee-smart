@@ -1,7 +1,8 @@
 import { deviceLabel, errText, type GoveeDevice } from "./types";
 import { sessionKey } from "./device-key";
 import { describeError } from "./error-category";
-import { memberMusicModes, musicNameKey } from "./capability-mapper";
+import { memberMusicModes } from "./capability-mapper";
+import { musicNameKey } from "./music-codes";
 
 /**
  * Resolve a group's member references to the actual device objects. Builds a

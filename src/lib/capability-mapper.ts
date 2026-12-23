@@ -14,6 +14,7 @@ import {
 import { buildUniqueLabelMap } from "./dropdown-labels";
 import { rgbToHex } from "./color";
 import { colorModeOf, DEFAULT_COLOR_TABLE_RANGE } from "./color-mode";
+import { musicNameKey } from "./music-codes";
 import type { DeviceRegistry } from "./device-registry";
 import { isSensorDataFresh } from "./device-manager/mapping";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE, isAppGroup } from "./govee-constants";
@@ -1243,38 +1244,6 @@ function mapEvent(cap: CloudCapability): StateDefinition[] {
       channel: "events",
     },
   ];
-}
-
-/**
- * Whether a music mode carries a custom RGB colour in the ptReal LAN packet
- * (`33 05 01 <mode> R G B`). Spectrum + Rolling are colour-reactive; Energic,
- * Rhythm and any other mode use the device's own auto-colours.
- *
- * Keyed on the mode NAME, not its numeric value: Govee's music-mode values are
- * SKU-specific (the fleet has 0-based and 1-based SKUs — see A1), so a
- * value-based gate would append/withhold RGB on the wrong mode for a SKU whose
- * Spectrum/Rolling isn't at value 1/2. An unknown mode name (e.g. "Sprouting")
- * returns false — the safe default is to send no RGB rather than push bytes a
- * mode may not expect.
- *
- * @param name Music mode name from the capability option
- */
-export function musicModeNameUsesRgb(name: string | undefined): boolean {
-  if (typeof name !== "string") {
-    return false;
-  }
-  const n = name.trim().toLowerCase();
-  return n === "spectrum" || n === "rolling";
-}
-
-/**
- * A music-mode name reduced to letters and digits, lower case — Govee writes
- * the same mode as "PianoKeys" on one model and "Piano Keys" on another.
- *
- * @param name Mode name
- */
-export function musicNameKey(name: string): string {
-  return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 /**

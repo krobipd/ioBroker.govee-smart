@@ -190,65 +190,18 @@ describe("buildGradientPacket", () => {
 });
 
 describe("buildMusicModePacket", () => {
-  // Standard layout stays byte-identical: Spectrum/Rolling append RGB
-  // (includeRgb=true), Energic/Rhythm don't (includeRgb=false). This is the
-  // A2 no-regression proof — the caller passes includeRgb via the mode NAME.
-  it("should build Energic mode (0) without RGB", () => {
-    const buf = Buffer.from(buildMusicModePacket(0, false), "base64");
+  const spectrum = { subMode: 0x13, code: 0x04, colorLead: [0] } as const;
+
+  it("puts sub-mode, effect code and sensitivity behind 33 05 and closes with the XOR checksum", () => {
+    const buf = Buffer.from(buildMusicModePacket(spectrum, 50), "base64");
     expect(buf).toHaveLength(20);
-    expect(buf[0]).toBe(0x33);
-    expect(buf[1]).toBe(0x05);
-    expect(buf[2]).toBe(0x01);
-    expect(buf[3]).toBe(0x00);
-    for (let i = 4; i < 19; i++) {
-      expect(buf[i]).toBe(0);
-    }
+    expect(buf.subarray(0, 19).toString("hex")).toBe("3305130432".padEnd(38, "0"));
+    expect(buf[19]).toBe(buf.subarray(0, 19).reduce((xor, byte) => xor ^ byte, 0));
   });
 
-  it("should build Spectrum mode (1) with RGB", () => {
-    const buf = Buffer.from(buildMusicModePacket(1, true, 0xff, 0x80, 0x00), "base64");
-    expect(buf[3]).toBe(0x01);
-    expect(buf[4]).toBe(0xff);
-    expect(buf[5]).toBe(0x80);
-    expect(buf[6]).toBe(0x00);
-  });
-
-  it("should build Rolling mode (2) with RGB", () => {
-    const buf = Buffer.from(buildMusicModePacket(2, true, 0x10, 0x20, 0x30), "base64");
-    expect(buf[3]).toBe(0x02);
-    expect(buf[4]).toBe(0x10);
-    expect(buf[5]).toBe(0x20);
-    expect(buf[6]).toBe(0x30);
-  });
-
-  it("should build Rhythm mode (3) without RGB", () => {
-    const buf = Buffer.from(buildMusicModePacket(3, false, 0xff, 0xff, 0xff), "base64");
-    expect(buf[3]).toBe(0x03);
-    expect(buf[4]).toBe(0x00);
-  });
-
-  it("gates RGB on includeRgb, not the sub-mode value (A2): a non-standard mode value still gets RGB", () => {
-    // A SKU whose Spectrum is at value 6 must still receive its colour.
-    const buf = Buffer.from(buildMusicModePacket(6, true, 0x11, 0x22, 0x33), "base64");
-    expect(buf[3]).toBe(0x06);
-    expect(buf[4]).toBe(0x11);
-    expect(buf[5]).toBe(0x22);
-    expect(buf[6]).toBe(0x33);
-  });
-
-  it("withholds RGB when includeRgb is false even for value 1 (no value-based leak)", () => {
-    const buf = Buffer.from(buildMusicModePacket(1, false, 0xff, 0xff, 0xff), "base64");
-    expect(buf[3]).toBe(0x01);
-    expect(buf[4]).toBe(0x00); // no RGB appended
-  });
-
-  it("should have valid XOR checksum", () => {
-    const buf = Buffer.from(buildMusicModePacket(1, true, 255, 0, 128), "base64");
-    let xor = 0;
-    for (let i = 0; i < 19; i++) {
-      xor ^= buf[i];
-    }
-    expect(buf[19]).toBe(xor);
+  it("drops a colour the effect's frame has no field for", () => {
+    const fountain = { subMode: 0x13, code: 0x35 } as const;
+    expect(buildMusicModePacket(fountain, 50, { r: 1, g: 2, b: 3 })).toBe(buildMusicModePacket(fountain, 50));
   });
 });
 
@@ -536,7 +489,8 @@ describe("encoder byte bounds — one clamp rule (audit DRY-9)", () => {
 
   it("a colour channel outside 0–255 is clamped, not wrapped (256 used to send 0, 300 sent 44)", () => {
     expect(bytes(buildSegmentColorPacket(300, -5, 128.6, [0])).slice(4, 7)).toEqual([255, 0, 129]);
-    expect(bytes(buildMusicModePacket(1, true, 256, 0, 0)).slice(4, 7)).toEqual([255, 0, 0]);
+    const spectrum = { subMode: 0x13, code: 0x04, colorLead: [0] } as const;
+    expect(bytes(buildMusicModePacket(spectrum, 50, { r: 256, g: 0, b: 0 })).slice(7, 10)).toEqual([255, 0, 0]);
   });
 
   it("a segment brightness is rounded like the LAN brightness, and no number is 0", () => {

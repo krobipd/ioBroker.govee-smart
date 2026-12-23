@@ -10,6 +10,7 @@ vi.mock("@iobroker/adapter-core", () => ({
 }));
 
 import { buildGroupFanoutHost, updateGroupReachability, type GroupFanoutHandlerAdapter } from "./group-fanout-handler";
+import { DeviceRegistry } from "../device-registry";
 import type { GoveeDevice } from "../types";
 import { createTestDevice, mockLog } from "../../../test/test-helpers";
 
@@ -39,6 +40,7 @@ function makeAdapter(devices: GoveeDevice[]): {
       },
     } as never,
     getObjectAsync: () => Promise.resolve(null),
+    deviceRegistry: new DeviceRegistry({ data: { devices: {} } }),
     lanClient: null,
     getStateAsync: () => Promise.resolve(null),
   };

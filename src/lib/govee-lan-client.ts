@@ -16,6 +16,7 @@ import { logCallFailure } from "./error-category";
 import { LogOnce } from "./log-once";
 import { counterpartNamed } from "./api-limits";
 import type { SceneEncoding } from "./device-catalog";
+import type { MusicEffect } from "./music-codes";
 import { carriesAddress, chosenAddress, localNets, type LocalNet } from "./network-address";
 import { CallGate } from "./call-gate";
 import type { LaneMemory } from "./call-window";
@@ -819,18 +820,23 @@ export class GoveeLanClient {
   }
 
   /**
-   * Set music mode via ptReal BLE-passthrough. Whether RGB is sent is decided
-   * by the caller via the mode NAME (Spectrum/Rolling), not the value.
+   * Set music mode via ptReal BLE-passthrough.
    *
    * @param ip Device IP address
-   * @param subMode Music sub-mode value (raw capability value)
-   * @param includeRgb Whether this mode carries a custom RGB colour (Spectrum/Rolling)
-   * @param r Red channel 0-255 (used when includeRgb)
-   * @param g Green channel 0-255
-   * @param b Blue channel 0-255
+   * @param effect The effect as the device knows it
+   * @param sensitivity Sensitivity 0-100
+   * @param color Fixed colour; absent = the effect picks its own
+   * @param color.r Red 0-255
+   * @param color.g Green 0-255
+   * @param color.b Blue 0-255
    */
-  setMusicMode(ip: string, subMode: number, includeRgb: boolean, r = 0, g = 0, b = 0): void {
-    this.sendPtReal(ip, [buildMusicModePacket(subMode, includeRgb, r, g, b)]);
+  setMusicMode(
+    ip: string,
+    effect: MusicEffect,
+    sensitivity: number,
+    color?: { r: number; g: number; b: number },
+  ): void {
+    this.sendPtReal(ip, [buildMusicModePacket(effect, sensitivity, color)]);
   }
 
   /**

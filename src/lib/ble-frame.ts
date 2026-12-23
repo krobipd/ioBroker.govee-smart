@@ -2,6 +2,7 @@
 // segments, the scene-speed byte, and the one rule a received frame has to pass.
 import { clampByte } from "./color";
 import type { SceneEncoding } from "./device-catalog";
+import type { MusicEffect } from "./music-codes";
 
 /**
  * A percentage byte: 0–100, rounded; anything that is no finite number is 0.
@@ -227,24 +228,24 @@ export function buildGradientPacket(on: boolean): string {
 
 /**
  * Build a Base64-encoded BLE packet for music mode via ptReal
- * (`33 05 01 <mode> [R G B]`).
+ * (`33 05 <sub-mode> <effect code> <sensitivity> [<lead> 01 R G B]`). Without a
+ * colour the effect picks its own; the zeros of the padding say so.
  *
- * Whether RGB is appended is decided by the CALLER (via {@link
- * musicModeNameUsesRgb} on the mode name), not by the sub-mode value here:
- * Govee's music-mode values are SKU-specific, so a value-based gate would
- * append RGB on the wrong mode for a SKU whose Spectrum/Rolling isn't at the
- * usual value 1/2 (A1 proved mode values vary across the fleet).
- *
- * @param subMode Music sub-mode value sent to the device (raw capability value)
- * @param includeRgb Whether this mode carries a custom RGB colour (Spectrum/Rolling)
- * @param r Red channel 0-255
- * @param g Green channel 0-255
- * @param b Blue channel 0-255
+ * @param effect The effect as the device knows it (`localMusicEffect`)
+ * @param sensitivity Sensitivity; the app's range is 0-99
+ * @param color Fixed colour, used where the effect's frame has a field for it
+ * @param color.r Red 0-255
+ * @param color.g Green 0-255
+ * @param color.b Blue 0-255
  */
-export function buildMusicModePacket(subMode: number, includeRgb: boolean, r = 0, g = 0, b = 0): string {
-  const data = [0x33, 0x05, 0x01, subMode & 0xff];
-  if (includeRgb) {
-    data.push(clampByte(r), clampByte(g), clampByte(b));
+export function buildMusicModePacket(
+  effect: MusicEffect,
+  sensitivity: number,
+  color?: { r: number; g: number; b: number },
+): string {
+  const data = [0x33, 0x05, effect.subMode, effect.code, Math.min(99, clampByte0_100(sensitivity))];
+  if (color && effect.colorLead) {
+    data.push(...effect.colorLead, 0x01, clampByte(color.r), clampByte(color.g), clampByte(color.b));
   }
   return Buffer.from(finishPacket(data)).toString("base64");
 }

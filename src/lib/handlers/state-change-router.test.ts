@@ -26,6 +26,8 @@ import {
 import { sendMusicCommand } from "./music-command";
 import { loadCloudStates } from "./cloud-state-loader";
 import { syncDevicesManually } from "./cloud-retry-handler";
+import type { DeviceEntry } from "../device-catalog";
+import type { MusicEffect } from "../music-codes";
 import type { GoveeDevice } from "../types";
 import { CloudControlRejected } from "../govee-cloud-client";
 import { createTestDevice, mockLog } from "../../../test/test-helpers";
@@ -48,7 +50,7 @@ interface Rig {
   loadCloudStatesCalls: number[];
   manualApplied: Array<{ mode: boolean; indices?: number[] }>;
   persisted: GoveeDevice[];
-  lanMusic: Array<{ ip: string; mode: number; includeRgb: boolean; r: number; g: number; b: number }>;
+  lanMusic: Array<{ ip: string; code: number; sensitivity: number; color?: { r: number; g: number; b: number } }>;
   objects: Map<string, unknown>;
   states: Map<string, ioBroker.StateValue>;
   syncCalls: number[];
@@ -56,7 +58,10 @@ interface Rig {
   setFanOutResult(v: boolean): void;
 }
 
-function makeRig(devices: GoveeDevice[], opts: { refreshChanged?: boolean; refreshRan?: boolean } = {}): Rig {
+function makeRig(
+  devices: GoveeDevice[],
+  opts: { refreshChanged?: boolean; refreshRan?: boolean; catalog?: Record<string, DeviceEntry> } = {},
+): Rig {
   const warns: string[] = [];
   const commands: Array<{ device: string; command: string; value: unknown }> = [];
   const capCommands: Array<{ device: string; type: string; instance: string; value: unknown }> = [];
@@ -67,7 +72,12 @@ function makeRig(devices: GoveeDevice[], opts: { refreshChanged?: boolean; refre
   const loadCloudStatesCalls: number[] = [];
   const manualApplied: Array<{ mode: boolean; indices?: number[] }> = [];
   const persisted: GoveeDevice[] = [];
-  const lanMusic: Array<{ ip: string; mode: number; includeRgb: boolean; r: number; g: number; b: number }> = [];
+  const lanMusic: Array<{
+    ip: string;
+    code: number;
+    sensitivity: number;
+    color?: { r: number; g: number; b: number };
+  }> = [];
   const syncCalls: number[] = [];
   const objects = new Map<string, unknown>();
   const states = new Map<string, ioBroker.StateValue>();
@@ -81,8 +91,8 @@ function makeRig(devices: GoveeDevice[], opts: { refreshChanged?: boolean; refre
     },
     namespace: NS,
     unloading: false,
-    // No model of these fixtures has a catalog entry — every target temperature is °C as declared (GV-11).
-    deviceRegistry: new DeviceRegistry({ data: { devices: {} } }),
+    // Without a catalog of its own no model of these fixtures has an entry — every target temperature is °C as declared (GV-11).
+    deviceRegistry: new DeviceRegistry({ data: { devices: opts.catalog ?? {} } }),
     deviceManager: {
       getDevices: () => devices,
       getDiagnostics: () => ({ addLog: () => undefined }),
@@ -153,8 +163,12 @@ function makeRig(devices: GoveeDevice[], opts: { refreshChanged?: boolean; refre
     lanClient: {
       // The LAN listener is bound — a LAN light's devStatus answer confirms its four values (GV-13).
       isListening: () => true,
-      setMusicMode: (ip: string, mode: number, includeRgb: boolean, r: number, g: number, b: number) =>
-        lanMusic.push({ ip, mode, includeRgb, r, g, b }),
+      setMusicMode: (
+        ip: string,
+        effect: MusicEffect,
+        sensitivity: number,
+        color?: { r: number; g: number; b: number },
+      ) => lanMusic.push({ ip, code: effect.code, sensitivity, ...(color ? { color } : {}) }),
     } as never,
     getStateAsync: (id: string) =>
       Promise.resolve(states.has(id) ? ({ val: states.get(id), ack: true } as ioBroker.State) : null),
@@ -231,8 +245,7 @@ function musicDevice(values: number[], overrides: Partial<GoveeDevice> = {}): Go
   return { ...base, capabilities: [...base.capabilities, musicSettingCap(values)] };
 }
 
-// Music device with NAMED modes (Spectrum/Rolling/Energic/…) so the name-based
-// RGB gate (A2) can be exercised independently of the numeric mode value.
+// Music device with NAMED modes: over LAN the name decides which effect goes out.
 function musicDeviceNamed(modes: { name: string; value: number }[], overrides: Partial<GoveeDevice> = {}): GoveeDevice {
   const base = createTestDevice(overrides);
   const cap = {
@@ -249,6 +262,21 @@ function musicDeviceNamed(modes: { name: string; value: number }[], overrides: P
   } as GoveeDevice["capabilities"][number];
   return { ...base, capabilities: [...base.capabilities, cap] };
 }
+
+// The modes of a strip as Govee's API lists them for an H61BE — over LAN Energic is effect 0x05, Separation 0x32.
+const STRIP_MODES = [
+  "Energic",
+  "Rhythm",
+  "Spectrum",
+  "Rolling",
+  "Separation",
+  "Hopping",
+  "PianoKeys",
+  "Fountain",
+  "DayAndNight",
+  "Sprouting",
+  "Shiny",
+].map((name, i) => ({ name, value: i + 1 }));
 
 // Captured from the H7127 export (issue #47). Govee groups the modeValue
 // options BY MODE: gearMode carries the three levels, Custom and Auto carry
@@ -833,10 +861,7 @@ describe("sendMusicCommand", () => {
   it("the '---' sentinel (index 0) sends nothing even on a device WITH music modes", async () => {
     // The plain `device` above has no music library, so it would skip for that
     // reason alone — a device with real options is what makes this test bite.
-    const lanDev = musicDeviceNamed([
-      { name: "Spectrum", value: 1 },
-      { name: "Rolling", value: 2 },
-    ]);
+    const lanDev = musicDeviceNamed(STRIP_MODES);
     const rig = makeRig([lanDev]);
     await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 0);
     expect(rig.lanMusic).toHaveLength(0);
@@ -848,40 +873,61 @@ describe("sendMusicCommand", () => {
     expect(rig.lanMusic).toHaveLength(1);
   });
 
-  it("LAN device + Spectrum: reads control.color_rgb and sends the mode + RGB over LAN", async () => {
-    const lanDev = musicDeviceNamed([
-      { name: "Spectrum", value: 1 },
-      { name: "Rolling", value: 2 },
-    ]);
+  it("LAN: the effect goes out under its own code with the sensitivity, not under the API's number", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
     const rig = makeRig([lanDev]);
-    rig.states.set(id("control.color_rgb"), "#ff8000");
-    await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 1); // index 1 → Spectrum
-    expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, mode: 1, includeRgb: true, r: 255, g: 128, b: 0 }]);
-    expect(rig.capCommands).toHaveLength(0); // LAN handled it — no Cloud call
-  });
-
-  it("LAN + Spectrum at a NON-standard value still sends RGB — name-keyed, not value-keyed (A2)", async () => {
-    // A SKU whose Spectrum is at value 6 (not 1): the old value gate (1||2)
-    // withheld its colour; the name gate sends it.
-    const lanDev = musicDeviceNamed([
-      { name: "Energic", value: 5 },
-      { name: "Spectrum", value: 6 },
-    ]);
-    const rig = makeRig([lanDev]);
-    rig.states.set(id("control.color_rgb"), "#00ff00");
-    await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2); // index 2 → Spectrum(value 6)
-    expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, mode: 6, includeRgb: true, r: 0, g: 255, b: 0 }]);
-  });
-
-  it("LAN + a non-colour mode (Energic) sends no RGB even at value 1 (no value-based leak, A2)", async () => {
-    const lanDev = musicDeviceNamed([
-      { name: "Energic", value: 1 },
-      { name: "Rhythm", value: 2 },
-    ]);
-    const rig = makeRig([lanDev]);
+    rig.states.set(id("music.music_sensitivity"), 40);
+    rig.states.set(id("music.music_auto_color"), true);
     rig.states.set(id("control.color_rgb"), "#ff0000");
-    await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 1); // index 1 → Energic(value 1)
-    expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, mode: 1, includeRgb: false, r: 0, g: 0, b: 0 }]);
+    await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 5); // Separation, API value 5
+    expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, code: 0x32, sensitivity: 40 }]);
+    expect(rig.capCommands).toHaveLength(0);
+  });
+
+  it("LAN: with auto colour off the effect takes the light's colour", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
+    const rig = makeRig([lanDev]);
+    rig.states.set(id("music.music_auto_color"), false);
+    rig.states.set(id("control.color_rgb"), "#ff8000");
+    await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 3); // Spectrum
+    expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, code: 0x04, sensitivity: 100, color: { r: 255, g: 128, b: 0 } }]);
+  });
+
+  it("LAN: auto colour off for an effect whose frame has no colour field goes over the API", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
+    const rig = makeRig([lanDev]);
+    rig.states.set(id("music.music_mode"), 8); // Fountain
+    rig.states.set(id("control.color_rgb"), "#ff8000");
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_auto_color", false)).toBe(true);
+    expect(rig.lanMusic).toHaveLength(0);
+    expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 8, sensitivity: 100, autoColor: 0 }]);
+  });
+
+  it("LAN: a model whose catalog entry routes its music there goes over the API", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
+    const rig = makeRig([lanDev], {
+      catalog: {
+        [lanDev.sku]: {
+          name: "Strip",
+          type: "light",
+          status: "seed",
+          quirks: { transportOverrides: { music: "cloud" } },
+        },
+      },
+    });
+    rig.states.set(id("music.music_auto_color"), true);
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).toBe(true);
+    expect(rig.lanMusic).toHaveLength(0);
+    expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 2, sensitivity: 100, autoColor: 1 }]);
+  });
+
+  it("LAN light with a mode list no lamp type is known by: over the API", async () => {
+    const lanDev = musicDevice([1, 2, 3]);
+    const rig = makeRig([lanDev]);
+    rig.states.set(id("music.music_auto_color"), true);
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).toBe(true);
+    expect(rig.lanMusic).toHaveLength(0);
+    expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 2, sensitivity: 100, autoColor: 1 }]);
   });
 
   it("cloud-only device: combines mode + sibling sensitivity/autoColor into ONE STRUCT call", async () => {
@@ -926,29 +972,15 @@ describe("sendMusicCommand", () => {
     expect(rig.lanMusic).toHaveLength(0);
   });
 
-  it("warns instead of silently dropping LAN music sensitivity / auto-color (A3)", async () => {
-    // The local music packet carries no sensitivity/auto-color, so changing them
-    // on a LAN device used to re-send just the mode and ack "ok" silently.
-    const lanDev = musicDevice([1, 2, 3]); // has lanIp (default) → LAN music path
+  it("LAN: a sensitivity written while a mode runs goes out with that mode and is confirmed", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
     const rig = makeRig([lanDev]);
-    rig.states.set(`${NS}.${PREFIX}.music.music_mode`, 1); // a mode is selected
-    const sent = await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_sensitivity", 80);
-    expect(sent).toBe(false); // nothing went out → the caller must not ack
-    expect(rig.lanMusic).toHaveLength(0); // no pointless mode re-send
-    expect(rig.warns.some(w => w.toLowerCase().includes("sensitivity"))).toBe(true);
-  });
-
-  // Audit 2026-09-12 (T9/F2): the test above proves the warning, and the
-  // comment in the production code promises "instead of … acking 'ok'" — but
-  // nothing checked the ack, and the router acked unconditionally. This one
-  // drives the whole path through onStateChange, which is where the ack lives.
-  it("does NOT ack the LAN sensitivity write the warning refused (A3, through onStateChange)", async () => {
-    const rig = makeRig([musicDevice([1, 2, 3])]);
-    rig.states.set(id("music.music_mode"), 1); // a mode is selected
+    rig.states.set(id("music.music_mode"), "2"); // Rhythm
+    rig.states.set(id("music.music_auto_color"), true);
     await write(rig, id("music.music_sensitivity"), 80);
-    expect(rig.lanMusic).toHaveLength(0);
-    expect(rig.acks).toEqual([]);
-    expect(rig.warns.some(w => w.toLowerCase().includes("sensitivity"))).toBe(true);
+    expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, code: 0x03, sensitivity: 80 }]);
+    expect(rig.acks).toContainEqual({ id: id("music.music_sensitivity"), val: 80 });
+    expect(rig.warns).toEqual([]);
   });
 
   it("does NOT ack a music write while no mode is selected", async () => {
@@ -965,8 +997,7 @@ describe("sendMusicCommand", () => {
 
 describe("onStateChange — music routing branch", () => {
   it("music_mode write sends the music command, acks, and resets the OTHER mode dropdowns", async () => {
-    const rig = makeRig([musicDevice([1, 2, 3])]);
-    rig.states.set(id("control.color_rgb"), "#ff0000");
+    const rig = makeRig([musicDeviceNamed(STRIP_MODES)]);
     rig.states.set(id("scenes.light_scene"), "2"); // active scene to be reset
     await write(rig, id("music.music_mode"), 1);
     expect(rig.lanMusic).toHaveLength(1); // LAN device → setMusicMode path

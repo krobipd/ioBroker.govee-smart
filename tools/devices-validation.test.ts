@@ -46,7 +46,8 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     const msgs = (quirks: Record<string, unknown>): string[] =>
       validateCatalog(one({ ...light, quirks }), schema).map(i => i.msg);
     expect(msgs({ colourTempRange: { min: 2000, max: 6500 } })[0]).toMatch(/unknown quirk field/);
-    expect(msgs({ transportOverrides: { music: "cloud" } })[0]).toMatch(/unknown command 'music'/);
+    expect(msgs({ transportOverrides: { volume: "cloud" } })[0]).toMatch(/unknown command 'volume'/);
+    expect(msgs({ transportOverrides: { music: "cloud" } })).toEqual([]);
     expect(msgs({ transportOverrides: { power: "ble" } })[0]).toMatch(/invalid target/);
     expect(msgs({ segmentCount: 57 })[0]).toMatch(/1\.\.56/);
     expect(msgs({ segmentCount: 56 })).toEqual([]);

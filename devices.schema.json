@@ -160,6 +160,9 @@
             },
             "segmentBatch": {
               "enum": ["cloud", "lan"]
+            },
+            "music": {
+              "enum": ["cloud", "lan"]
             }
           },
           "additionalProperties": false

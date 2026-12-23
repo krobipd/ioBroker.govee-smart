@@ -434,9 +434,10 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
   // drove), and CLAUDE.md claimed the send path as covered.
   it("the five ptReal senders each put their builder's packet on port 4003 of the device", () => {
     const { client, sendSock, hook } = startedClient();
+    const MUSIC = { subMode: 0x13, code: 0x04, colorLead: [0] } as const;
     client.setGradient("10.0.0.5", true);
     client.setDiyScene("10.0.0.5", "");
-    client.setMusicMode("10.0.0.5", 3, true, 255, 0, 0);
+    client.setMusicMode("10.0.0.5", MUSIC, 50, { r: 255, g: 0, b: 0 });
     client.setSegmentColor("10.0.0.5", 255, 0, 0, [0, 1]);
     client.setSegmentBrightness("10.0.0.5", 50, [0, 1]);
 
@@ -455,7 +456,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
       (decode(sendSock.sends[i]) as { msg: { cmd: string; data: { command: string[] } } }).msg.data.command;
     expect(command(0)).toEqual([buildGradientPacket(true)]);
     expect(command(1)).toEqual(buildDiyPackets(""));
-    expect(command(2)).toEqual([buildMusicModePacket(3, true, 255, 0, 0)]);
+    expect(command(2)).toEqual([buildMusicModePacket(MUSIC, 50, { r: 255, g: 0, b: 0 })]);
     expect(command(3)).toEqual([buildSegmentColorPacket(255, 0, 0, [0, 1])]);
     expect(command(4)).toEqual([buildSegmentBrightnessPacket(50, [0, 1])]);
     client.stop();

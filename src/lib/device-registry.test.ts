@@ -235,6 +235,7 @@ describe("DeviceRegistry", () => {
         "snapshot",
         "gradientToggle",
         "segmentBatch",
+        "music",
       ];
       const validTargets = ["cloud", "lan"];
       let checked = 0;
