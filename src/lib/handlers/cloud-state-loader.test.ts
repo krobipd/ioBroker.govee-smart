@@ -65,6 +65,7 @@ function makeRig(devices: GoveeDevice[], deviceRegistry = new DeviceRegistry({ d
         ensured.push(stateId);
         return Promise.resolve();
       },
+      showTemperatureUnit: () => Promise.resolve(),
       removeSyntheticStateOnce: (prefix: string, stateId: string) => {
         removed.push({ prefix, stateId });
         return Promise.resolve();
@@ -407,122 +408,41 @@ describe("applyCloudCapabilities (App-API / OpenAPI-MQTT pipe)", () => {
   });
 });
 
-describe("a model whose platform API reports °F (catalog quirk platformTempUnit, audit M18)", () => {
-  // Govee's own example answer carries `sensorTemperature: 79.52` (get-devices-status,
-  // H5140); homebridge-govee: "in whatever unit the Govee app is set to". The model
-  // list is govee2mqtt's (quirks.rs, with_platform_temperature_sensor_units).
-  const heater = (): GoveeDevice =>
+describe("temperatures (GV-11)", () => {
+  const temperatureCap = { type: "devices.capabilities.property", instance: "sensorTemperature" };
+  const thermometer = (temperatureUnit?: GoveeDevice["temperatureUnit"]): GoveeDevice =>
     createTestDevice({
-      sku: "H7131",
-      deviceId: "AA:BB:CC:DD:EE:FF:71:31",
+      sku: "H5179",
+      deviceId: "AA:BB:CC:DD:EE:FF:51:79",
+      type: "devices.types.thermometer",
       lanIp: undefined,
       channels: { lan: false, mqtt: false, cloud: true },
-      capabilities: [{ type: "devices.capabilities.property", instance: "sensorTemperature", parameters: {} }] as never,
+      capabilities: [temperatureCap],
+      temperatureUnit,
     });
-  const catalog = (): DeviceRegistry =>
-    new DeviceRegistry({
-      data: {
-        devices: { H7131: { name: "Heater", type: "heater", status: "seed", quirks: { platformTempUnit: "F" } } },
-      },
-    });
-  const reading: CloudStateCapability = {
-    type: "devices.capabilities.property",
-    instance: "sensorTemperature",
-    state: { value: 79.52 },
-  };
 
-  it("converts the /device/state reading to °C with one decimal — only the temperature", async () => {
-    const rig = makeRig([heater()], catalog());
+  it("the start's state read writes no measured temperature — one sensor at one moment: 86.9 beside the account's 30.5 °C (homebridge-govee #1269)", async () => {
+    const rig = makeRig([thermometer()]);
     rig.setDeviceState(() =>
       Promise.resolve([
-        reading,
+        { ...temperatureCap, state: { value: 86.9 } },
         { type: "devices.capabilities.property", instance: "sensorHumidity", state: { value: 40 } },
       ]),
     );
     await loadCloudStates(rig.adapter);
-    expect(rig.writes.find(w => w.id.endsWith(".temperature"))?.val).toBe(26.4);
+    expect(rig.writes.find(w => w.id.endsWith(".temperature"))).toBeUndefined();
     expect(rig.writes.find(w => w.id.endsWith(".humidity"))?.val).toBe(40);
   });
 
-  it("an empty reading stays empty — nothing is converted into a number", async () => {
-    const rig = makeRig([heater()], catalog());
-    rig.setDeviceState(() => Promise.resolve([{ ...reading, state: { value: "" } }]));
-    await loadCloudStates(rig.adapter);
-    expect(rig.writes.find(w => w.id.endsWith(".temperature"))).toBeUndefined();
-  });
-
-  it("a model without the quirk passes the reading unchanged", async () => {
-    const rig = makeRig([{ ...heater(), sku: "H9999" }], catalog());
-    rig.setDeviceState(() => Promise.resolve([reading]));
-    await loadCloudStates(rig.adapter);
-    expect(rig.writes.find(w => w.id.endsWith(".temperature"))?.val).toBe(79.52);
-  });
-
-  it("the account-list path is never converted — its reading is hundredths of °C whatever the app shows (#18)", async () => {
-    const rig = makeRig([heater()], catalog());
-    await applyCloudCapabilities(rig.adapter, heater(), [{ ...reading, state: { value: 21.5 } }]);
-    expect(rig.writes.find(w => w.id.endsWith(".temperature"))?.val).toBe(21.5);
-  });
-});
-
-describe("a model without the °F quirk: the account's own reading tells the unit of the cloud's number", () => {
-  // One sensor at one moment (homebridge-govee #1269, the log of 2026-07-21, app set to °F): the account list
-  // carried `tem: 3050` (30.5 °C), the OpenAPI `sensorTemperature: 86.9` — the same reading in °F.
-  const sensor = (reference?: GoveeDevice["accountTemperature"]): GoveeDevice =>
-    createTestDevice({
-      sku: "H9998",
-      deviceId: "AA:BB:CC:DD:EE:FF:99:98",
-      type: "devices.types.thermometer",
-      lanIp: undefined,
-      channels: { lan: false, mqtt: false, cloud: true },
-      capabilities: [{ type: "devices.capabilities.property", instance: "sensorTemperature", parameters: {} }] as never,
-      accountTemperature: reference,
-    });
-  const fresh = (celsius: number): GoveeDevice["accountTemperature"] => ({
-    celsius,
-    at: Date.now() - 60_000,
-    uploadRate: 10,
-  });
-  const temperature = (value: number): CloudStateCapability => ({
-    type: "devices.capabilities.property",
-    instance: "sensorTemperature",
-    state: { value },
-  });
-  const written = async (device: GoveeDevice, value: number, registry?: DeviceRegistry): Promise<unknown> => {
-    const rig = makeRig([device], registry);
-    rig.setDeviceState(() => Promise.resolve([temperature(value)]));
-    await loadCloudStates(rig.adapter);
-    return rig.writes.find(w => w.id.endsWith(".temperature"))?.val;
-  };
-
-  it("a number that is the account's reading in °F is written in °C", async () => {
-    expect(await written(sensor(fresh(30.5)), 86.9)).toBe(30.5);
-  });
-
-  it("a number that is the account's reading in °C stays as it is", async () => {
-    expect(await written(sensor(fresh(30.5)), 30.5)).toBe(30.5);
-  });
-
-  it("before the account list has answered (the start read) the number stays as it is", async () => {
-    expect(await written(sensor(), 86.9)).toBe(86.9);
-  });
-
-  it("an account reading older than its sensor's upload window decides nothing", async () => {
-    const stale = { celsius: 30.5, at: Date.now() - 2 * 60 * 60_000, uploadRate: 10 };
-    expect(await written(sensor(stale), 86.9)).toBe(86.9);
-  });
-
-  it("a number that fits the account's reading in neither unit decides nothing", async () => {
-    expect(await written(sensor(fresh(10)), 86.9)).toBe(86.9);
-  });
-
-  it("a model with the quirk keeps the catalogue's conversion whatever the account's reading says (GV-11)", async () => {
-    const catalog = new DeviceRegistry({
-      data: {
-        devices: { H9998: { name: "Sensor", type: "sensor", status: "seed", quirks: { platformTempUnit: "F" } } },
-      },
-    });
-    expect(await written(sensor(fresh(21.5)), 21.5, catalog)).toBe(-5.8);
+  it("the account's reading is written in the device's unit, and again when only the unit changed", async () => {
+    const rig = makeRig([]);
+    const device = thermometer();
+    const reading: CloudStateCapability = { ...temperatureCap, state: { value: 30.5 }, ts: 1_784_648_336_649 };
+    await applyCloudCapabilities(rig.adapter, device, [reading]);
+    device.temperatureUnit = "°F";
+    await applyCloudCapabilities(rig.adapter, device, [reading]);
+    await applyCloudCapabilities(rig.adapter, device, [reading]);
+    expect(rig.writes.filter(w => w.id.endsWith(".temperature")).map(w => w.val)).toEqual([30.5, 86.9]);
   });
 });
 

@@ -14,6 +14,7 @@ import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_DEVICE_TYPE, isAppGroup, PSEUDO_GROUP_SKUS } from "./govee-constants";
 import type { I18nKey } from "./i18n";
 import { tDesc, tName, tNameWith } from "./i18n";
+import { shownTemperature, temperatureUnitOf, type TemperatureUnit } from "./temperature";
 import { errText, type DeviceState, type GoveeDevice } from "./types";
 import { DeviceIdRegistry, ID_SCHEME } from "./device-id";
 import { idMigrationDepsFor, migrateDeviceIds } from "./device-id-migration";
@@ -174,6 +175,10 @@ export class StateManager {
    * confirmed it — see {@link writeReadOnly}.
    */
   private readonly readOnlyValues = new Map<string, ioBroker.StateValue>();
+  /** The unit each temperature datapoint carries, once this run looked ({@link showTemperatureUnit}). */
+  private readonly temperatureUnits = new Map<string, TemperatureUnit>();
+  /** The running unit change per temperature datapoint. */
+  private readonly temperatureUnitChain = new Map<string, Promise<void>>();
   /** Whether `primeReadOnly` read the stored values — from then on a state not in memory has no value yet. */
   private readOnlyPrimed = false;
   /**
@@ -662,6 +667,82 @@ export class StateManager {
         this.readOnlyValues.delete(key);
       }
     }
+    for (const key of this.temperatureUnits.keys()) {
+      if (key === id || key.startsWith(`${id}.`)) {
+        this.temperatureUnits.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Bring an existing temperature datapoint to the unit its device is set to (GV-11): the unit, its limits and the
+   * value it holds change together, so nobody reads 22 °F for 22 °C. The value keeps its time and its confirmation —
+   * a wish nobody confirmed stays unconfirmed (GV-13), and the state-change router ignores the adapter's own write.
+   * One change per datapoint at a time: a device build and an arriving reading both ask for it.
+   *
+   * @param id State id (namespace-less)
+   * @param unit The unit to show
+   */
+  showTemperatureUnit(id: string, unit: TemperatureUnit): Promise<void> {
+    const next = (this.temperatureUnitChain.get(id) ?? Promise.resolve())
+      .then(() => this.bringToUnit(id, unit))
+      .catch(e => this.adapter.log.debug(`could not show ${id} in ${unit}: ${errText(e)}`));
+    this.temperatureUnitChain.set(id, next);
+    return next;
+  }
+
+  /**
+   * The step behind {@link showTemperatureUnit}.
+   *
+   * @param id State id (namespace-less)
+   * @param unit The unit to show
+   */
+  private async bringToUnit(id: string, unit: TemperatureUnit): Promise<void> {
+    if (this.isUnloading() || this.temperatureUnits.get(id) === unit) {
+      return;
+    }
+    const common = (await this.adapter.getObjectAsync(id))?.common as Partial<ioBroker.StateCommon> | undefined;
+    if (!common) {
+      return;
+    }
+    const from = temperatureUnitOf(common.unit);
+    if (from && from !== unit) {
+      const state = await this.adapter.getStateAsync(id);
+      const limits: Partial<ioBroker.StateCommon> = {};
+      for (const key of ["min", "max"] as const) {
+        const limit = common[key];
+        if (typeof limit === "number") {
+          limits[key] = shownTemperature(limit, from, unit);
+        }
+      }
+      await this.extendIfChanged(id, { common: { unit, ...limits } });
+      if (typeof state?.val === "number" && !this.isUnloading()) {
+        const val = shownTemperature(state.val, from, unit);
+        this.noteReadOnlyWrite(id, val);
+        await this.adapter.setState(id, { val, ack: state.ack, ts: state.ts });
+      }
+    }
+    this.temperatureUnits.set(id, unit);
+  }
+
+  /**
+   * The measured temperature of a device whose account delivers none (GV-11): the number an earlier version took from
+   * Govee's API had no unit. A device that will report its own temperature keeps the datapoint, empty until then; any
+   * other loses it, by the user's two deletion options.
+   *
+   * @param device Govee device
+   * @param willReport Whether its own status push carries the temperature
+   */
+  async settleMissingTemperature(device: GoveeDevice, willReport: boolean): Promise<void> {
+    const prefix = this.devicePrefix(device);
+    if (!willReport) {
+      await this.removeSyntheticStateOnce(prefix, "temperature");
+      return;
+    }
+    const id = `${prefix}.sensor.temperature`;
+    if (await this.adapter.getObjectAsync(id)) {
+      await this.writeReadOnly(id, null);
+    }
   }
 
   /**
@@ -861,8 +942,14 @@ export class StateManager {
    * @param valueChannel The value's own channel — a value of another channel
    *   than the synthetic one (the `range/humidity` setpoint next to the
    *   `humidity` reading) is no synthetic datapoint and is left alone (C12)
+   * @param unit The unit of a temperature — the one its device is set to (GV-11)
    */
-  async ensureSyntheticStateObject(prefix: string, stateId: string, valueChannel?: string): Promise<void> {
+  async ensureSyntheticStateObject(
+    prefix: string,
+    stateId: string,
+    valueChannel?: string,
+    unit?: TemperatureUnit,
+  ): Promise<void> {
     const meta = SYNTHETIC_STATE_META[stateId.toLowerCase()];
     if (!meta) {
       return;
@@ -910,7 +997,7 @@ export class StateManager {
           role: meta.role,
           read: true,
           write: false,
-          ...(meta.unit !== undefined ? { unit: meta.unit } : {}),
+          ...(meta.unit !== undefined ? { unit: unit ?? meta.unit } : {}),
           def: meta.type === "boolean" ? false : 0,
         },
         native: {},

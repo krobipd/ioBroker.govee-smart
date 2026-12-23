@@ -143,8 +143,10 @@ export interface AppDeviceSettings {
   humMin?: number;
   /** Upper humidity alarm threshold (hundredths of percent) */
   humMax?: number;
-  /** App displays Fahrenheit instead of Celsius (display-only) */
+  /** The device is set to Fahrenheit in the app — its readings in this list stay °C */
   fahOpen?: boolean;
+  /** The same setting on the dehumidifiers: 1 = °F, 0 = °C */
+  thermometerUnit?: number;
   /**
    * Present when the device reaches the cloud via a Govee gateway (BLE→gateway
    * sensors, e.g. an H5109 behind an H5042). Only `sku` + `bleName` are used

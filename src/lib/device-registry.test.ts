@@ -276,48 +276,34 @@ describe("DeviceRegistry", () => {
   });
 });
 
-describe("devices.json — platformTempUnit (2.40.0, audit M18)", () => {
-  // govee2mqtt src/service/quirks.rs, `with_platform_temperature_sensor_units(Fahrenheit)`,
-  // read 2026-09-24 — exactly these 15 models, no more.
-  const GOVEE2MQTT_FAHRENHEIT = [
-    "H5051",
-    "H5100",
-    "H5103",
-    "H5179",
-    "H7130",
-    "H7131",
-    "H7132",
-    "H7133",
-    "H7134",
-    "H7135",
-    "H713A",
-    "H713B",
-    "H7170",
-    "H7171",
-    "H7173",
-  ];
-
-  it("carries the quirk on exactly govee2mqtt's list", () => {
+describe("devices.json — units and push decoders", () => {
+  it("every heater and every kettle of the catalogue with a known frame names its decoder (GV-11)", () => {
     const file = path.resolve(__dirname, "..", "..", "devices.json");
     const real = JSON.parse(fs.readFileSync(file, "utf-8")) as {
-      devices: Record<string, { quirks?: { platformTempUnit?: unknown } }>;
+      devices: Record<string, { quirks?: { pushDecoder?: string } }>;
     };
-    const carrying = Object.entries(real.devices)
-      .filter(([, e]) => e.quirks?.platformTempUnit !== undefined)
-      .map(([sku]) => sku)
-      .sort();
-    expect(carrying).toEqual([...GOVEE2MQTT_FAHRENHEIT].sort());
-    for (const sku of carrying) {
-      expect(real.devices[sku].quirks?.platformTempUnit).toBe("F");
-    }
-  });
-
-  it("the verified H5179 and the seed H7131 both apply it", () => {
-    const file = path.resolve(__dirname, "..", "..", "devices.json");
-    const reg = new DeviceRegistry({ filePath: file });
-    expect(reg.getQuirks("H5179")?.platformTempUnit).toBe("F");
-    expect(reg.getEntry("H7131")?.status).toBe("seed");
-    expect(reg.getQuirks("H7131")?.platformTempUnit).toBe("F");
+    const models = (decoder: string): string[] =>
+      Object.entries(real.devices)
+        .filter(([, e]) => e.quirks?.pushDecoder === decoder)
+        .map(([sku]) => sku)
+        .sort();
+    expect(models("h7130-heater")).toEqual(["H7130", "H713A"]);
+    expect(models("h7131-heater")).toEqual([
+      "H7131",
+      "H7132",
+      "H7135",
+      "H7136",
+      "H7137",
+      "H7138",
+      "H713B",
+      "H713C",
+      "H713D",
+      "H713E",
+    ]);
+    expect(models("h7133-heater")).toEqual(["H7133", "H7134"]);
+    expect(models("h7175-kettle")).toEqual(["H7170", "H7171", "H7173", "H7175", "H717A"]);
+    expect(models("h5140-co2")).toEqual(["H5140"]);
+    expect(models("h5106-air")).toEqual(["H5106"]);
   });
 
   it("exactly the H7131 takes its brightness as a percentage (accepted for that one datapoint, never by its range)", () => {

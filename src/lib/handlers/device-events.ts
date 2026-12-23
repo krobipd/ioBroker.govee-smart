@@ -1,9 +1,11 @@
+import { hasAccountCredentials } from "../account-credentials";
 import { buildCloudStateDefs, libraryDecidesPending } from "../capability-mapper";
 import type { DeviceManager } from "../device-manager";
 import type { DeviceRegistry } from "../device-registry";
 import { GOVEE_DEVICE_TYPE, isAppGroup } from "../govee-constants";
 import type { LocalSnapshotStore } from "../local-snapshots";
 import type { StateManager } from "../state-manager";
+import { carriesTemperature, shownTemperatureUnit } from "../temperature";
 import { resolveSegmentCount, type MqttSegmentData } from "../device-manager/lookups";
 import {
   deviceLabel,
@@ -218,6 +220,16 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
       adapter.log.debug(
         `buildCloudStateDefs for ${device.sku} ${device.deviceId}: ${capN} cap(s) in → ${cloudDefs.length} state def(s) out`,
       );
+      // A stored temperature takes the device's unit before the definitions below write it on the object (GV-11).
+      if (carriesTemperature(device)) {
+        const prefix = sm.devicePrefix(device);
+        if (!hasAccountCredentials(adapter.config.goveeEmail, adapter.config.goveePassword)) {
+          await sm.settleMissingTemperature(device, false);
+        }
+        for (const id of ["sensor.temperature", "control.target_temperature"]) {
+          await sm.showTemperatureUnit(`${prefix}.${id}`, shownTemperatureUnit(device));
+        }
+      }
       // The device manager settles the count (and stores it on the device); the
       // state manager only builds the tree for that number.
       const segmentCount = adapter.deviceManager?.syncSegmentCount(device) ?? 0;
@@ -234,6 +246,26 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
   connectionState.updateConnectionState(adapter);
   if (adapter.statesReady) {
     reapStaleDevices(adapter).catch(logRejected(adapter.log, "reap stale devices"));
+  }
+}
+
+/**
+ * The account answered and has no measured temperature of a device that declares one (GV-11). In the device's build
+ * chain, so that a running build of the same tree is finished first.
+ *
+ * @param adapter The adapter surface
+ * @param device The device
+ * @param willReport Whether its own status push carries the temperature
+ */
+export function onTemperatureMissing(adapter: DeviceEventsAdapter, device: GoveeDevice, willReport: boolean): void {
+  const sm = adapter.stateManager;
+  if (sm) {
+    trackStateCreation(
+      adapter,
+      sm
+        .runDeviceBuild(device, () => sm.settleMissingTemperature(device, willReport))
+        .catch(logRejected(adapter.log, "settle missing temperature")),
+    );
   }
 }
 

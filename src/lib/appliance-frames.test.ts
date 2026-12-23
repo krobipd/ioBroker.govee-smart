@@ -7,7 +7,14 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
-import { decodeApplianceFrames, decodePartSwitches } from "./appliance-frames";
+import {
+  decodeApplianceFrames,
+  decodePartSwitches,
+  decodeTemperatureUnit,
+  pushesTemperature,
+  pushesTemperatureUnit,
+} from "./appliance-frames";
+import { PUSH_DECODERS, type PushDecoder } from "./device-catalog";
 import { createTestDevice } from "../../test/test-helpers";
 import type { CloudCapability, GoveeDevice } from "./types";
 
@@ -314,5 +321,108 @@ describe("decodePartSwitches — the lit parts of a lamp (aa 30 <part 0> <part 1
 
   it("fills only a switch the device declares", () => {
     expect(read([frame(0xaa, 0x30, 1, 1)], PARTS, lamp(["mainLightToggle"]))).toEqual([["mainLightToggle", 1]]);
+  });
+});
+
+describe("measured temperatures from a device's own push (GV-11)", () => {
+  const device = createTestDevice({ capabilities: [] });
+  /**
+   * A frame with its checksum, padded with zeros.
+   *
+   * @param hex The leading bytes
+   */
+  const frame = (hex: string): string => {
+    const bytes = Buffer.alloc(20);
+    Buffer.from(hex.replace(/ /g, ""), "hex").copy(bytes);
+    bytes[19] = bytes.subarray(0, 19).reduce((xor, b) => xor ^ b, 0);
+    return bytes.toString("base64");
+  };
+  const raw = (hex: string): string => Buffer.from(hex, "hex").toString("base64");
+  const read = (decoder: PushDecoder, ...packets: unknown[]): unknown =>
+    Object.fromEntries(decodeApplianceFrames(device, packets, decoder).map(c => [c.instance, c.state?.value]));
+
+  it("kettles: the water in °F whatever the kettle shows (four recordings)", () => {
+    const water = (hex: string): unknown => read("h7175-kettle", raw(hex));
+    expect(water("aa100123280100000000000000000000000000b1")).toEqual({ sensorTemperature: 32.22 });
+    expect(water("aa100144c001000000000000000000000000003e")).toEqual({ sensorTemperature: 80 });
+    expect(water("aa10014268010000000000000000000000000090")).toEqual({ sensorTemperature: 76.67 });
+    expect(water("aa100150dc010000000000000000000000000036")).toEqual({ sensorTemperature: 97.22 });
+  });
+
+  it("kettles: a number that is no water is no reading, and other frames say nothing", () => {
+    expect(read("h7175-kettle", frame("aa 10 01 00 00"))).toEqual({});
+    expect(read("h7175-kettle", frame("aa 10 01 ff ff"))).toEqual({});
+    expect(read("h7175-kettle", frame("aa 10 02 23 28"))).toEqual({});
+    expect(read("h7175-kettle", raw("aa100123280100000000000000000000000000b2")), "wrong checksum").toEqual({});
+  });
+
+  it("kettles: the unit they are set to (both recorded)", () => {
+    const unit = (packets: unknown, decoder: PushDecoder | undefined = "h7175-kettle"): unknown =>
+      decodeTemperatureUnit(packets, decoder);
+    expect(unit([raw("aa1f0801000000000000000000000000000000bc")])).toBe("°F");
+    expect(unit([raw("aa1f0800000000000000000000000000000000bd")])).toBe("°C");
+    expect(unit([frame("aa 1f 08 02")])).toBeUndefined();
+    expect(unit([frame("aa 1f 07 01")])).toBeUndefined();
+    expect(unit("aa1f0801")).toBeUndefined();
+    expect(unit([raw("aa1f0801000000000000000000000000000000bc")], "h7131-heater")).toBeUndefined();
+    expect(decodeTemperatureUnit([raw("aa1f0801000000000000000000000000000000bc")], undefined)).toBeUndefined();
+  });
+
+  it("H7130: hundredths in the unit byte 1 names, the sign in bit 15", () => {
+    expect(read("h7130-heater", frame("aa 1a 01 00 00 00 80 01 1c 5c"))).toEqual({ sensorTemperature: 22.56 });
+    expect(read("h7130-heater", frame("aa 1a 01 00 00 00 80 00 08 ca"))).toEqual({ sensorTemperature: 22.5 });
+    expect(read("h7130-heater", frame("aa 1a 01 00 00 00 80 00 80 fa"))).toEqual({ sensorTemperature: -2.5 });
+    expect(read("h7130-heater", frame("aa 1a 01 00 00 00 80 01 ff ff"))).toEqual({});
+  });
+
+  it("the other heaters: tenths of °F with the humidity packed behind them — H7133 four bytes later", () => {
+    // 73.4 °F and 45 % = 734045 = 0b335d
+    expect(read("h7131-heater", frame("aa 1a 00 00 00 00 80 0b 33 5d"))).toEqual({ sensorTemperature: 23 });
+    expect(read("h7133-heater", frame("aa 1a 00 00 00 00 00 00 00 00 80 0b 33 5d"))).toEqual({ sensorTemperature: 23 });
+    // the sign: 0.5 °F below zero
+    expect(read("h7131-heater", frame("aa 1a 00 00 00 00 80 80 13 88"))).toEqual({ sensorTemperature: -18.06 });
+    expect(read("h7131-heater", frame("aa 1a 00 00 00 00 80 ff ff ff"))).toEqual({});
+  });
+
+  it("a thermometer paired with a heater reports °C, and only while it is online", () => {
+    // 21.5 °C and 40 % = 215040 = 034800
+    for (const decoder of ["h7130-heater", "h7131-heater"] as const) {
+      expect(read(decoder, frame("aa 1a 00 00 00 00 01 03 48 00"))).toEqual({ sensorTemperature: 21.5 });
+      expect(read(decoder, frame("aa 1a 00 00 00 00 00 03 48 00"))).toEqual({});
+      expect(read(decoder, frame("aa 1a 00 00 00 00 01 ff ff ff"))).toEqual({});
+    }
+  });
+
+  it("H5140: °C in hundredths, little endian — an empty frame or one above 50 °C is none", () => {
+    // 23.45 °C, 48.00 %, 812 ppm
+    expect(read("h5140-co2", frame("aa 0a 29 09 c0 12 2c 03"))).toEqual({ sensorTemperature: 23.45 });
+    expect(read("h5140-co2", frame("aa 01 29 09 c0 12 2c 03"))).toEqual({ sensorTemperature: 23.45 });
+    expect(read("h5140-co2", frame("aa 0a 29 09 00 00 00 00"))).toEqual({});
+    expect(read("h5140-co2", frame("aa 0a 89 13 c0 12 2c 03"))).toEqual({});
+  });
+
+  it("H5106: a packet without prefix and checksum (two units, lasswellt #200)", () => {
+    const air = (...hex: string[]): unknown => read("h5106-air", ...hex.map(raw));
+    expect(air("076c0000011770f830152c000001271000000001")).toEqual({ sensorTemperature: 19, sensorHumidity: 54.2 });
+    expect(air("0103e80000000101010700123b05011300063b01", "09ce0000001388fc18156800000026ac00000000")).toEqual({
+      sensorTemperature: 25.1,
+      sensorHumidity: 54.8,
+    });
+    expect(air("0103e80000000101010700123b05011300063b01")).toEqual({});
+    expect(air("4e200000011770f830152c000001271000000001"), "200 °C").toEqual({});
+    expect(air("076c0000011770f830fa00000001271000000001"), "640 % humidity").toEqual({});
+    expect(air("076c"), "a short packet").toEqual({});
+  });
+
+  it("junk is no reading for any decoder", () => {
+    for (const decoder of PUSH_DECODERS) {
+      expect(read(decoder, null, 7, "", "not base64!", raw("aa")), decoder).toEqual({});
+    }
+  });
+
+  it("knows which models report their temperature and their unit", () => {
+    expect(PUSH_DECODERS.filter(d => !pushesTemperature(d))).toEqual(["h7127-purifier", "h1741-battery"]);
+    expect(PUSH_DECODERS.filter(d => pushesTemperatureUnit(d))).toEqual(["h7175-kettle"]);
+    expect(pushesTemperature(undefined)).toBe(false);
   });
 });

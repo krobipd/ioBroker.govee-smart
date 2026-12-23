@@ -38,7 +38,13 @@ import type { AppDeviceEntry, GoveeApiClient } from "./govee-api-client";
 import { isUnreachable, type GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
 import { isLightAddress } from "./ipv4";
-import { decodeApplianceFrames, decodePartSwitches } from "./appliance-frames";
+import {
+  decodeApplianceFrames,
+  decodePartSwitches,
+  decodeTemperatureUnit,
+  pushesTemperature,
+  pushesTemperatureUnit,
+} from "./appliance-frames";
 import { projectorBlock, PROJECTOR_IDS } from "./projector";
 import {
   ACCOUNT_LIST_LANE,
@@ -59,6 +65,14 @@ import {
   clampTimerMs,
 } from "./timing-constants";
 import type { CachedDeviceData, SkuCache } from "./sku-cache";
+import {
+  appTemperatureUnit,
+  carriesTemperature,
+  isMeasuredTemperature,
+  shownTemperatureUnit,
+  withoutMeasuredTemperature,
+  type TemperatureUnit,
+} from "./temperature";
 import {
   coerceFiniteNumber,
   normalizeDeviceId,
@@ -1879,6 +1893,8 @@ export class DeviceManager {
       const quirks = this.registry.getQuirks(device.sku);
       const parts = decodePartSwitches(device, update.op.command, quirks?.partSwitches);
       const pushed = [...decodeApplianceFrames(device, update.op.command, quirks?.pushDecoder), ...parts];
+      this.noteTemperatureReading(device, pushed);
+      this.setTemperatureUnit(device, decodeTemperatureUnit(update.op.command, quirks?.pushDecoder));
       const block = quirks?.projector ? projectorBlock(update.op.command) : null;
       if (block) {
         device.projectorBlock = block;
@@ -1911,6 +1927,39 @@ export class DeviceManager {
           this.onCloudCapabilities?.(device, pushed);
         }
       }
+    }
+  }
+
+  /**
+   * Remember that the Govee account delivered a measured temperature of a device, over its list or the device's own
+   * push — its datapoint is proven and stays (GV-11).
+   *
+   * @param device The device
+   * @param caps The readings that arrived
+   */
+  private noteTemperatureReading(device: GoveeDevice, caps: CloudStateCapability[]): void {
+    if (!device.temperatureReported && caps.some(isMeasuredTemperature)) {
+      device.temperatureReported = true;
+      this.saveDevicesToCache();
+    }
+  }
+
+  /**
+   * Take over the unit a device is set to in the Govee app (GV-11). When the shown unit changes, the device is built
+   * again: its datapoints and their values change to it.
+   *
+   * @param device The device
+   * @param unit The unit reported, undefined when the report names none
+   */
+  private setTemperatureUnit(device: GoveeDevice, unit: TemperatureUnit | undefined): void {
+    if (!unit || device.temperatureUnit === unit) {
+      return;
+    }
+    const before = shownTemperatureUnit(device);
+    device.temperatureUnit = unit;
+    this.saveDevicesToCache();
+    if (before !== unit && carriesTemperature(device)) {
+      this.onCloudDataReady?.(device, this.getDevices());
     }
   }
 
@@ -2325,6 +2374,12 @@ export class DeviceManager {
   /** Callback when a projector reported its settings (`device.projectorBlock`) — after the start the held ones too */
   onProjectorReport?: (device: GoveeDevice) => void;
 
+  /** The account list answered without a measured temperature of a device that declares one — once per run (GV-11). */
+  onTemperatureMissing?: (device: GoveeDevice, willReport: boolean) => void;
+
+  /** The devices {@link onTemperatureMissing} was told about. */
+  private readonly temperatureMissing = new Set<string>();
+
   /**
    * Callback when the device's physical segment count changes from the stored
    * value (observed via the MQTT AA A5 stream) — up when the real strip is
@@ -2504,26 +2559,20 @@ export class DeviceManager {
       if (typeof gwId === "string" && gwId && device.gatewayDeviceId !== gwId) {
         device.gatewayDeviceId = gwId;
       }
-      // The account's temperature, always °C, with Govee's own measurement time — the yardstick for the unit of the
-      // OpenAPI's number, which carries none (homebridge-govee #1269). Only with that time: the poll's clock would
-      // make a months-old reading look current (#18 carried one from February in June).
-      const last = entry.lastData;
-      if (
-        typeof last?.tem === "number" &&
-        Number.isFinite(last.tem) &&
-        typeof last.lastTime === "number" &&
-        Number.isFinite(last.lastTime) &&
-        last.lastTime > 0
-      ) {
-        const uploadRate = entry.settings?.uploadRate;
-        device.accountTemperature = {
-          celsius: last.tem / 100,
-          at: last.lastTime,
-          uploadRate: typeof uploadRate === "number" && Number.isFinite(uploadRate) ? uploadRate : undefined,
-        };
-      }
       const hasHumidityCap = device.capabilities.some(c => c.instance === "sensorHumidity");
       const caps = buildCapabilitiesFromAppEntryHelper(entry, Date.now(), hasHumidityCap);
+      this.noteTemperatureReading(device, caps);
+      const decoder = this.registry.getQuirks(device.sku)?.pushDecoder;
+      if (!pushesTemperatureUnit(decoder)) {
+        this.setTemperatureUnit(device, appTemperatureUnit(entry.settings));
+      }
+      if (!device.temperatureReported && device.capabilities.some(isMeasuredTemperature)) {
+        const key = this.deviceKey(device.sku, device.deviceId);
+        if (!this.temperatureMissing.has(key)) {
+          this.temperatureMissing.add(key);
+          this.onTemperatureMissing?.(device, pushesTemperature(decoder));
+        }
+      }
       if (caps.length === 0) {
         continue;
       }
@@ -2881,7 +2930,8 @@ export class DeviceManager {
       "debug",
       `OpenAPI-MQTT event for ${device.sku}: ${event.capabilities.length} cap(s) [${capSummary}]`,
     );
-    this.onCloudCapabilities?.(device, event.capabilities);
+    // An event names no unit for a measured temperature either (GV-11).
+    this.onCloudCapabilities?.(device, withoutMeasuredTemperature(event.capabilities));
     // Same online-cap unwrap as the App-API path. OpenAPI-MQTT events
     // are the only signal we get for appliance state (heater on/off,
     // ice-bucket-full, …) — without this, info.online for those SKUs

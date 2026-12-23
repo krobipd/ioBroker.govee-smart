@@ -91,7 +91,6 @@ function makeRig(
     },
     namespace: NS,
     unloading: false,
-    // Without a catalog of its own no model of these fixtures has an entry — every target temperature is °C as declared (GV-11).
     deviceRegistry: new DeviceRegistry({ data: { devices: opts.catalog ?? {} } }),
     deviceManager: {
       getDevices: () => devices,
@@ -432,11 +431,26 @@ describe("sendTargetTemperatureCommand", () => {
     expect(rig.capCommands[0].value).toEqual({ temperature: 22, unit: "Celsius" });
   });
 
-  it("omits unit when the device declares no unit field — never invents one", async () => {
+  it("refuses the write when the device declares no unit — none is invented, nothing goes out (GV-11)", async () => {
     const dev = heaterDevice();
     const rig = makeRig([dev]);
-    await sendTargetTemperatureCommand(rig.adapter, dev, PREFIX, "control.target_temperature", 22);
-    expect(rig.capCommands[0].value).toEqual({ temperature: 22 });
+    expect(await sendTargetTemperatureCommand(rig.adapter, dev, PREFIX, "control.target_temperature", 22)).toBeNull();
+    expect(rig.capCommands).toEqual([]);
+    expect(rig.warns.join(" ")).toContain("names no unit");
+  });
+
+  it("a wish the adapter itself wrote in the new unit is no command", async () => {
+    const dev = heaterDevice("Celsius");
+    const rig = makeRig([dev]);
+    const state = { val: 72, ack: false, ts: 1, lc: 1, from: `system.adapter.${NS}` } as ioBroker.State;
+    await onStateChange(rig.adapter, id("control.target_temperature"), state);
+    expect(rig.capCommands).toEqual([]);
+    await onStateChange(rig.adapter, id("control.target_temperature"), {
+      ...state,
+      val: 22,
+      from: "system.adapter.admin.0",
+    });
+    expect(rig.capCommands).toHaveLength(1);
   });
 
   it("clamps into the range the device declares — and acks the clamped value (N45)", async () => {

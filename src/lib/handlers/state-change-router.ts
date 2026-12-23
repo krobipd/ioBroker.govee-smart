@@ -1,11 +1,4 @@
-import {
-  celsiusToFahrenheit,
-  declaredOptionValue,
-  fahrenheitToCelsius,
-  pickOption,
-  resolveWorkModeStruct,
-  targetTemperatureInFahrenheit,
-} from "../capability-mapper";
+import { declaredOptionValue, pickOption, resolveWorkModeStruct } from "../capability-mapper";
 import type { DeviceManager } from "../device-manager";
 import { GOVEE_CAP_TYPE, isAppGroup } from "../govee-constants";
 import type { GoveeLanClient } from "../govee-lan-client";
@@ -13,6 +6,7 @@ import type { GroupFanoutHandler } from "../group-fanout";
 import type { SnapshotHandler } from "../snapshot-handler";
 import type { StateManager } from "../state-manager";
 import { describeError } from "../error-category";
+import { convertTemperature, declaredTargetUnit, shownTemperature, shownTemperatureUnit } from "../temperature";
 import { deviceLabel, errText, type GoveeDevice } from "../types";
 import { parseSegmentList } from "../segment-list";
 import { resolveStatesValue } from "../dropdown-labels";
@@ -256,13 +250,15 @@ export async function sendTargetTemperatureCommand(
   }
   const fields = cap.parameters?.fields ?? [];
   const range = fields.find(f => f && f.fieldName === "temperature")?.range;
-  // The datapoint is °C (GV-11); a heater that takes °F gets the value converted, and the datapoint is confirmed
-  // with the °C of what went out.
-  const fahrenheit = targetTemperatureInFahrenheit(
-    cap,
-    adapter.deviceRegistry.getQuirks(device.sku)?.platformTempUnit === "F",
-  );
-  const asked = fahrenheit ? celsiusToFahrenheit(written) : written;
+  // The datapoint carries the unit the device is set to in the Govee app, the command the one Govee declares
+  // (GV-11). A converted value goes out in whole degrees, and the datapoint is confirmed with what went out.
+  const declared = declaredTargetUnit(cap);
+  if (!declared) {
+    adapter.log.warn(`${deviceLabel(device)}: Govee names no unit for the target temperature — ignoring the write`);
+    return null;
+  }
+  const shown = shownTemperatureUnit(device);
+  const asked = shown === declared ? written : Math.round(convertTemperature(written, shown, declared));
   const temperature =
     range && typeof range.min === "number" && typeof range.max === "number"
       ? Math.min(Math.max(asked, range.min), range.max)
@@ -287,7 +283,7 @@ export async function sendTargetTemperatureCommand(
     }
   }
   await adapter.deviceManager!.sendCapabilityCommand(device, cap.type, cap.instance, struct);
-  return { ack: autoStopChanged ? newValue : fahrenheit ? fahrenheitToCelsius(temperature) : temperature };
+  return { ack: autoStopChanged ? newValue : shownTemperature(temperature, declared, shown) };
 }
 
 /** What the manual-segment update needs. */
@@ -448,6 +444,12 @@ export async function onStateChange(
   }
   if (adapter.unloading) {
     adapter.log.debug(`onStateChange ignored ${id}: adapter is unloading`);
+    return;
+  }
+
+  // An unconfirmed wish this adapter wrote itself — a target temperature converted to a new unit
+  // (`showTemperatureUnit`) — is no command.
+  if (state.from === `system.adapter.${adapter.namespace}`) {
     return;
   }
 

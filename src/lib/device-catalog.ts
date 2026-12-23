@@ -19,7 +19,7 @@
  *  2. Boolean-Flag: per-SKU behaviour toggle (brokenPlatformApi, brokenBrokerCommands)
  *  3. Map-Override: per-operation routing/behaviour map (transportOverrides)
  *  4. Number-Override: API reports a wrong scalar (segmentCount, statusCmdVersion)
- *  5. Unit-Override: API reports a value in another unit (platformTempUnit) or names none (brightnessUnit)
+ *  5. Unit-Override: API names no unit for a value (brightnessUnit)
  *  6. Capability-Ignore: API offers a capability the device never acts on (ignoredCloudCapabilities)
  *  7. Decoder-Select: which decoder reads the device's own status push (pushDecoder)
  *     or encodes its library scenes (sceneEncoding) or its segments (segmentEncoding) for the LAN
@@ -69,18 +69,6 @@ export interface DeviceQuirks {
    * entry's status, like every quirk (GV-25).
    */
   statusCmdVersion?: 1 | 2;
-  /**
-   * The unit the OpenAPI `/device/state` reports `sensorTemperature` in; `"F"`
-   * converts it to °C before it reaches the °C datapoint. The model list is
-   * govee2mqtt's `src/service/quirks.rs` (`with_platform_temperature_sensor_units`,
-   * 15 models, read 2026-09-24) — govee2mqtt reads the platform reading as °F
-   * (`src/hass_mqtt/sensor.rs`). homebridge-govee reads it differently ("in
-   * whatever unit the Govee app is set to", `response-parser.js`) and decides per
-   * reading (setting, declared unit, comparison with the account list's °C).
-   * Only the `/device/state` reading — the account list's `tem` is hundredths of
-   * °C whatever the app shows (#18).
-   */
-  platformTempUnit?: "F";
   /**
    * The unit of `brightness` where Govee declares a range and no unit. Only for a model whose value is taken as a
    * percentage — a range of 1 to 100 alone is no percentage. A unit Govee declares stays.
@@ -152,8 +140,17 @@ export interface DeviceQuirks {
   projector?: true;
 }
 
-/** The push decoders a catalogue entry may name — each measured on the device it is named after (`appliance-frames.ts`). */
-export const PUSH_DECODERS = ["h7127-purifier", "h1741-battery"] as const;
+/** The push decoders a catalogue entry may name, each after the first model it was read on (`appliance-frames.ts`). */
+export const PUSH_DECODERS = [
+  "h7127-purifier",
+  "h1741-battery",
+  "h7130-heater",
+  "h7131-heater",
+  "h7133-heater",
+  "h7175-kettle",
+  "h5140-co2",
+  "h5106-air",
+] as const;
 
 /** A push decoder name. */
 export type PushDecoder = (typeof PUSH_DECODERS)[number];

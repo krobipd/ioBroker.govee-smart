@@ -1,7 +1,6 @@
 import {
   capMatchesControl,
   deviceLabel,
-  type AccountTemperature,
   errText,
   type CapabilityField,
   type CapabilityOption,
@@ -17,9 +16,15 @@ import { colorModeOf, DEFAULT_COLOR_TABLE_RANGE } from "./color-mode";
 import { musicNameKey } from "./music-codes";
 import { projectorStateDefs } from "./projector-states";
 import type { DeviceRegistry } from "./device-registry";
-import { isSensorDataFresh } from "./device-manager/mapping";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE, isAppGroup } from "./govee-constants";
 import { resolveLabel, tDesc, tName, type I18nKey } from "./i18n";
+import {
+  declaredTargetUnit,
+  isMeasuredTemperature,
+  shownTemperature,
+  shownTemperatureUnit,
+  temperatureUnitOf,
+} from "./temperature";
 import { optionLabel } from "./value-labels";
 
 /** ioBroker state definition derived from a Govee capability */
@@ -628,7 +633,7 @@ export interface SyntheticStateMeta {
   type: "boolean" | "number";
   /** State role from the catalog. */
   role: string;
-  /** Unit of a reading — the unit the value ARRIVES in. */
+  /** Unit of a reading. A temperature's is the one without a known app setting — the device decides (GV-11). */
   unit?: string;
   /** i18n key for the name. */
   nameKey: I18nKey;
@@ -798,11 +803,14 @@ export function canonicalSyntheticId(instance: string): string {
  * @param cap Cloud property capability
  */
 function mapProperty(cap: CloudCapability): StateDefinition[] {
+  // The API names no unit for a measured temperature: its datapoint comes with the account's reading (GV-11).
+  if (isMeasuredTemperature(cap)) {
+    return [];
+  }
   const id = canonicalSyntheticId(cap.instance);
   const known = SYNTHETIC_STATE_META[id];
   if (known?.type === "number") {
-    // A reading the synthetic path creates too: its name, role and unit — the
-    // value arrives in that unit whatever Govee declares (°C, see platformTempUnit).
+    // A reading the synthetic path creates too: its name, role and unit.
     return [
       {
         id,
@@ -823,9 +831,7 @@ function mapProperty(cap: CloudCapability): StateDefinition[] {
   let role = "value";
   let unit: string | undefined;
 
-  if (instance.includes("temperature")) {
-    ({ role, unit } = SENSOR_ROLE_UNIT.temperature);
-  } else if (instance.includes("humidity")) {
+  if (instance.includes("humidity")) {
     ({ role, unit } = SENSOR_ROLE_UNIT.humidity);
   } else if (instance.includes("battery")) {
     ({ role, unit } = SENSOR_ROLE_UNIT.battery);
@@ -1142,12 +1148,17 @@ function mapAutoStop(cap: CloudCapability): StateDefinition[] {
 }
 
 /**
- * Map temperature_setting capability — Heater target-temp slider. The datapoint is always in °C (GV-11); a range
- * Govee gives in °F is converted by `targetTemperatureInCelsius`, which knows the device's catalog entry.
+ * Map temperature_setting capability — Heater target-temp slider, in the unit Govee declares for it;
+ * `targetTemperatureShown` converts it to the device's setting in the Govee app. Without a declared unit there is no
+ * target temperature (GV-11) — and no auto stop, which goes out in the same STRUCT.
  *
  * @param cap Cloud temperature_setting capability
  */
 function mapTemperatureSetting(cap: CloudCapability): StateDefinition[] {
+  const unit = declaredTargetUnit(cap);
+  if (!unit) {
+    return [];
+  }
   const fields = cap.parameters?.fields;
   if (Array.isArray(fields) && fields.length > 0) {
     const tempField = fields.find(f => {
@@ -1160,7 +1171,6 @@ function mapTemperatureSetting(cap: CloudCapability): StateDefinition[] {
       return f.fieldName.toLowerCase().includes("temperature");
     });
     if (tempField?.range) {
-      const unit = "°C";
       return [
         {
           id: "target_temperature",
@@ -1183,7 +1193,6 @@ function mapTemperatureSetting(cap: CloudCapability): StateDefinition[] {
 
   const range = cap.parameters?.range;
   if (range) {
-    const unit = "°C";
     return [
       {
         id: "target_temperature",
@@ -1407,119 +1416,29 @@ const UNIT_MAP: Record<string, string> = {
   "unit.kelvin": "K",
   "unit.celsius": "°C",
   "unit.fahrenheit": "°F",
-  // The temperature_setting STRUCT names its unit like this (H7131 capture).
-  Celsius: "°C",
-  Fahrenheit: "°F",
 };
 
 /**
- * The unit a temperature_setting declares. Govee puts it in a STRUCT FIELD
- * with a `defaultValue`, not in `cap.parameters.unit` — reading the latter
- * silently labelled a 5-30 °C heater as °F (H7131 capture, issue #47 sweep).
- *
- * @param cap Cloud temperature_setting capability
- */
-function temperatureUnit(cap: CloudCapability): string | undefined {
-  const fields = cap.parameters?.fields;
-  const unitField = fields?.find(f => f && f.fieldName === "unit");
-  const declared = typeof unitField?.defaultValue === "string" ? unitField.defaultValue : undefined;
-  // Second source: some payloads carry the unit on the `temperature` field
-  // itself (`unit.celsius`) instead of declaring a separate `unit` field.
-  const onTemperature = fields?.find(f => f && f.fieldName === "temperature")?.unit;
-  // Nothing declared → no unit: an invented "°F" labelled the only recorded
-  // heater (5–30, declared °C) wrongly — the mapper invents no unit, like no limit.
-  return normalizeUnit(declared) ?? normalizeUnit(onTemperature) ?? normalizeUnit(cap.parameters?.unit);
-}
-
-/**
- * Whether a temperature_setting's numbers are in °F: the unit Govee declares for it, else the catalog's
- * `platformTempUnit` quirk; nothing declared and no quirk is °C (GV-11, krobi 2026-10-07: temperatures always in °C).
- *
- * @param cap The device's temperature_setting capability
- * @param platformFahrenheit Whether the catalog marks the model as reporting °F
- */
-export function targetTemperatureInFahrenheit(cap: CloudCapability | undefined, platformFahrenheit: boolean): boolean {
-  const declared = cap ? temperatureUnit(cap) : undefined;
-  return declared ? declared === "°F" : platformFahrenheit;
-}
-
-/**
- * °F → °C, one decimal.
- *
- * @param f Degrees Fahrenheit
- */
-export function fahrenheitToCelsius(f: number): number {
-  return Math.round((((f - 32) * 5) / 9) * 10) / 10;
-}
-
-/**
- * °C → whole °F, the step a Govee heater takes.
- *
- * @param c Degrees Celsius
- */
-export function celsiusToFahrenheit(c: number): number {
-  return Math.round((c * 9) / 5 + 32);
-}
-
-/**
- * The target temperature in °C (GV-11): a range Govee gives in °F becomes °C, and the unit is stated.
+ * The target temperature in the unit the datapoint carries (GV-11): the range Govee gives in its declared unit is
+ * converted, and the unit is stated.
  *
  * @param stateDefs The device's state definitions
  * @param device The device
- * @param registry This instance's device catalog
  */
-function targetTemperatureInCelsius(stateDefs: StateDefinition[], device: GoveeDevice, registry: DeviceRegistry): void {
+function targetTemperatureShown(stateDefs: StateDefinition[], device: GoveeDevice): void {
   const def = stateDefs.find(d => d.id === "target_temperature" && d.type === "number");
-  if (!def) {
+  const declared = temperatureUnitOf(def?.unit);
+  if (!def || !declared) {
     return;
   }
-  const cap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
-  if (targetTemperatureInFahrenheit(cap, registry.getQuirks(device.sku)?.platformTempUnit === "F")) {
-    for (const key of ["min", "max", "def"] as const) {
-      const value = def[key];
-      if (typeof value === "number") {
-        def[key] = fahrenheitToCelsius(value);
-      }
+  const shown = shownTemperatureUnit(device);
+  for (const key of ["min", "max", "def"] as const) {
+    const value = def[key];
+    if (typeof value === "number") {
+      def[key] = shownTemperature(value, declared, shown);
     }
   }
-  def.unit = "°C";
-}
-
-/**
- * `/device/state` target temperatures in °C (GV-11): a value the answer marks as Fahrenheit, or one without a unit
- * of a device whose target temperature is in °F, becomes °C.
- *
- * @param caps One `/device/state` answer
- * @param fahrenheit Whether the device's target temperature is in °F (`targetTemperatureInFahrenheit`)
- */
-export function targetReadingsToCelsius(caps: CloudStateCapability[], fahrenheit: boolean): CloudStateCapability[] {
-  return caps.map(cap => {
-    if (cap?.type !== GOVEE_CAP_TYPE.TEMPERATURE_SETTING) {
-      return cap;
-    }
-    const raw = cap.state?.value;
-    const direct = coerceNum(raw);
-    if (direct !== null) {
-      return fahrenheit ? { ...cap, state: { value: fahrenheitToCelsius(direct) } } : cap;
-    }
-    if (typeof raw !== "object" || raw === null) {
-      return cap;
-    }
-    const struct = raw as Record<string, unknown>;
-    const unit = struct.unit ?? struct.temperatureUnit;
-    const inFahrenheit = typeof unit === "string" ? /^f/i.test(unit) || unit === "unit.fahrenheit" : fahrenheit;
-    if (!inFahrenheit) {
-      return cap;
-    }
-    const value: Record<string, unknown> = { ...struct };
-    for (const key of ["targetTemperature", "temperature", "temp"]) {
-      const n = coerceNum(struct[key]);
-      if (n !== null) {
-        value[key] = fahrenheitToCelsius(n);
-      }
-    }
-    return { ...cap, state: { value } };
-  });
+  def.unit = shown;
 }
 
 /**
@@ -1841,62 +1760,6 @@ export function mapCloudStateValue(cap: CloudStateCapability): CloudStateValue |
     default:
       return null;
   }
-}
-
-/**
- * `/device/state` readings of a model whose platform API reports temperature
- * in °F (catalog quirk `platformTempUnit`, audit M18) → °C, one decimal. Only
- * `property/sensorTemperature`; everything else passes unchanged.
- *
- * @param caps One `/device/state` answer
- */
-export function platformReadingsToCelsius(caps: CloudStateCapability[]): CloudStateCapability[] {
-  return caps.map(cap => {
-    if (cap?.type !== "devices.capabilities.property" || cap.instance !== "sensorTemperature") {
-      return cap;
-    }
-    const f = coerceNum(cap.state?.value);
-    if (f === null) {
-      return cap;
-    }
-    return { ...cap, state: { value: fahrenheitToCelsius(f) } };
-  });
-}
-
-/** How much better one unit must fit than the other (°C) — homebridge-govee's margin (v11.30.0, #1269). */
-const UNIT_FIT_MARGIN_C = 0.5;
-/**
- * How far the fitting unit may still lie from the account's reading (°C). Both numbers are Govee's last measurement
- * of the same sensor; one that is further off is another measurement and proves no unit.
- */
-const UNIT_FIT_TOLERANCE_C = 2;
-
-/**
- * Whether a `/device/state` temperature came in °F, judged against the account list's reading of the same device,
- * which is always °C. Govee's OpenAPI sends `sensorTemperature` in a unit it does not name (homebridge-govee #1269:
- * `tem: 3050` beside `86.9` at the same moment). °F only when that reading is current, the number fits it in °F
- * and clearly worse in °C; otherwise the number keeps its unit (GV-11: °C unless the catalogue says °F).
- *
- * @param caps      One `/device/state` answer
- * @param reference The account's reading of the device, if the account list carried one
- * @param now       Current time (ms epoch)
- */
-export function cloudTemperatureInFahrenheit(
-  caps: CloudStateCapability[],
-  reference: AccountTemperature | undefined,
-  now: number,
-): boolean {
-  if (!reference || !isSensorDataFresh(reference.at, reference.uploadRate, now)) {
-    return false;
-  }
-  const cap = caps.find(c => c?.type === "devices.capabilities.property" && c.instance === "sensorTemperature");
-  const value = coerceNum(cap?.state?.value);
-  if (value === null) {
-    return false;
-  }
-  const asCelsius = Math.abs(value - reference.celsius);
-  const asFahrenheit = Math.abs(((value - 32) * 5) / 9 - reference.celsius);
-  return asFahrenheit <= UNIT_FIT_TOLERANCE_C && asFahrenheit + UNIT_FIT_MARGIN_C < asCelsius;
 }
 
 /**
@@ -2395,7 +2258,7 @@ export function buildCloudStateDefs(
   }
 
   applyQuirksToStates(device.sku, stateDefs, log, registry);
-  targetTemperatureInCelsius(stateDefs, device, registry);
+  targetTemperatureShown(stateDefs, device);
 
   // Light-only synthetic state defs — scenes / snapshots / music / scene_speed
   // only make sense for lights. Sensors and appliances would otherwise see

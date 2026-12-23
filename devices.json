@@ -1,5 +1,5 @@
 {
-  "_comment": "Govee device support catalog. See Wiki for the rendered list. Schema: devices.schema.json. Status: verified (multiple confirmed reports), reported (1 user with diagnostics), seed (imported from external source, untested). Quirks: only fields actually wired in code (colorTempRange, segmentCount, statusCmdVersion, platformTempUnit, brightnessUnit, ignoredCloudCapabilities, pushDecoder, sceneEncoding, segmentEncoding, partSwitches, accountBrightnessMin, accountOldColor, brokenLanFrames, projector, brokenPlatformApi, brokenBrokerCommands, transportOverrides).",
+  "_comment": "Govee device support catalog. See Wiki for the rendered list. Schema: devices.schema.json. Status: verified (multiple confirmed reports), reported (1 user with diagnostics), seed (imported from external source, untested). Quirks: only fields actually wired in code (colorTempRange, segmentCount, statusCmdVersion, brightnessUnit, ignoredCloudCapabilities, pushDecoder, sceneEncoding, segmentEncoding, partSwitches, accountBrightnessMin, accountOldColor, brokenLanFrames, projector, brokenPlatformApi, brokenBrokerCommands, transportOverrides).",
   "devices": {
     "B5178": {
       "name": "Thermo-Hygrometer",
@@ -377,10 +377,7 @@
       "name": "Thermo-Hygrometer",
       "type": "thermometer",
       "status": "seed",
-      "since": "2.0.0",
-      "quirks": {
-        "platformTempUnit": "F"
-      }
+      "since": "2.0.0"
     },
     "H5052": {
       "name": "Thermo-Hygrometer",
@@ -488,10 +485,7 @@
       "name": "Thermo-Hygrometer",
       "type": "thermometer",
       "status": "seed",
-      "since": "2.0.0",
-      "quirks": {
-        "platformTempUnit": "F"
-      }
+      "since": "2.0.0"
     },
     "H5101": {
       "name": "Thermo-Hygrometer",
@@ -509,10 +503,7 @@
       "name": "Thermo-Hygrometer",
       "type": "thermometer",
       "status": "seed",
-      "since": "2.0.0",
-      "quirks": {
-        "platformTempUnit": "F"
-      }
+      "since": "2.0.0"
     },
     "H5104": {
       "name": "Thermo-Hygrometer",
@@ -530,7 +521,10 @@
       "name": "Smart Air Quality Monitor",
       "type": "sensor",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "pushDecoder": "h5106-air"
+      }
     },
     "H5107": {
       "name": "Thermo-Hygrometer",
@@ -626,7 +620,10 @@
       "name": "Smart CO2 Monitor",
       "type": "sensor",
       "status": "seed",
-      "since": "2.18.1"
+      "since": "2.18.1",
+      "quirks": {
+        "pushDecoder": "h5140-co2"
+      }
     },
     "H5151": {
       "name": "Wi-Fi Gateway",
@@ -668,10 +665,7 @@
       "name": "Wifi Thermometer",
       "type": "thermometer",
       "status": "verified",
-      "since": "2.0.0",
-      "quirks": {
-        "platformTempUnit": "F"
-      }
+      "since": "2.0.0"
     },
     "H5190": {
       "name": "Thermo-Hygrometer",
@@ -3436,7 +3430,7 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7130-heater"
       }
     },
     "H7131": {
@@ -3445,8 +3439,8 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F",
-        "brightnessUnit": "%"
+        "brightnessUnit": "%",
+        "pushDecoder": "h7131-heater"
       }
     },
     "H7132": {
@@ -3455,7 +3449,7 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7131-heater"
       }
     },
     "H7133": {
@@ -3464,7 +3458,7 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7133-heater"
       }
     },
     "H7134": {
@@ -3473,7 +3467,7 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7133-heater"
       }
     },
     "H7135": {
@@ -3482,26 +3476,35 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7131-heater"
       }
     },
     "H7136": {
       "name": "Space Heater",
       "type": "heater",
       "status": "seed",
-      "since": "2.39.0"
+      "since": "2.39.0",
+      "quirks": {
+        "pushDecoder": "h7131-heater"
+      }
     },
     "H7137": {
       "name": "Space Heater",
       "type": "heater",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7131-heater"
+      }
     },
     "H7138": {
       "name": "Space Heater",
       "type": "heater",
       "status": "seed",
-      "since": "2.39.0"
+      "since": "2.39.0",
+      "quirks": {
+        "pushDecoder": "h7131-heater"
+      }
     },
     "H713A": {
       "name": "Smart Space Heater",
@@ -3509,7 +3512,7 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7130-heater"
       }
     },
     "H713B": {
@@ -3518,26 +3521,35 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7131-heater"
       }
     },
     "H713C": {
       "name": "Space Heater",
       "type": "heater",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7131-heater"
+      }
     },
     "H713D": {
       "name": "Space Heater",
       "type": "heater",
       "status": "seed",
-      "since": "2.39.0"
+      "since": "2.39.0",
+      "quirks": {
+        "pushDecoder": "h7131-heater"
+      }
     },
     "H713E": {
       "name": "Space Heater",
       "type": "heater",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7131-heater"
+      }
     },
     "H7140": {
       "name": "Humidifier",
@@ -3641,7 +3653,7 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7175-kettle"
       }
     },
     "H7171": {
@@ -3650,7 +3662,7 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7175-kettle"
       }
     },
     "H7172": {
@@ -3665,14 +3677,17 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "platformTempUnit": "F"
+        "pushDecoder": "h7175-kettle"
       }
     },
     "H7175": {
       "name": "Smart Kettle",
       "type": "kettle",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7175-kettle"
+      }
     },
     "H7178": {
       "name": "Smart Kettle",
@@ -3684,7 +3699,10 @@
       "name": "Smart Kettle",
       "type": "kettle",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7175-kettle"
+      }
     },
     "H717C": {
       "name": "Smart Kettle",

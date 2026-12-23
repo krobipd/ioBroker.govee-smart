@@ -143,7 +143,9 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: delete a device on its card; it stays out until it is admitted again from the excluded devices
 - New: two settings decide whether a deleted datapoint with a recording goes, and whether its recorded data goes with it
 - Fixed: a start that fails ends with an error line, and ioBroker starts the instance again
-- Fixed: with a Govee account, a temperature the API sends in °F is recognised by the account's own reading and shown in °C
+- Changed: temperatures stand in the unit set for the device in the Govee app, °C or °F, and the datapoint names it; °C while the setting is not known
+- Changed: the measured temperature comes only with a Govee account, because the API does not name its unit; without an account the datapoint goes
+- New: heaters, kettles, the H5106 and the H5140 report their measured temperature themselves; this needs a Govee account
 - New: the datapoints in the object tree carry a description
 - Fixed: the H1741 battery shows the bars of the Govee app as 0, 25, 50, 75 or 100 % instead of the raw byte as a percentage
 - Fixed: lights such as the H6199 and the H605C no longer get a segment they do not have; a tree that has one gets back to the right number

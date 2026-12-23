@@ -1,5 +1,6 @@
 import { GOVEE_DEVICE_TYPE } from "../govee-constants";
 import type { CachedDeviceData, SkuCache } from "../sku-cache";
+import { temperatureUnitOf } from "../temperature";
 import { deviceLabel, type GoveeDevice, type SnapshotPackets } from "../types";
 import { plausibleSegmentCount, plausibleSegmentIndices } from "./lookups";
 
@@ -76,8 +77,6 @@ export function snapshotPacketsFromCache(raw: unknown): SnapshotPackets[] | unde
  * - `lastReachabilityRefreshAt`, `lastLanStatusAt`, `lastLanStatusAskedAt` —
  *   attempt stamps; a restart allows one immediate attempt (they were written
  *   to the cache until 3.0.1 although their documentation said otherwise)
- * - `accountTemperature` — the account list's reading of this session, the
- *   yardstick for the cloud temperature's unit; a saved one would be stale
  * - `projectorBlock` — the projector's last reported settings; a write on a saved block would undo what the app set since
  */
 export const RUNTIME_ONLY_KEYS = [
@@ -93,7 +92,6 @@ export const RUNTIME_ONLY_KEYS = [
   "unconfirmedSince",
   "lastLanStatusAt",
   "lastLanStatusAskedAt",
-  "accountTemperature",
   "projectorBlock",
 ] as const satisfies readonly (keyof GoveeDevice)[];
 
@@ -134,6 +132,8 @@ export function cachedToGoveeDevice(cached: CachedDeviceData): GoveeDevice {
         ? rest.segmentCountOrigin
         : undefined,
     manualSegments: plausibleSegmentIndices(rest.manualSegments),
+    temperatureUnit: temperatureUnitOf(rest.temperatureUnit),
+    temperatureReported: rest.temperatureReported === true ? true : undefined,
     snapshotBleCmds: snapshotPacketsFromCache(rest.snapshotBleCmds),
     pushReports: Array.isArray(rest.pushReports)
       ? rest.pushReports.filter((k): k is string => typeof k === "string")
@@ -175,7 +175,6 @@ export function mergeCachedIntoLive(live: GoveeDevice, cached: CachedDeviceData)
     unconfirmedSince: live.unconfirmedSince,
     lastLanStatusAt: live.lastLanStatusAt,
     lastLanStatusAskedAt: live.lastLanStatusAskedAt,
-    accountTemperature: live.accountTemperature,
     projectorBlock: live.projectorBlock,
   };
   Object.assign(live, restored, kept, {

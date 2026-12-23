@@ -60,27 +60,26 @@ Promotion-Pfad: ⚪ → 🟢 → ✅. Linear, jede neue Bestätigung kann hochpr
 
 ### Quirk-Felder / Quirk fields
 
-Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese siebzehn Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these seventeen fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
+Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese sechzehn Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these sixteen fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
 
-| Feld / Field                                        | Wann verwenden / When to use                                                                                                          |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `colorTempRange: { min, max }`                      | API meldet einen Range, real ist enger (z.B. H6022, H60A1)                                                                            |
-| `brokenPlatformApi: true`                           | Cloud-Capabilities sind unzuverlässig, Adapter fällt auf LAN-Defaults zurück                                                          |
-| `transportOverrides: { <command>: "cloud"\|"lan" }` | Bestimmten Transport pro Operation erzwingen (z.B. Pixel-Matrix-SKUs deren LAN-Bridge Scene-Frames verwirft — H70B3, H70C5)           |
-| `segmentCount: 1..56`                               | Die Cloud meldet mehr Segmente als der Streifen hat, und das Gerät korrigiert sich nicht selbst per Status-Push                       |
-| `statusCmdVersion: 1 \| 2`                          | Die Statusanfrage über das Konto braucht eine andere Protokoll-Version (H6121: 1)                                                     |
-| `platformTempUnit: "F"`                             | `/device/state` meldet die Temperatur in °F statt °C                                                                                  |
-| `brightnessUnit: "%"`                               | Govee nennt zur Helligkeit keine Einheit, der Wert ist eine Prozentangabe (z.B. Nachtlicht des H7131)                                 |
-| `ignoredCloudCapabilities: ["<instance>", …]`       | Govee bestätigt einen Befehl mit „success“, das Gerät tut nichts (z.B. H1250, H8120)                                                  |
-| `pushDecoder: "h7127-purifier" \| "h1741-battery"`  | Welcher Decoder den eigenen Status-Push des Geräts in Datenpunkte liest (H7127, H1741)                                                |
-| `sceneEncoding: "h6022"`                            | Szenen der Art 5 brauchen über LAN eine eigene Form (H6022)                                                                           |
-| `segmentEncoding: "panel" \| "h60b0"`               | Einzelne Segmente werden über LAN anders adressiert als bei einem Streifen (Wandpaneele H6061 …, H60B0)                               |
-| `partSwitches: ["…", "…"]`                          | Diese Schalter der API schalten je einen Teil der Lampe und gehen über LAN (erster Eintrag = Teil 0; H607C, H1252)                    |
-| `accountBrightnessMin: 20`                          | Die erste Hardware-Generation (`versionHard` 1.x) zählt Helligkeit über den Govee-Account von hier bis 254 statt in Prozent           |
-| `accountOldColor: true`                             | Die erste Hardware-Generation nimmt Farbe über den Govee-Account als `color`/`colorTem` statt `colorwc`                               |
-| `brokenLanFrames: true`                             | Die Lampe ignoriert Rahmen (`ptReal`) über LAN, einzelne Segmente gehen über den Govee-Account, Szenen und Musik über die API (H60A6) |
-| `projector: true`                                   | Laser-und-Aurora-Projektor: die Statusmeldung füllt `laser` und `aurora`, ein Befehl schickt den ganzen Satz zurück (H7073)           |
-| `brokenBrokerCommands: true`                        | Das Modell führt Lichtbefehle über den Govee-Account nicht aus — sie gehen über LAN, sonst über die API (heute trägt es kein Eintrag) |
+| Feld / Field                                                              | Wann verwenden / When to use                                                                                                                         |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `colorTempRange: { min, max }`                                            | API meldet einen Range, real ist enger (z.B. H6022, H60A1)                                                                                           |
+| `brokenPlatformApi: true`                                                 | Cloud-Capabilities sind unzuverlässig, Adapter fällt auf LAN-Defaults zurück                                                                         |
+| `transportOverrides: { <command>: "cloud"\|"lan" }`                       | Bestimmten Transport pro Operation erzwingen (z.B. Pixel-Matrix-SKUs deren LAN-Bridge Scene-Frames verwirft — H70B3, H70C5)                          |
+| `segmentCount: 1..56`                                                     | Die Cloud meldet mehr Segmente als der Streifen hat, und das Gerät korrigiert sich nicht selbst per Status-Push                                      |
+| `statusCmdVersion: 1 \| 2`                                                | Die Statusanfrage über das Konto braucht eine andere Protokoll-Version (H6121: 1)                                                                    |
+| `brightnessUnit: "%"`                                                     | Govee nennt zur Helligkeit keine Einheit, der Wert ist eine Prozentangabe (z.B. Nachtlicht des H7131)                                                |
+| `ignoredCloudCapabilities: ["<instance>", …]`                             | Govee bestätigt einen Befehl mit „success“, das Gerät tut nichts (z.B. H1250, H8120)                                                                 |
+| `pushDecoder: "h7127-purifier" \| "h1741-battery" \| "h7131-heater" \| …` | Welcher Decoder den eigenen Status-Push des Geräts in Datenpunkte liest (H7127, H1741, Heizgeräte, Wasserkocher, H5106, H5140; alle Namen im Schema) |
+| `sceneEncoding: "h6022"`                                                  | Szenen der Art 5 brauchen über LAN eine eigene Form (H6022)                                                                                          |
+| `segmentEncoding: "panel" \| "h60b0"`                                     | Einzelne Segmente werden über LAN anders adressiert als bei einem Streifen (Wandpaneele H6061 …, H60B0)                                              |
+| `partSwitches: ["…", "…"]`                                                | Diese Schalter der API schalten je einen Teil der Lampe und gehen über LAN (erster Eintrag = Teil 0; H607C, H1252)                                   |
+| `accountBrightnessMin: 20`                                                | Die erste Hardware-Generation (`versionHard` 1.x) zählt Helligkeit über den Govee-Account von hier bis 254 statt in Prozent                          |
+| `accountOldColor: true`                                                   | Die erste Hardware-Generation nimmt Farbe über den Govee-Account als `color`/`colorTem` statt `colorwc`                                              |
+| `brokenLanFrames: true`                                                   | Die Lampe ignoriert Rahmen (`ptReal`) über LAN, einzelne Segmente gehen über den Govee-Account, Szenen und Musik über die API (H60A6)                |
+| `projector: true`                                                         | Laser-und-Aurora-Projektor: die Statusmeldung füllt `laser` und `aurora`, ein Befehl schickt den ganzen Satz zurück (H7073)                          |
+| `brokenBrokerCommands: true`                                              | Das Modell führt Lichtbefehle über den Govee-Account nicht aus — sie gehen über LAN, sonst über die API (heute trägt es kein Eintrag)                |
 
 Wenn dein Gerät einen Quirk braucht der hier fehlt: erst Issue mit Diagnostics-JSON aufmachen — wir entscheiden gemeinsam ob es ein neues Feld im Schema rechtfertigt oder im bestehenden Vokabular abgebildet werden kann. Schema-Erweiterungen kommen mit dem Code-Pfad der sie auswertet zusammen rein.
 

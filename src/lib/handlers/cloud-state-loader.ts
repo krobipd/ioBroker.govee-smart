@@ -3,12 +3,9 @@ import {
   mapCloudStateValues,
   planCloudCapabilityWrites,
   withCloudColorMode,
-  platformReadingsToCelsius,
-  cloudTemperatureInFahrenheit,
-  targetReadingsToCelsius,
-  targetTemperatureInFahrenheit,
   ignoredCloudCapabilities,
   colorTableRange,
+  type CloudStateValue,
 } from "../capability-mapper";
 import type { DeviceRegistry } from "../device-registry";
 import type { DeviceManager } from "../device-manager";
@@ -16,6 +13,13 @@ import type { GoveeCloudClient } from "../govee-cloud-client";
 import { GOVEE_CAP_TYPE, isAppGroup } from "../govee-constants";
 import { limiterDeviceKey, applianceBudget, type RateLimiter } from "../rate-limiter";
 import type { StateManager } from "../state-manager";
+import {
+  declaredTargetUnit,
+  shownTemperature,
+  shownTemperatureUnit,
+  targetReadingsShown,
+  withoutMeasuredTemperature,
+} from "../temperature";
 import { deviceLabel, logRejected, type CloudStateCapability, type GoveeDevice } from "../types";
 
 /**
@@ -33,7 +37,7 @@ export interface CloudStateLoaderAdapter {
   readonly stateManager: StateManager | null;
   /** The Cloud rate limiter. */
   readonly rateLimiter: RateLimiter | null;
-  /** Catalog — the `platformTempUnit` quirk of a model reporting °F. */
+  /** Catalog — the ignored capabilities and the colour range of a model. */
   readonly deviceRegistry: DeviceRegistry;
   /** Write one own state. */
   setState(id: string, state: ioBroker.SettableState | ioBroker.StateValue): Promise<unknown>;
@@ -41,15 +45,15 @@ export interface CloudStateLoaderAdapter {
   setStateChanged(id: string, state: ioBroker.SettableState | ioBroker.StateValue): Promise<unknown>;
 }
 
-/** Measurement time last written per state path, per adapter (D9). */
-const measuredWrites = new WeakMap<CloudStateLoaderAdapter, Map<string, number>>();
+/** Measurement last written per state path, per adapter (D9) — its time, for a temperature with the unit shown. */
+const measuredWrites = new WeakMap<CloudStateLoaderAdapter, Map<string, string>>();
 
 /**
- * The measurement times this adapter already wrote.
+ * The measurements this adapter already wrote.
  *
  * @param adapter Adapter surface
  */
-function measuredWritesOf(adapter: CloudStateLoaderAdapter): Map<string, number> {
+function measuredWritesOf(adapter: CloudStateLoaderAdapter): Map<string, string> {
   let map = measuredWrites.get(adapter);
   if (!map) {
     map = new Map();
@@ -114,21 +118,16 @@ export async function writeCloudStateValues(
   const prefix = adapter.stateManager.devicePrefix(device);
 
   const writes: Promise<unknown>[] = [];
-  // A model whose platform API speaks °F (catalog quirk, M18) — the
-  // datapoint is °C.
   // A capability the catalog marks as ignored by the device has no
   // datapoint (C-O3) — its reading goes nowhere.
   const ignored = ignoredCloudCapabilities(device.sku, adapter.deviceRegistry);
-  const kept = caps.filter(c => !ignored.has(c.instance));
-  const platformFahrenheit = adapter.deviceRegistry.getQuirks(device.sku)?.platformTempUnit === "F";
-  // A model without the quirk: the account's own reading of the device shows which unit Govee answered in.
-  const sensorFahrenheit =
-    platformFahrenheit || cloudTemperatureInFahrenheit(kept, device.accountTemperature, Date.now());
-  // The target temperature too (GV-11): in °F where Govee says so, or the model's catalog entry does.
+  // The API's measured temperature names no unit and is never written; a target temperature is read in the unit Govee
+  // names and shown in the device's (GV-11).
   const targetCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
-  const readings = targetReadingsToCelsius(
-    sensorFahrenheit ? platformReadingsToCelsius(kept) : kept,
-    targetTemperatureInFahrenheit(targetCap, platformFahrenheit),
+  const readings = targetReadingsShown(
+    withoutMeasuredTemperature(caps.filter(c => !ignored.has(c.instance))),
+    declaredTargetUnit(targetCap),
+    shownTemperatureUnit(device),
   );
   // One capability can carry two datapoints (work_mode → mode + level),
   // so the list is flattened first and the LAN-shadow rule below applies
@@ -275,15 +274,33 @@ export async function applyCloudCapabilities(
     return;
   }
   const prefix = adapter.stateManager.devicePrefix(device);
+  const unit = shownTemperatureUnit(device);
+  const targetCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
   const planned = planCloudCapabilityWrites(
-    caps,
+    targetReadingsShown(caps, declaredTargetUnit(targetCap), unit),
     Boolean(device.lanIp),
     LAN_STATE_IDS,
     device.capabilities,
     colorTableRange(device, adapter.deviceRegistry),
   );
+  // Every reading that comes this way is °C (`sensorTemperature` of the account list and of the push decoders); the
+  // datapoint carries the unit the device is set to in the Govee app (GV-11).
+  const isTemperature = (mapped: CloudStateValue): boolean =>
+    mapped.stateId === "temperature" && mapped.channel === "sensor";
   for (const mapped of planned) {
-    await adapter.stateManager.ensureSyntheticStateObject(prefix, mapped.stateId, mapped.channel);
+    if (isTemperature(mapped)) {
+      if (typeof mapped.value === "number") {
+        mapped.value = shownTemperature(mapped.value, "°C", unit);
+      }
+      // First the datapoint takes the unit, with the value it holds — then the reading is written in it.
+      await adapter.stateManager.showTemperatureUnit(`${prefix}.sensor.temperature`, unit);
+    }
+    await adapter.stateManager.ensureSyntheticStateObject(
+      prefix,
+      mapped.stateId,
+      mapped.channel,
+      isTemperature(mapped) ? unit : undefined,
+    );
     // v2.9.1 — mirror appliance/sensor values into device.state so the diag-
     // export `state` field is honest about non-Light runtime state. Without
     // this, `state` only ever held Light fields (power/brightness/color/
@@ -312,10 +329,11 @@ export async function applyCloudCapabilities(
   const writes = planned.map(mapped => {
     const statePath = adapter.stateManager!.resolveStatePath(prefix, mapped.stateId, mapped.channel);
     if (mapped.ts !== undefined) {
-      if (measured.get(statePath) === mapped.ts) {
+      const measurement = isTemperature(mapped) ? `${mapped.ts} ${unit}` : String(mapped.ts);
+      if (measured.get(statePath) === measurement) {
         return Promise.resolve();
       }
-      measured.set(statePath, mapped.ts);
+      measured.set(statePath, measurement);
       return adapter
         .setState(statePath, { val: mapped.value, ack: true, ts: mapped.ts })
         .catch(logRejected(adapter.log, `write ${statePath}`));

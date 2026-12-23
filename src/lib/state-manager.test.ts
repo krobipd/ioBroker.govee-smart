@@ -4091,3 +4091,71 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
     });
   });
 });
+
+describe("temperature datapoints (GV-11)", () => {
+  const SENSOR = "devices.h6160-0011.sensor.temperature";
+  const TARGET = "devices.h6160-0011.control.target_temperature";
+  const temperature = (unit: string, limits: Record<string, number> = {}): Record<string, unknown> => ({
+    type: "state",
+    common: { type: "number", role: "value.temperature", unit, ...limits },
+    native: {},
+  });
+  const stored = (val: ioBroker.StateValue, ack = true): ioBroker.State => ({
+    val,
+    ack,
+    ts: 1_784_648_336_649,
+    lc: 1,
+    from: "",
+  });
+
+  it("changes unit, limits and value together, and keeps the time and an unconfirmed wish (GV-13)", async () => {
+    const { adapter, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(TARGET, temperature("°C", { min: 5, max: 30 }));
+    states.set(TARGET, stored(22, false));
+    await sm.showTemperatureUnit(TARGET, "°F");
+    expect(objects.get(TARGET)).toMatchObject({ common: { unit: "°F", min: 41, max: 86 } });
+    expect(states.get(TARGET)).toEqual({ val: 71.6, ack: false, ts: 1_784_648_336_649 });
+  });
+
+  it("two callers at once convert once; the unit it already has writes nothing", async () => {
+    const { adapter, calls, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(SENSOR, temperature("°C"));
+    states.set(SENSOR, stored(22.2));
+    await Promise.all([sm.showTemperatureUnit(SENSOR, "°F"), sm.showTemperatureUnit(SENSOR, "°F")]);
+    await sm.showTemperatureUnit(SENSOR, "°F");
+    expect(states.get(SENSOR)?.val).toBe(72);
+    expect(calls.filter(c => c.method === "setState")).toHaveLength(1);
+    expect(calls.filter(c => c.method === "extendObject")).toHaveLength(1);
+  });
+
+  it("leaves an empty value empty, and a datapoint that does not exist away", async () => {
+    const { adapter, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(SENSOR, temperature("°C"));
+    states.set(SENSOR, stored(null));
+    await sm.showTemperatureUnit(SENSOR, "°F");
+    expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°F" } });
+    expect(states.get(SENSOR)?.val).toBeNull();
+    await sm.showTemperatureUnit(TARGET, "°F");
+    expect(objects.has(TARGET)).toBe(false);
+  });
+
+  it("a datapoint without a reading goes by the user's deletion options — with a recording it can stay", async () => {
+    const { adapter, objects } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    (adapter as { config: unknown }).config = { deleteRecordedStates: false };
+    const recorded = temperature("°C");
+    (recorded.common as Record<string, unknown>).custom = { "history.0": { enabled: true } };
+    objects.set(SENSOR, recorded);
+    await sm.settleMissingTemperature(createTestDevice(), false);
+    expect(objects.has(SENSOR)).toBe(true);
+
+    const second = createMockAdapter();
+    const plain = new StateManager(second.adapter as never, registry);
+    second.objects.set(SENSOR, temperature("°C"));
+    await plain.settleMissingTemperature(createTestDevice(), false);
+    expect(second.objects.has(SENSOR)).toBe(false);
+  });
+});

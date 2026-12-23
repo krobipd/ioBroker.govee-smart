@@ -119,18 +119,19 @@ describe("cache.cachedToGoveeDevice / goveeDeviceToCached", () => {
       expect(restored.lastLanStatusAt).toBe(undefined);
     });
 
-    it("the account's temperature reading stays in memory — saved never, restored never, kept by a merge", () => {
-      const reading = { celsius: 30.5, at: 1_784_648_336_649, uploadRate: 10 };
-      const cached = goveeDeviceToCached({ ...makeFullDevice(), accountTemperature: reading });
-      expect(cached).not.toHaveProperty("accountTemperature");
-      expect(cachedToGoveeDevice({ ...cached, accountTemperature: reading } as never).accountTemperature).toBe(
-        undefined,
-      );
+    it("the unit of its temperatures and their proof survive a restart, junk in the file does not (GV-11)", () => {
+      const cached = goveeDeviceToCached({ ...makeFullDevice(), temperatureUnit: "°F", temperatureReported: true });
+      expect(cachedToGoveeDevice(cached)).toMatchObject({ temperatureUnit: "°F", temperatureReported: true });
+      const junk = cachedToGoveeDevice({ ...cached, temperatureUnit: "K", temperatureReported: "yes" } as never);
+      expect(junk.temperatureUnit).toBeUndefined();
+      expect(junk.temperatureReported).toBeUndefined();
+    });
+
+    it("the projector's block stays in memory — saved never, kept by a merge", () => {
       const saved = goveeDeviceToCached({ ...makeFullDevice(), projectorBlock: [1, 57] });
       expect(saved, "a saved projector block would undo what the app set since").not.toHaveProperty("projectorBlock");
-      const live = { ...makeFullDevice(), accountTemperature: reading, projectorBlock: [1, 57] };
-      mergeCachedIntoLive(live, cached);
-      expect(live.accountTemperature).toEqual(reading);
+      const live = { ...makeFullDevice(), projectorBlock: [1, 57] };
+      mergeCachedIntoLive(live, saved);
       expect(live.projectorBlock).toEqual([1, 57]);
     });
 

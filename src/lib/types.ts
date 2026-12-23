@@ -1,6 +1,7 @@
 // The error-text helper lives in its own import-free module so the admin
 // component (`src-admin/`) can share it; re-exported here for the 20+ callers.
 import { errText } from "./err-text";
+import type { TemperatureUnit } from "./temperature";
 
 export { errText };
 
@@ -343,16 +344,6 @@ export interface SnapshotPackets {
   cmds: string[][];
 }
 
-/** One temperature reading of the account list (App API) — see `GoveeDevice.accountTemperature`. */
-export interface AccountTemperature {
-  /** The reading in °C (`lastData.tem` / 100) */
-  celsius: number;
-  /** Govee's measurement time (`lastData.lastTime`, ms epoch) */
-  at: number;
-  /** The sensor's upload interval in minutes (`settings.uploadRate`) — how long the reading stays current */
-  uploadRate?: number;
-}
-
 /** Unified device representation used by device-manager */
 export interface GoveeDevice {
   /** Product model (e.g. H6160) */
@@ -535,11 +526,12 @@ export interface GoveeDevice {
    */
   gatewayDeviceId?: string;
   /**
-   * The account list's last temperature of this device (App API `lastData.tem`, always hundredths of °C) with
-   * Govee's measurement time — the yardstick for the unit of the OpenAPI's `sensorTemperature`, which carries
-   * none (`cloudTemperatureInFahrenheit`). In memory only.
+   * The unit this device is set to in the Govee app (account list settings, or a kettle's own report) — the unit of its
+   * temperature datapoints (GV-11). Absent while nobody reported it: °C.
    */
-  accountTemperature?: AccountTemperature;
+  temperatureUnit?: TemperatureUnit;
+  /** The Govee account has delivered a measured temperature of this device — its datapoint is proven (GV-11). */
+  temperatureReported?: boolean;
   /**
    * Timestamp (ms) when device last replied to a LAN-direct probe (multicast
    * discovery or unicast devStatus). Only set by the LAN-Discovery / LAN-Status

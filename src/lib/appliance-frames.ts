@@ -1,6 +1,7 @@
-import { decodeBleFrame } from "./ble-frame";
+import { BLE_FRAME_BYTES, decodeBleFrame } from "./ble-frame";
 import type { PushDecoder } from "./device-catalog";
 import { GOVEE_CAP_TYPE } from "./govee-constants";
+import { convertTemperature, type TemperatureUnit } from "./temperature";
 import type { CapabilityOption, CloudStateCapability, GoveeDevice } from "./types";
 
 /**
@@ -23,7 +24,8 @@ function parseFrame(raw: unknown): Frame | null {
   return { fn: bytes[1], sub: bytes[2], bytes };
 }
 
-type FrameDecoder = (frames: Frame[], device: GoveeDevice) => CloudStateCapability[];
+/** `packets`: every 20-byte packet as it came, also one that is no `aa` frame with a checksum. */
+type FrameDecoder = (frames: Frame[], device: GoveeDevice, packets: Buffer[]) => CloudStateCapability[];
 
 /**
  * The `workMode` STRUCT capability the device declared, if any.
@@ -114,11 +116,200 @@ const lampH1741: FrameDecoder = frames => {
   return [{ type: GOVEE_CAP_TYPE.PROPERTY, instance: "battery", state: { value: percent } }];
 };
 
+/**
+ * A measured temperature as the readings pipe takes it — °C, hundredths. Outside −40…125 °C it is no reading.
+ *
+ * @param value The temperature, null for none
+ * @param unit Its unit
+ */
+function temperatureReading(value: number | null, unit: TemperatureUnit): CloudStateCapability[] {
+  if (value === null) {
+    return [];
+  }
+  const celsius = Math.round(convertTemperature(value, unit, "°C") * 100) / 100;
+  return celsius < -40 || celsius > 125
+    ? []
+    : [{ type: GOVEE_CAP_TYPE.PROPERTY, instance: "sensorTemperature", state: { value: celsius } }];
+}
+
+/**
+ * Govee's packed pair of temperature and humidity: bit 23 the sign, the rest temperature in tenths × 1000 plus the
+ * humidity. `ffffff` is no reading.
+ *
+ * @param block The bytes
+ * @param at Where the three bytes start
+ */
+function packedTemperature(block: Buffer, at: number): number | null {
+  const raw = block.readUIntBE(at, 3);
+  if (raw === 0xffffff) {
+    return null;
+  }
+  const degrees = Math.floor((raw & 0x7fffff) / 1000) / 10;
+  return raw & 0x800000 ? -degrees : degrees;
+}
+
+/**
+ * The heaters report their sensor in frame `aa 1a …`, in a block of six bytes: byte 0 bit 7 = the heater's own sensor,
+ * bit 0 = a paired thermometer is online. The paired thermometer's reading is packed and °C in every model; the own
+ * sensor's form differs per family. Read from the Govee app (7.7.10, `ThermometerSensorInfo`, `base_h71xx`,
+ * `ConstantTempInfoH7133`) — no recording of a heater carries the frame yet.
+ *
+ * @param at Where the block starts in the frame
+ * @param own Reads the heater's own sensor
+ */
+function heater(at: number, own: (block: Buffer) => CloudStateCapability[]): FrameDecoder {
+  return frames => {
+    const frame = frames.find(f => f.fn === 0x1a);
+    if (!frame) {
+      return [];
+    }
+    const block = frame.bytes.subarray(at, at + 6);
+    if (block[0] & 0x80) {
+      return own(block);
+    }
+    return block[0] & 0x01 ? temperatureReading(packedTemperature(block, 1), "°C") : [];
+  };
+}
+
+/** H7130 and H713A: byte 1 names the unit the value is sent in, bytes 2–3 hundredths with the sign in bit 15. */
+const heaterH7130 = heater(6, block => {
+  const raw = block.readUInt16BE(2);
+  const degrees = (raw & 0x7fff) / 100;
+  return temperatureReading(raw === 0xffff ? null : raw & 0x8000 ? -degrees : degrees, block[1] === 1 ? "°F" : "°C");
+});
+
+/**
+ * The other heaters: the own sensor is packed too, and always °F.
+ *
+ * @param block The sensor block
+ */
+const packedFahrenheit = (block: Buffer): CloudStateCapability[] =>
+  temperatureReading(packedTemperature(block, 1), "°F");
+
+/**
+ * Kettles: `aa 10 01 <u16>` is the water in hundredths of °F, whatever the kettle shows (recorded on a H7171 and a
+ * H7175, lasswellt/govee-homeassistant; 32–230 °F is water).
+ *
+ * @param frames The checksum-valid frames of one status packet
+ */
+const kettleH7175: FrameDecoder = frames => {
+  const frame = frames.find(f => f.fn === 0x10 && f.sub === 0x01);
+  const fahrenheit = frame ? frame.bytes.readUInt16BE(3) / 100 : 0;
+  return fahrenheit >= 32 && fahrenheit <= 230 ? temperatureReading(fahrenheit, "°F") : [];
+};
+
+/**
+ * H5140 CO₂ monitor: `aa 0a` (or `aa 01`) carries °C, humidity and CO₂ as u16 little endian, the first two in
+ * hundredths. Without CO₂ and humidity the frame is empty; above 50 °C the app shows no reading. Read from the Govee
+ * app (7.7.10) — only the temperature is taken, Govee's API delivers the other two.
+ *
+ * @param frames The checksum-valid frames of one status packet
+ */
+const monitorH5140: FrameDecoder = frames => {
+  const frame = frames.find(f => f.fn === 0x0a) ?? frames.find(f => f.fn === 0x01);
+  if (!frame) {
+    return [];
+  }
+  const raw = frame.bytes.readUInt16LE(2);
+  const empty = frame.bytes.readUInt32LE(4) === 0;
+  return empty || raw > 5000 ? [] : temperatureReading(raw / 100, "°C");
+};
+
+/** Packets of the H5106 that carry something else (homebridge-govee `sensor-monitor.js`). */
+const H5106_OTHER_PACKETS: ReadonlySet<string> = new Set([
+  "0000",
+  "0003",
+  "0100",
+  "0101",
+  "0102",
+  "0103",
+  "331a",
+  "3315",
+  "aa0d",
+  "aa0e",
+]);
+
+/**
+ * H5106 air quality monitor: a packet without prefix and checksum — bytes 0–1 °C in hundredths (signed), bytes 9–10
+ * humidity in hundredths. Recorded on two units against the app (lasswellt/govee-homeassistant #200).
+ *
+ * @param _frames Not used, the packet is no `aa` frame
+ * @param _device Not used
+ * @param packets The packets of one status packet
+ */
+const monitorH5106: FrameDecoder = (_frames, _device, packets) => {
+  for (const packet of packets) {
+    const humidity = packet.readUInt16BE(9) / 100;
+    if (H5106_OTHER_PACKETS.has(packet.toString("hex", 0, 2)) || humidity > 100) {
+      continue;
+    }
+    const temperature = temperatureReading(packet.readInt16BE(0) / 100, "°C");
+    if (temperature.length > 0) {
+      return [
+        ...temperature,
+        { type: GOVEE_CAP_TYPE.PROPERTY, instance: "sensorHumidity", state: { value: humidity } },
+      ];
+    }
+  }
+  return [];
+};
+
 /** One decoder per measured device family; the catalogue's `pushDecoder` quirk names the one a model uses (GV-01). */
 const DECODERS: Readonly<Record<PushDecoder, FrameDecoder>> = {
   "h7127-purifier": purifierH7127,
   "h1741-battery": lampH1741,
+  "h7130-heater": heaterH7130,
+  "h7131-heater": heater(6, packedFahrenheit),
+  "h7133-heater": heater(10, packedFahrenheit),
+  "h7175-kettle": kettleH7175,
+  "h5140-co2": monitorH5140,
+  "h5106-air": monitorH5106,
 };
+
+/** The decoders whose device reports its temperature itself. */
+const TEMPERATURE_DECODERS: ReadonlySet<PushDecoder | undefined> = new Set<PushDecoder>([
+  "h7130-heater",
+  "h7131-heater",
+  "h7133-heater",
+  "h7175-kettle",
+  "h5140-co2",
+  "h5106-air",
+]);
+
+/**
+ * Whether a model reports its measured temperature in its own status push.
+ *
+ * @param decoder The decoder the catalogue names for the model
+ */
+export function pushesTemperature(decoder: PushDecoder | undefined): boolean {
+  return TEMPERATURE_DECODERS.has(decoder);
+}
+
+/**
+ * Whether a model reports the unit it is set to in its own status push — then its account settings say nothing.
+ *
+ * @param decoder The decoder the catalogue names for the model
+ */
+export function pushesTemperatureUnit(decoder: PushDecoder | undefined): boolean {
+  return decoder === "h7175-kettle";
+}
+
+/**
+ * The unit a kettle is set to, from its own status push: `aa 1f 08 <1 = °F, 0 = °C>` (both recorded).
+ *
+ * @param opCommand `op.command` of the status packet (base64 frames), unchecked
+ * @param decoder   The decoder the catalogue names for the model
+ */
+export function decodeTemperatureUnit(
+  opCommand: unknown,
+  decoder: PushDecoder | undefined,
+): TemperatureUnit | undefined {
+  if (!pushesTemperatureUnit(decoder) || !Array.isArray(opCommand)) {
+    return undefined;
+  }
+  const setting = opCommand.map(parseFrame).find(f => f?.fn === 0x1f && f.sub === 0x08)?.bytes[3];
+  return setting === 1 ? "°F" : setting === 0 ? "°C" : undefined;
+}
 
 /**
  * The switched parts of a lamp from its own status push: `aa 30 <part 0> <part 1>`, 1 = lit (H1252 and H60A6,
@@ -166,5 +357,9 @@ export function decodeApplianceFrames(
     return [];
   }
   const frames = opCommand.map(parseFrame).filter((f): f is Frame => f !== null);
-  return frames.length > 0 ? decode(frames, device) : [];
+  const packets = opCommand
+    .filter((raw): raw is string => typeof raw === "string")
+    .map(raw => Buffer.from(raw, "base64"))
+    .filter(packet => packet.length === BLE_FRAME_BYTES);
+  return packets.length > 0 ? decode(frames, device, packets) : [];
 }

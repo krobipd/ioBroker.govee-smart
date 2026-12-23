@@ -43,7 +43,6 @@ interface CatalogRules {
   colorTemp: { min: number; max: number };
   segmentCount: { min: number; max: number };
   statusCmdVersions: Set<unknown>;
-  platformTempUnits: Set<unknown>;
   brightnessUnits: Set<unknown>;
   pushDecoders: Set<unknown>;
   sceneEncodings: Set<unknown>;
@@ -151,7 +150,6 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
       max: bound(schema, [...quirks, "segmentCount"], "maximum"),
     },
     statusCmdVersions: new Set(list(schema, [...quirks, "statusCmdVersion"], "enum")),
-    platformTempUnits: new Set(list(schema, [...quirks, "platformTempUnit"], "enum")),
     brightnessUnits: new Set(list(schema, [...quirks, "brightnessUnit"], "enum")),
     pushDecoders: new Set(list(schema, [...quirks, "pushDecoder"], "enum")),
     sceneEncodings: new Set(list(schema, [...quirks, "sceneEncoding"], "enum")),
@@ -239,12 +237,6 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
     issues.push({
       sku,
       msg: `'segmentEncoding' must be one of ${[...rules.segmentEncodings].join("/")} (got ${JSON.stringify(q.segmentEncoding)})`,
-    });
-  }
-  if (q.platformTempUnit !== undefined && !rules.platformTempUnits.has(q.platformTempUnit)) {
-    issues.push({
-      sku,
-      msg: `'platformTempUnit' must be one of ${[...rules.platformTempUnits].join("/")} (got ${JSON.stringify(q.platformTempUnit)})`,
     });
   }
   if (q.brightnessUnit !== undefined && !rules.brightnessUnits.has(q.brightnessUnit)) {

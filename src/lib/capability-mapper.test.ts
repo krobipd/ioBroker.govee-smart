@@ -12,7 +12,6 @@ import {
   applyQuirksToStates as applyQuirksToStatesRaw,
   canonicalSyntheticId,
   classifyModeLevels,
-  cloudTemperatureInFahrenheit,
   colorTableRange,
   mapCloudStateValues,
   resolveWorkModeStruct,
@@ -25,7 +24,6 @@ import {
   mapCapabilities as mapCapabilitiesRaw,
   mapCloudStateValue,
   planCloudCapabilityWrites,
-  targetReadingsToCelsius,
   withCloudColorMode,
   type StateDefinition,
 } from "./capability-mapper";
@@ -472,7 +470,7 @@ describe("temperature_setting unit", () => {
     expect(mapCapabilities(caps).find(s => s.id === "target_temperature")!.unit).toBe("°C");
   });
 
-  it("states °C when the device declares no unit and the catalog marks no °F — never an invented °F (GV-11, C11)", () => {
+  it("gives no target temperature when the device declares no unit — none is invented (GV-11, C11)", () => {
     const caps: CloudCapability[] = [
       {
         type: "devices.capabilities.temperature_setting",
@@ -483,8 +481,7 @@ describe("temperature_setting unit", () => {
         },
       },
     ];
-    const target = mapCapabilities(caps).find(s => s.id === "target_temperature");
-    expect(target).toMatchObject({ unit: "°C", min: 5, max: 30 });
+    expect(mapCapabilities(caps)).toEqual([]);
   });
 });
 const applyQuirksToStates = (sku: string, states: StateDefinition[]): StateDefinition[] =>
@@ -644,15 +641,15 @@ describe("CapabilityMapper", () => {
       const caps: CloudCapability[] = [
         {
           type: "devices.capabilities.property",
-          instance: "sensorTemperature",
-          parameters: { dataType: "INTEGER", range: { min: -20, max: 60, precision: 1 }, unit: "°C" },
+          instance: "sensorHumidity",
+          parameters: { dataType: "INTEGER", range: { min: 0, max: 100, precision: 1 }, unit: "unit.percent" },
         },
       ];
 
       const result = mapCapabilities(caps);
       expect(result).toHaveLength(1);
       expect(result[0].write).toBe(false);
-      expect(result[0].role).toBe("value.temperature");
+      expect(result[0].role).toBe("value.humidity");
     });
 
     it("should map toggle to boolean switch", () => {
@@ -1082,12 +1079,12 @@ describe("CapabilityMapper", () => {
       expect(SYNTHETIC_STATE_META.temperature.descKey).toBe("descSensorTemperature");
     });
 
-    it("should fall back to JSON state when temperature_setting has no schema", () => {
+    it("should fall back to JSON state when temperature_setting has a unit but no range", () => {
       const caps: CloudCapability[] = [
         {
           type: "devices.capabilities.temperature_setting",
           instance: "targetTemperature",
-          parameters: { dataType: "STRUCT" },
+          parameters: { dataType: "STRUCT", unit: "unit.celsius" },
         },
       ];
       const result = mapCapabilities(caps);
@@ -1131,7 +1128,7 @@ describe("CapabilityMapper", () => {
       expect(result[0].role).toBe("indicator.alarm");
     });
 
-    it("should route property/temperature into sensor channel", () => {
+    it("should make no datapoint of the API's measured temperature, whose unit it does not name (GV-11)", () => {
       const caps: CloudCapability[] = [
         {
           type: "devices.capabilities.property",
@@ -1139,11 +1136,7 @@ describe("CapabilityMapper", () => {
           parameters: { dataType: "INTEGER", unit: "unit.celsius" },
         },
       ];
-      const result = mapCapabilities(caps);
-      expect(result).toHaveLength(1);
-      expect(result[0].id).toBe("temperature");
-      expect(result[0].role).toBe("value.temperature");
-      expect(result[0].channel).toBe("sensor");
+      expect(mapCapabilities(caps)).toEqual([]);
     });
 
     it("should route property/battery into sensor channel with %", () => {
@@ -2419,12 +2412,12 @@ describe("CapabilityMapper", () => {
 
       it("mapProperty should not throw when parameters is missing", () => {
         const caps = [
-          { type: "devices.capabilities.property", instance: "sensorTemperature" },
+          { type: "devices.capabilities.property", instance: "sensorHumidity" },
         ] as unknown as CloudCapability[];
         expect(() => mapCapabilities(caps)).not.toThrow();
         const result = mapCapabilities(caps);
         expect(result).toHaveLength(1);
-        expect(result[0].unit).toBe("°C");
+        expect(result[0].unit).toBe("%");
       });
 
       it("mapMusicSetting should return empty when parameters is missing", () => {
@@ -2938,7 +2931,7 @@ describe("Invariant (M12-B): every value-side stateId has an owning state object
       {
         type: "devices.capabilities.temperature_setting",
         instance: "targetTemperature",
-        parameters: { dataType: "STRUCT", fields: [] },
+        parameters: { dataType: "STRUCT", fields: [], unit: "unit.celsius" },
       },
       { type: "devices.capabilities.online", instance: "online", parameters: { dataType: "ENUM" } },
     ] as CloudCapability[];
@@ -3245,6 +3238,7 @@ describe("the heater's auto stop is its own dropdown (audit C-O2)", () => {
           required: false,
         },
         { fieldName: "temperature", dataType: "INTEGER", range: { min: 5, max: 30, precision: 1 }, required: true },
+        { fieldName: "unit", defaultValue: "Celsius", dataType: "ENUM", required: true },
       ],
     },
   } as CloudCapability;
@@ -3265,7 +3259,7 @@ describe("the heater's auto stop is its own dropdown (audit C-O2)", () => {
     const autoStop = { ...h7131Temp.parameters!.fields![0], defaultValue: 1 };
     const variant = {
       ...h7131Temp,
-      parameters: { dataType: "STRUCT", fields: [autoStop, h7131Temp.parameters!.fields![1]] },
+      parameters: { dataType: "STRUCT", fields: [autoStop, ...h7131Temp.parameters!.fields!.slice(1)] },
     } as CloudCapability;
     expect(mapCapabilities([variant]).find(d => d.id === "auto_stop")?.def).toBe("1");
   });
@@ -3273,7 +3267,7 @@ describe("the heater's auto stop is its own dropdown (audit C-O2)", () => {
   it("a temperature setting without the field gets no auto-stop datapoint", () => {
     const plain = {
       ...h7131Temp,
-      parameters: { dataType: "STRUCT", fields: [h7131Temp.parameters!.fields![1]] },
+      parameters: { dataType: "STRUCT", fields: h7131Temp.parameters!.fields!.slice(1) },
     } as CloudCapability;
     expect(mapCapabilities([plain]).map(d => d.id)).toEqual(["target_temperature"]);
   });
@@ -3363,7 +3357,6 @@ describe("a reading two paths create carries ONE name (found in the AP13 upgrade
     ({ type: "devices.capabilities.property", instance, parameters: {} }) as CloudCapability;
 
   for (const [instance, id] of [
-    ["sensorTemperature", "temperature"],
     ["sensorHumidity", "humidity"],
     ["battery", "battery"],
     ["carbonDioxideConcentration", "co2"],
@@ -3482,21 +3475,6 @@ describe("mode dropdown labels — settings in the system language, Govee's cont
 });
 
 describe("synthetic readings — one table for both paths (audit DRY-12)", () => {
-  it("a temperature Govee declares in Fahrenheit carries °C — the value arrives in °C (platformTempUnit)", () => {
-    const def = mapCapabilitiesRaw(
-      [
-        {
-          type: "devices.capabilities.property",
-          instance: "sensorTemperature",
-          parameters: { unit: "unit.fahrenheit" },
-        } as unknown as CloudCapability,
-      ],
-      mockLog,
-    )[0];
-    expect(def).toMatchObject({ id: "temperature", unit: "°C", role: "value.temperature", channel: "sensor" });
-    expect(def.name).toEqual(tName(SYNTHETIC_STATE_META.temperature.nameKey));
-  });
-
   it("humidity, battery and CO₂ carry their explanation from the one table (3.3.0)", () => {
     const defs = mapCapabilitiesRaw(
       [
@@ -3526,65 +3504,5 @@ describe("synthetic readings — one table for both paths (audit DRY-12)", () =>
     expect(known.name).toEqual(tName("lackOfWater"));
     expect(known.desc).toEqual(tDesc("descLackOfWater"));
     expect(unknown).toMatchObject({ id: "smoke_event", role: "indicator.alarm" });
-  });
-});
-
-describe("targetReadingsToCelsius — a /device/state target temperature in °C (GV-11)", () => {
-  const target = (value: unknown): { type: string; instance: string; state: { value: unknown } } => ({
-    type: "devices.capabilities.temperature_setting",
-    instance: "targetTemperature",
-    state: { value },
-  });
-
-  it("converts a bare number only for a device that works in °F", () => {
-    expect(targetReadingsToCelsius([target(77)] as never, true)[0].state.value).toBe(25);
-    expect(targetReadingsToCelsius([target(25)] as never, false)[0].state.value).toBe(25);
-  });
-
-  it("lets the unit the answer names decide over the device's default", () => {
-    const named = targetReadingsToCelsius([target({ targetTemperature: 77, unit: "Fahrenheit" })] as never, false)[0];
-    expect((named.state.value as Record<string, unknown>).targetTemperature).toBe(25);
-    const celsius = targetReadingsToCelsius([target({ targetTemperature: 25, unit: "Celsius" })] as never, true)[0];
-    expect((celsius.state.value as Record<string, unknown>).targetTemperature).toBe(25);
-  });
-
-  it("falls back to the device's unit when the answer names none", () => {
-    const plain = targetReadingsToCelsius([target({ temperature: 77 })] as never, true)[0];
-    expect((plain.state.value as Record<string, unknown>).temperature).toBe(25);
-  });
-
-  it("leaves every other capability alone", () => {
-    const other = { type: "devices.capabilities.range", instance: "brightness", state: { value: 77 } };
-    expect(targetReadingsToCelsius([other] as never, true)[0]).toBe(other);
-  });
-});
-
-describe("cloudTemperatureInFahrenheit — the unit the cloud's temperature fits next to the account's reading", () => {
-  const now = 1_784_648_400_000;
-  const reading = (value: unknown): CloudStateCapability[] => [
-    { type: "devices.capabilities.property", instance: "sensorTemperature", state: { value } },
-  ];
-  const account = (celsius: number): { celsius: number; at: number; uploadRate: number } => ({
-    celsius,
-    at: now - 60_000,
-    uploadRate: 10,
-  });
-
-  it("°F where the number is the account's reading in °F (homebridge-govee #1269: tem 3050 beside 86.9)", () => {
-    expect(cloudTemperatureInFahrenheit(reading(86.9), account(30.5), now)).toBe(true);
-  });
-
-  it("not where both units read alike (−40)", () => {
-    expect(cloudTemperatureInFahrenheit(reading(-40), account(-40), now)).toBe(false);
-  });
-
-  it("not where °F fits only a little better than °C — near −40 a tenth of a degree decides nothing", () => {
-    // −39 read as °F is −39.44 °C, 0.14 from the account's −39.3; read as °C it is 0.3 away.
-    expect(cloudTemperatureInFahrenheit(reading(-39), account(-39.3), now)).toBe(false);
-  });
-
-  it("not without a number in the answer", () => {
-    expect(cloudTemperatureInFahrenheit(reading(""), account(30.5), now)).toBe(false);
-    expect(cloudTemperatureInFahrenheit([], account(30.5), now)).toBe(false);
   });
 });
