@@ -68,7 +68,8 @@ import {
   STALE_DEVICE_CLEANUP_DELAY_MS,
 } from "./lib/timing-constants";
 import { deriveGoveeClientId, isAppGroup } from "./lib/govee-constants";
-import { ObjectWrites, patchChangesNothing } from "./lib/object-write";
+import { coveredBy } from "./lib/known-objects";
+import { ObjectWrites } from "./lib/object-write";
 
 // Rate-limit defaults moved to lib/timing-constants.ts as CLOUD_FULL_LIMITS so
 // every module that touches Govee budgeting reads the same canonical values.
@@ -1479,8 +1480,7 @@ class GoveeAdapter extends utils.Adapter {
       write: (p: ioBroker.PartialObject) => Promise<unknown>,
     ): Promise<void> =>
       this.objectWrites.run(async () => {
-        const existing = await this.getObjectAsync(id).catch(() => null);
-        if (existing && patchChangesNothing(patch, existing)) {
+        if (coveredBy(patch, await this.getObjectAsync(id).catch(() => null))) {
           return;
         }
         await write(patch).catch(fail(id));
