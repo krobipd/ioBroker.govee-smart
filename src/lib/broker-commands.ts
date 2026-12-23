@@ -45,6 +45,22 @@ export function brokerCarries(device: GoveeDevice, command: string, route: Broke
 }
 
 /**
+ * Whether raw frames reach this light over the account broker: a light with its device topic, while the broker is
+ * connected and the catalog does not exclude the model.
+ *
+ * @param device Target device
+ * @param route Broker connection and catalog exclusion at send time
+ */
+export function brokerCarriesFrames(device: GoveeDevice, route: Omit<BrokerRoute, "lanPath">): boolean {
+  return (
+    device.type === GOVEE_DEVICE_TYPE.LIGHT &&
+    Boolean(device.iotTopic) &&
+    route.brokerConnected &&
+    !route.brokerExcluded
+  );
+}
+
+/**
  * The command token a datapoint is written by, when it is one the broker carries.
  *
  * @param stateSuffix Datapoint below the device (`control.power`, …)

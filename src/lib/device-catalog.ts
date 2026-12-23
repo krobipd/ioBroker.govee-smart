@@ -32,7 +32,8 @@ export interface DeviceQuirks {
    * more slots than the strip physically has. A HARD cap: overrides Cloud, the
    * cache AND the live MQTT count. Intended for cloud-only SKUs that never push
    * AA-A5 status packets and therefore can't self-correct — LAN/MQTT devices
-   * usually correct themselves once a complete status push arrives.
+   * usually correct themselves once a complete status push arrives. Also gives a light its segments whose API names
+   * none (H60A6: 13 parts in the Govee app and in a user's snapshots, no segment capability — issue #120).
    */
   segmentCount?: number;
   /** Cloud platform-API metadata is unreliable — adapter skips Cloud-cap mapping and falls back to LAN-default states. */
@@ -136,6 +137,13 @@ export interface DeviceQuirks {
    * account as `color` and `colorTem` instead of `colorwc` (the Govee app's `CmdColor`/`CmdColorTem`, 7.7.10).
    */
   accountOldColor?: true;
+  /**
+   * The light ignores raw frames (`ptReal`) over the LAN and takes them over the Govee account only. Single segments go
+   * that way, every other command made of frames (scene, snapshot, music, gradient, part switch) goes to the API; the
+   * plain LAN commands (power, brightness, colour) stay. Proven on a H60A6 with firmware 1.00.49: the datagram goes out
+   * and nothing changes, the same frames over the account work (lasswellt/govee-homeassistant #346).
+   */
+  brokenLanFrames?: true;
 }
 
 /** The push decoders a catalogue entry may name — each measured on the device it is named after (`appliance-frames.ts`). */

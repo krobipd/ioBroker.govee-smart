@@ -22,6 +22,7 @@ export const GOVEE_CAP_TYPE = {
   ONLINE: "devices.capabilities.online",
   WORK_MODE: "devices.capabilities.work_mode",
   TOGGLE: "devices.capabilities.toggle",
+  SEGMENT_COLOR: "devices.capabilities.segment_color_setting",
   TEMPERATURE_SETTING: "devices.capabilities.temperature_setting",
 } as const;
 

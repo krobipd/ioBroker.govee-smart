@@ -263,8 +263,10 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
       });
     }
   }
-  if (q.accountOldColor !== undefined && q.accountOldColor !== true) {
-    issues.push({ sku, msg: `'accountOldColor' can only be true (got ${JSON.stringify(q.accountOldColor)})` });
+  for (const field of ["accountOldColor", "brokenLanFrames"] as const) {
+    if (q[field] !== undefined && q[field] !== true) {
+      issues.push({ sku, msg: `'${field}' can only be true (got ${JSON.stringify(q[field])})` });
+    }
   }
   for (const field of ["ignoredCloudCapabilities", "partSwitches"] as const) {
     const caps = q[field];

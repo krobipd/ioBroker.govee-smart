@@ -921,6 +921,19 @@ describe("sendMusicCommand", () => {
     expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 2, sensitivity: 100, autoColor: 1 }]);
   });
 
+  it("LAN: a light that ignores frames there gets its music over the API", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
+    const rig = makeRig([lanDev], {
+      catalog: {
+        [lanDev.sku]: { name: "Strip", type: "light", status: "seed", quirks: { brokenLanFrames: true } },
+      },
+    });
+    rig.states.set(id("music.music_auto_color"), true);
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).toBe(true);
+    expect(rig.lanMusic).toHaveLength(0);
+    expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 2, sensitivity: 100, autoColor: 1 }]);
+  });
+
   it("LAN light with a mode list no lamp type is known by: over the API", async () => {
     const lanDev = musicDevice([1, 2, 3]);
     const rig = makeRig([lanDev]);

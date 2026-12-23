@@ -1691,8 +1691,11 @@ class GoveeAdapter extends utils.Adapter {
             // effectiveSegmentCount — the count the state tree is actually
             // built for. `resolveSegmentCount` omits a manual index list that
             // reaches beyond it, so a cut strip advertised fewer segments here
-            // than the tree below it had.
-            segments: effectiveSegmentCount(d, this.deviceRegistry),
+            // than the tree below it had. The wizard measures with frames over
+            // the LAN, so a light that ignores those there offers none.
+            segments: this.deviceRegistry.getQuirks(d.sku)?.brokenLanFrames
+              ? 0
+              : effectiveSegmentCount(d, this.deviceRegistry),
           }));
       },
       handleDiagnostics: payload => this.reportJobs.handle(payload),

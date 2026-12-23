@@ -2385,6 +2385,14 @@ export function buildCloudStateDefs(
     log.debug(`${device.sku}: brokenPlatformApi quirk active — skipping capability-derived states + dropdowns`);
   }
 
+  // A light whose API names no segments has them from the catalog's count (H60A6, issue #120).
+  const segmentsFromCatalog = device.type === GOVEE_DEVICE_TYPE.LIGHT && quirks?.segmentCount !== undefined;
+  if (segmentsFromCatalog && !stateDefs.some(d => d.id.startsWith("_segment_"))) {
+    stateDefs.push(
+      ...mapCapabilities([{ type: GOVEE_CAP_TYPE.SEGMENT_COLOR, instance: "segmentedColorRgb" }], log, device.type),
+    );
+  }
+
   applyQuirksToStates(device.sku, stateDefs, log, registry);
   targetTemperatureInCelsius(stateDefs, device, registry);
 

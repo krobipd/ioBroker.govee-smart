@@ -14,13 +14,13 @@ import { applianceBudget, limiterDeviceKey, type CallLane, type RateLimiter } fr
 import type { GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
 import { lanColorTemperatureK } from "./govee-lan-client";
-import { applySceneSpeed, usesSceneEncoding } from "./ble-frame";
+import { applySceneSpeed, buildSegmentBrightnessPacket, buildSegmentColorPacket, usesSceneEncoding } from "./ble-frame";
 import type { ConfigurableOverrideCommand, SegmentEncoding, TransportTarget } from "./device-catalog";
 import type { DeviceRegistry } from "./device-registry";
-import { GOVEE_DEVICE_TYPE } from "./govee-constants";
+import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE } from "./govee-constants";
 import { resolveSegmentCount } from "./device-manager/lookups";
 import { SEGMENT_HARD_MAX } from "./segment-list";
-import { brokerCarries, brokerForm, brokerMessage } from "./broker-commands";
+import { brokerCarries, brokerCarriesFrames, brokerForm, brokerMessage } from "./broker-commands";
 
 /**
  * Outcome of `resolveTransport` — decides which channel handles a command
@@ -29,12 +29,23 @@ import { brokerCarries, brokerForm, brokerMessage } from "./broker-commands";
  */
 export type TransportDecision =
   | { kind: "lan"; reason: "default" }
-  | { kind: "broker"; reason: "no-lan" }
+  | { kind: "broker"; reason: "no-lan" | "frames" }
   | {
       kind: "cloud";
-      reason: "override" | "no-lan" | "no-segments-heuristic" | "light-no-lan-fallback";
+      reason: "override" | "no-lan" | "no-segments-heuristic" | "light-no-lan-fallback" | "frames";
     }
-  | { kind: "skip"; reason: "no-channel" | "override-cloud-missing" };
+  | { kind: "skip"; reason: "no-channel" | "override-cloud-missing" | "frames" };
+
+/** The commands that go over the LAN as raw frames — a light with `brokenLanFrames` ignores them there. */
+const FRAME_COMMANDS: ReadonlySet<string> = new Set(["lightScene", "diyScene", "snapshot", "gradientToggle"]);
+
+/**
+ * Whether a command addresses single segments.
+ *
+ * @param command Command type
+ */
+const isSegmentCommand = (command: string): boolean =>
+  command === "segmentBatch" || command.startsWith("segmentColor:") || command.startsWith("segmentBrightness:");
 
 /**
  * Commands that address one fixed Cloud capability: its type without the `devices.capabilities.`
@@ -310,6 +321,33 @@ export class CommandRouter {
   }
 
   /**
+   * The way of a command made of raw frames to a light that ignores those over the LAN (`brokenLanFrames`), or
+   * undefined where the usual order decides. Segments go over the account, and to the API only when it lists
+   * segments for the light; the API carries every other such command.
+   *
+   * @param device Target device
+   * @param command Command type
+   */
+  private frameTransport(device: GoveeDevice, command: string): TransportDecision | undefined {
+    const segment = isSegmentCommand(command);
+    const quirks = this.registry.getQuirks(device.sku);
+    if (!quirks?.brokenLanFrames || !(segment || FRAME_COMMANDS.has(command))) {
+      return undefined;
+    }
+    const route = {
+      brokerConnected: this.brokerClient?.connected === true,
+      brokerExcluded: quirks.brokenBrokerCommands === true,
+    };
+    if (segment && brokerCarriesFrames(device, route)) {
+      return { kind: "broker", reason: "frames" };
+    }
+    const apiCarries = !segment || device.capabilities.some(c => c.type === GOVEE_CAP_TYPE.SEGMENT_COLOR);
+    return apiCarries && device.channels.cloud && this.cloudClient
+      ? { kind: "cloud", reason: "frames" }
+      : { kind: "skip", reason: segment ? "frames" : "no-channel" };
+  }
+
+  /**
    * Single point of truth for channel routing. Quirk-driven `transportOverrides`
    * take precedence over the LAN-first default. Returns a `TransportDecision`
    * carrying both the chosen kind and a reason — caller emits the reason
@@ -328,6 +366,10 @@ export class CommandRouter {
       return { kind: "skip", reason: "override-cloud-missing" };
     }
     // overrideTarget === "lan" is a no-op fall-through to default routing.
+    const byFrames = this.frameTransport(device, command);
+    if (byFrames) {
+      return byFrames;
+    }
 
     if (device.lanIp && this.lanClient) {
       if (this.shouldHeuristicallyUseCloud(device, command)) {
@@ -399,10 +441,16 @@ export class CommandRouter {
    * @param command Command type
    * @param reason Skip reason from resolveTransport
    */
-  private describeSkip(device: GoveeDevice, command: string, reason: "no-channel" | "override-cloud-missing"): string {
+  private describeSkip(
+    device: GoveeDevice,
+    command: string,
+    reason: Extract<TransportDecision, { kind: "skip" }>["reason"],
+  ): string {
     let message: string;
     if (reason === "override-cloud-missing") {
       message = `Cloud transport override for ${deviceLabel(device)}/${command} but no Cloud channel available`;
+    } else if (reason === "frames") {
+      message = `The segments of ${deviceLabel(device)} work over the Govee account only, and it is not connected (${command})`;
     } else if (device.channels.cloud && !this.cloudClient) {
       // init race: the cloud client is built a moment after the tree
       message = `Cloud client not ready yet for ${deviceLabel(device)}/${command}`;
@@ -489,6 +537,10 @@ export class CommandRouter {
     // Segment-special cases — they bypass sendCloudCommand for Cloud sends
     // because the batch ops resolve their own capability set via
     // sendSegmentBatchParsed.
+    if (decision.kind === "broker" && isSegmentCommand(command)) {
+      this.publishSegments(device, command, value);
+      return { sent: value, via: "broker" };
+    }
     if (command.startsWith("segmentColor:")) {
       await this.dispatchSegmentColor(device, command, value, decision);
       return { sent: value, via: decision.kind };
@@ -537,6 +589,87 @@ export class CommandRouter {
   }
 
   /**
+   * Segment commands as frames over the account broker. The frame itself puts the light into its colour mode, so the
+   * whole-lamp colour the LAN way sends first is left out: it would paint the other parts too. The publish has no
+   * receipt — the light's own report fills the datapoints (K18, GV-13).
+   *
+   * @param device Target device
+   * @param command `segmentColor:N`, `segmentBrightness:N` or `segmentBatch`
+   * @param value Colour, brightness or batch
+   */
+  private publishSegments(device: GoveeDevice, command: string, value: unknown): void {
+    const batch = this.segmentBatchOf(device, command, value);
+    const encoding = this.segmentEncoding(device);
+    const frames: string[] = [];
+    if (batch.color !== undefined) {
+      const { color } = batch;
+      frames.push(
+        buildSegmentColorPacket((color >> 16) & 0xff, (color >> 8) & 0xff, color & 0xff, batch.segments, encoding),
+      );
+    }
+    if (batch.brightness !== undefined) {
+      frames.push(buildSegmentBrightnessPacket(batch.brightness, batch.segments, encoding));
+    }
+    if (!device.iotTopic || !this.brokerClient?.publishCommand(device.iotTopic, "ptReal", { command: frames })) {
+      throw new Error(this.describeSkip(device, command, "frames"));
+    }
+    this.scheduleBrokerReadBack(device);
+  }
+
+  /**
+   * One segment command as a batch: the segments it addresses and what it sets on them.
+   *
+   * @param device Target device
+   * @param command `segmentColor:N`, `segmentBrightness:N` or `segmentBatch`
+   * @param value Colour, brightness or batch
+   */
+  private segmentBatchOf(
+    device: GoveeDevice,
+    command: string,
+    value: unknown,
+  ): { segments: number[]; color?: number; brightness?: number } {
+    if (command === "segmentBatch") {
+      return this.requireSegmentBatch(device, value);
+    }
+    const [kind, index] = command.split(":");
+    const segment = parseInt(index, 10);
+    if (isNaN(segment) || segment < 0) {
+      throw new Error(`invalid segment index in ${command}`);
+    }
+    if (kind === "segmentBrightness") {
+      return { segments: [segment], brightness: value as number };
+    }
+    const { r, g, b } = hexToRgb(value as string);
+    return { segments: [segment], color: (r << 16) | (g << 8) | b };
+  }
+
+  /**
+   * The batch a written value stands for; a value that is none is refused.
+   *
+   * @param device Target device
+   * @param value Either a batch-syntax string or a pre-parsed object
+   */
+  private requireSegmentBatch(
+    device: GoveeDevice,
+    value: unknown,
+  ): { segments: number[]; color?: number; brightness?: number } {
+    const parsed = typeof value === "string" ? this.parseSegmentBatch(device, value) : this.coerceParsedBatch(value);
+    if (!parsed) {
+      // A malformed string (wrong separator, bad range, …) used to be swallowed
+      // silently while the state still acked "ok" (A4, live: h61d5
+      // "1-15;#ffca91"), and after the warn of 2.x it still acked (audit
+      // 2026-09-24 D2). Principle 5: thrown — the router warns once with this
+      // text and does not confirm.
+      throw new Error(
+        typeof value === "string"
+          ? `could not parse segment command "${value}" — expected e.g. "1-5:#ff0000:80", "all:#00ff00" or "0,3,7::50"`
+          : "invalid segment batch",
+      );
+    }
+    return parsed;
+  }
+
+  /**
    * Segment-color dispatcher honouring the resolved transport decision.
    *
    * @param device Target device
@@ -579,19 +712,7 @@ export class CommandRouter {
    */
   private async dispatchSegmentBatch(device: GoveeDevice, value: unknown, decision: TransportDecision): Promise<void> {
     // sendCommand() already returned on a skip decision — `decision` is lan|cloud.
-    const parsed = typeof value === "string" ? this.parseSegmentBatch(device, value) : this.coerceParsedBatch(value);
-    if (!parsed) {
-      // A malformed string (wrong separator, bad range, …) used to be swallowed
-      // silently while the state still acked "ok" (A4, live: h61d5
-      // "1-15;#ffca91"), and after the warn of 2.x it still acked (audit
-      // 2026-09-24 D2). Principle 5: thrown — the router warns once with this
-      // text and does not confirm.
-      throw new Error(
-        typeof value === "string"
-          ? `could not parse segment command "${value}" — expected e.g. "1-5:#ff0000:80", "all:#00ff00" or "0,3,7::50"`
-          : "invalid segment batch",
-      );
-    }
+    const parsed = this.requireSegmentBatch(device, value);
     // The segment datapoints are confirmed only once the batch went out
     // (principle 5): the Cloud path can still refuse after parsing — no
     // capability, the limiter, Govee — and an echo before it acked colours the
@@ -665,7 +786,8 @@ export class CommandRouter {
     capabilityInstance: string,
     value: unknown,
   ): Promise<void> {
-    const part = this.registry.getQuirks(device.sku)?.partSwitches?.indexOf(capabilityInstance) ?? -1;
+    const quirks = this.registry.getQuirks(device.sku);
+    const part = quirks?.brokenLanFrames ? -1 : (quirks?.partSwitches?.indexOf(capabilityInstance) ?? -1);
     if (part >= 0 && device.lanIp && this.lanClient) {
       const on = Boolean(value);
       this.onDiagLog?.(device.deviceId, "debug", `sendCommand ${capabilityInstance}=${on} → LAN`);

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { brokerBrightnessPercent, brokerCarries, brokerCommandOf, brokerForm, brokerMessage } from "./broker-commands";
+import {
+  brokerBrightnessPercent,
+  brokerCarries,
+  brokerCarriesFrames,
+  brokerCommandOf,
+  brokerForm,
+  brokerMessage,
+} from "./broker-commands";
 import type { GoveeDevice } from "./types";
 
 function light(extra: Partial<GoveeDevice> = {}): GoveeDevice {
@@ -45,6 +52,18 @@ describe("brokerCarries — which command goes over the account broker (K18)", (
     expect(brokerCarries(light({ iotTopic: undefined }), "power", open)).toBe(false);
     expect(brokerCarries(light({ iotTopic: "" }), "power", open)).toBe(false);
     expect(brokerCarries(light({ type: "devices.types.socket" }), "power", open)).toBe(false);
+  });
+});
+
+describe("brokerCarriesFrames — raw frames over the account broker", () => {
+  const up = { brokerConnected: true, brokerExcluded: false };
+
+  it("needs a light with its topic, a connected broker and a model that is not excluded", () => {
+    expect(brokerCarriesFrames(light(), up)).toBe(true);
+    expect(brokerCarriesFrames(light(), { ...up, brokerConnected: false })).toBe(false);
+    expect(brokerCarriesFrames(light(), { ...up, brokerExcluded: true })).toBe(false);
+    expect(brokerCarriesFrames(light({ iotTopic: undefined }), up)).toBe(false);
+    expect(brokerCarriesFrames(light({ type: "devices.types.socket" }), up)).toBe(false);
   });
 });
 

@@ -1767,6 +1767,117 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
     expect(asked).toEqual([device.deviceId]);
   });
 
+  describe("a light that ignores frames over the LAN (catalog quirk brokenLanFrames, H60A6, issue #120)", () => {
+    const TOGGLE = "devices.capabilities.toggle";
+    const setup = (
+      connected = true,
+      quirks: Record<string, unknown> = {},
+    ): {
+      router: CommandRouter;
+      lan: ReturnType<typeof makeLanStub>;
+      cloud: ReturnType<typeof makeCloudStub>;
+      broker: ReturnType<typeof makeBroker>;
+    } => {
+      const { router, cloud } = cloudRouter(
+        new DeviceRegistry({
+          data: {
+            devices: {
+              H60A6: {
+                name: "Ceiling Light Pro",
+                type: "light",
+                status: "seed",
+                quirks: {
+                  segmentCount: 13,
+                  partSwitches: ["mainLightToggle", "backgroundLightToggle"],
+                  brokenLanFrames: true,
+                  ...quirks,
+                },
+              },
+            },
+          } as never,
+        }),
+      );
+      const lan = makeLanStub();
+      const broker = makeBroker(connected);
+      router.setLanClient(lan.client);
+      router.setBrokerClient(broker.client);
+      return { router, lan, cloud, broker };
+    };
+    const ceiling = (extra: Partial<GoveeDevice> = {}): GoveeDevice =>
+      makeDevice({ sku: "H60A6", iotTopic: TOPIC, capabilities: [], ...extra });
+    const framesOf = (broker: ReturnType<typeof makeBroker>): string[][] =>
+      broker.published.map(p =>
+        (p.data.command as string[]).map(f => Buffer.from(f, "base64").subarray(0, 19).toString("hex")),
+      );
+
+    it("gets single segments as frames over the account, with the masks its own app snapshots carry", async () => {
+      const { router, lan, cloud, broker } = setup();
+      const device = ceiling();
+      await router.sendCommand(device, "segmentColor:12", "#ff0000");
+      await router.sendCommand(device, "segmentBrightness:12", 40);
+      await router.sendCommand(device, "segmentBatch", "0-11:#0000ff:64");
+      expect(broker.published.map(p => [p.topic, p.cmd])).toEqual(Array(3).fill([TOPIC, "ptReal"]));
+      expect(framesOf(broker)).toEqual([
+        ["33051501ff0000000000000000100000000000"],
+        ["33051502280010000000000000000000000000"],
+        ["330515010000ff0000000000ff0f0000000000", "3305150240ff0f000000000000000000000000"],
+      ]);
+      expect(lan.calls).toEqual([]);
+      expect(cloud.calls).toEqual([]);
+      expect(router.transportUsed(device, "segmentBatch")).toBe("broker");
+    });
+
+    it("sends what is made of frames through the API, and power, brightness and colour over the LAN", () => {
+      const { router, lan } = setup();
+      const device = ceiling();
+      for (const command of ["lightScene", "diyScene", "snapshot", "gradientToggle"]) {
+        expect(router.resolveTransport(device, command), command).toEqual({ kind: "cloud", reason: "frames" });
+      }
+      for (const command of ["power", "brightness", "colorRgb", "colorTemperature"]) {
+        expect(router.resolveTransport(device, command), command).toEqual({ kind: "lan", reason: "default" });
+      }
+      expect(lan.calls).toEqual([]);
+    });
+
+    it("switches its parts through the API", async () => {
+      const { router, lan, cloud } = setup();
+      await router.sendCapabilityCommand(ceiling(), TOGGLE, "backgroundLightToggle", false);
+      expect(cloud.calls.map(c => [c.instance, c.value])).toEqual([["backgroundLightToggle", 0]]);
+      expect(lan.calls).toEqual([]);
+    });
+
+    it("refuses a segment command without the account and says why, instead of sending what the light ignores", async () => {
+      const { router, lan, cloud } = setup(false);
+      await expect(router.sendCommand(ceiling(), "segmentColor:3", "#00ff00")).rejects.toThrow(
+        /segments of .* work over the Govee account only/,
+      );
+      expect(lan.calls).toEqual([]);
+      expect(cloud.calls).toEqual([]);
+    });
+
+    it("takes the API for segments the API lists, when the account is down or excluded", () => {
+      const capabilities = [{ type: "devices.capabilities.segment_color_setting", instance: "segmentedColorRgb" }];
+      const viaApi = { kind: "cloud", reason: "frames" };
+      expect(setup(false).router.resolveTransport(ceiling({ capabilities }), "segmentColor:3")).toEqual(viaApi);
+      expect(
+        setup(true, { brokenBrokerCommands: true }).router.resolveTransport(ceiling({ capabilities }), "segmentBatch"),
+      ).toEqual(viaApi);
+    });
+
+    it("a broker that drops between decision and send refuses the segment command", async () => {
+      const { router, broker } = setup();
+      broker.client.publishCommand = () => false;
+      await expect(router.sendCommand(ceiling(), "segmentBrightness:0", 10)).rejects.toThrow(/Govee account only/);
+    });
+
+    it("a batch that cannot be read is refused before anything goes out", async () => {
+      const { router, broker } = setup();
+      await expect(router.sendCommand(ceiling(), "segmentBatch", "1-5;#ff0000")).rejects.toThrow(/could not parse/);
+      await expect(router.sendCommand(ceiling(), "segmentColor:x", "#ff0000")).rejects.toThrow(/invalid segment index/);
+      expect(broker.published).toEqual([]);
+    });
+  });
+
   it("a broker that is down from the start is skipped in the decision", () => {
     const { router } = cloudRouter();
     router.setBrokerClient(makeBroker(false).client);

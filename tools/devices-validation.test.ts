@@ -69,6 +69,8 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ accountBrightnessMin: 20 })).toEqual([]);
     expect(msgs({ accountOldColor: false })[0]).toMatch(/accountOldColor/);
     expect(msgs({ accountOldColor: true })).toEqual([]);
+    expect(msgs({ brokenLanFrames: false })[0]).toMatch(/brokenLanFrames/);
+    expect(msgs({ brokenLanFrames: true })).toEqual([]);
     expect(msgs({ ignoredCloudCapabilities: ["a", "a"] })[0]).toMatch(/distinct/);
     expect(msgs({ brokenPlatformApi: "yes" })[0]).toMatch(/boolean/);
   });

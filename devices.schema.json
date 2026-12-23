@@ -92,7 +92,7 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 56,
-          "description": "Override segment count — Govee's segment capabilities sometimes advertise more slots than the strip physically has. Hard override of Cloud, cache and MQTT. Mainly for cloud-only SKUs that can't self-correct via AA-A5 status packets. Range 1..56 — the Govee bitmask is 7 bytes x 8 bits, so it addresses 56 slots (0..55)."
+          "description": "Override segment count — Govee's segment capabilities sometimes advertise more slots than the strip physically has. Hard override of Cloud, cache and MQTT. Mainly for cloud-only SKUs that can't self-correct via AA-A5 status packets. Range 1..56 — the Govee bitmask is 7 bytes x 8 bits, so it addresses 56 slots (0..55). Also gives a light its segments whose API names none (H60A6)."
         },
         "statusCmdVersion": {
           "type": "integer",
@@ -143,6 +143,10 @@
         "accountOldColor": {
           "const": true,
           "description": "The model's first hardware generation (versionHard 1.x) takes colour and colour temperature over the Govee account as the commands color and colorTem instead of colorwc."
+        },
+        "brokenLanFrames": {
+          "const": true,
+          "description": "The light ignores raw frames (ptReal) over the LAN and takes them over the Govee account only — single segments go that way, scenes, snapshots, music, the gradient and the part switches through the API; power, brightness and colour stay on the LAN. Proven on a H60A6 with firmware 1.00.49 (lasswellt/govee-homeassistant #346)."
         },
         "brokenPlatformApi": {
           "type": "boolean",

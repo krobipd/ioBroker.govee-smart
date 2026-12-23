@@ -30,6 +30,7 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   partSwitches: true,
   accountBrightnessMin: true,
   accountOldColor: true,
+  brokenLanFrames: true,
 };
 
 interface SchemaNode {

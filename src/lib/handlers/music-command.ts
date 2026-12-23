@@ -84,7 +84,8 @@ export async function sendMusicCommand(
       options.map(o => o.name),
       chosen.name,
     );
-    if (effect && adapter.deviceRegistry.getQuirks(device.sku)?.transportOverrides?.music !== "cloud") {
+    const quirks = effect && adapter.deviceRegistry.getQuirks(device.sku);
+    if (effect && !quirks?.brokenLanFrames && quirks?.transportOverrides?.music !== "cloud") {
       // Auto colour switched off = the light's own colour. Only a frame with a colour field says that; the others go
       // over the Cloud, which carries the switch for every mode.
       const ownColor = changedSuffix === "music.music_auto_color" ? !newValue : autoState?.val === false;

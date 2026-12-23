@@ -2385,6 +2385,15 @@ describe("GoveeAdapter — message handling", () => {
     expect(list.find(e => e.value === "H6172:a")).toMatchObject({ online: true, segments: 10 });
     expect(list.find(e => e.value === "H6172:b")).toMatchObject({ segments: 0 });
     expect(list.find(e => e.value === "H6172:c")).toMatchObject({ online: false, segments: 5 });
+
+    // A light that ignores frames over the LAN cannot be measured, so the wizard is offered none of its segments.
+    vi.spyOn(
+      (adapter as unknown as { deviceRegistry: { getQuirks: () => unknown } }).deviceRegistry,
+      "getQuirks",
+    ).mockReturnValue({
+      brokenLanFrames: true,
+    });
+    expect((host.getDeviceList as () => { segments: number }[])().map(e => e.segments)).toEqual([0, 0, 0]);
   });
 
   it("a sendTo response is only sent when the caller expects one", async () => {

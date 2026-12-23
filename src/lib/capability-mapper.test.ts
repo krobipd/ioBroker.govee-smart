@@ -1713,6 +1713,49 @@ describe("CapabilityMapper", () => {
     });
   });
 
+  describe("segments from the catalog (quirk segmentCount, H60A6, issue #120)", () => {
+    const markers = (
+      type: string,
+      quirks: Record<string, unknown>,
+      capabilities: GoveeDevice["capabilities"],
+    ): string[] => {
+      registry = new DeviceRegistry({
+        data: { devices: { H60A6: { name: "Ceiling Light Pro", type: "light", status: "seed", quirks } } } as never,
+      });
+      const device: GoveeDevice = {
+        sku: "H60A6",
+        deviceId: "AA:BB:CC:DD:EE:FF",
+        name: "Ceiling",
+        type,
+        capabilities,
+        scenes: [],
+        diyScenes: [],
+        snapshots: [],
+        sceneLibrary: [],
+        musicLibrary: [],
+        diyLibrary: [],
+        skuFeatures: null,
+        state: { online: true },
+        channels: { lan: false, mqtt: false, cloud: true },
+      };
+      return buildCloudStateDefs(device)
+        .map(d => d.id)
+        .filter(id => id.startsWith("_segment_"));
+    };
+    const LIGHT = "devices.types.light";
+
+    it("a light whose API names no segments has them once the catalog counts them", () => {
+      expect(markers(LIGHT, { segmentCount: 13 }, [])).toEqual(["_segment_segmented_color_rgb"]);
+    });
+
+    it("without a count, for another device type and beside declared segments the catalog adds nothing", () => {
+      const declared = [{ type: "devices.capabilities.segment_color_setting", instance: "segmentedBrightness" }];
+      expect(markers(LIGHT, { brokenLanFrames: true }, [])).toEqual([]);
+      expect(markers("devices.types.heater", { segmentCount: 13 }, [])).toEqual([]);
+      expect(markers(LIGHT, { segmentCount: 13 }, declared)).toEqual(["_segment_segmented_brightness"]);
+    });
+  });
+
   describe("cloud-only light control states (local-first, no longer local-only)", () => {
     // A light whose owner has not enabled the local API (lanIp === null) must
     // still get control.power/brightness/colorRgb/colorTemperature — built from
