@@ -148,6 +148,10 @@
           "const": true,
           "description": "The light ignores raw frames (ptReal) over the LAN and takes them over the Govee account only — single segments go that way, scenes, snapshots, music, the gradient and the part switches through the API; power, brightness and colour stay on the LAN. Proven on a H60A6 with firmware 1.00.49 (lasswellt/govee-homeassistant #346)."
         },
+        "projector": {
+          "const": true,
+          "description": "A laser and aurora projector whose settings are one block of bytes — its own status push fills the channels laser and aurora, a write sends the last reported block back over the Govee account with one setting changed (projector.ts, H7073)."
+        },
         "brokenPlatformApi": {
           "type": "boolean",
           "description": "Cloud platform-API metadata is unreliable — adapter skips Cloud-cap mapping and falls back to LAN-default states."

@@ -18,6 +18,7 @@ import { errText, type DeviceState, type GoveeDevice } from "./types";
 import { DeviceIdRegistry, ID_SCHEME } from "./device-id";
 import { idMigrationDepsFor, migrateDeviceIds } from "./device-id-migration";
 import { isLightAddress } from "./ipv4";
+import { PROJECTOR_CHANNELS } from "./projector";
 import { removeObject, type Removal } from "./object-removal";
 import { moveDatapoints, type DatapointMoveAdapter } from "./datapoint-move";
 
@@ -36,7 +37,7 @@ const SORT_KEY_END = "香";
  * ensureState instead of stateDefs. Cleaning `info` by stateDef-set would
  * delete the adapter-managed ones.
  */
-const MANAGED_CHANNELS = ["control", "scenes", "music", "snapshots", "sensor", "events"];
+const MANAGED_CHANNELS = ["control", "scenes", "music", "snapshots", "sensor", "events", ...PROJECTOR_CHANNELS];
 /**
  * Display names used when the channel object is (re-)created. `info` is
  * listed here even though it's not in MANAGED_CHANNELS — capability-mapper
@@ -51,6 +52,8 @@ const CHANNEL_NAME_KEYS: Record<string, I18nKey> = {
   snapshots: "channelSnapshots",
   sensor: "channelSensorData",
   events: "channelEvents",
+  laser: "channelLaser",
+  aurora: "channelAurora",
   info: "deviceInformation",
 };
 
@@ -1263,7 +1266,11 @@ export class StateManager {
     const channelGroups = new Map<string, StateDefinition[]>();
     for (const def of stateDefs) {
       const channel = def.channel ?? "control";
-      this.stateChannelMap.set(`${prefix}.${def.id}`, channel);
+      // The map answers for a value that names no channel. A projector report always names its own, and its `power`
+      // and `brightness` must not take the lamp's.
+      if (!PROJECTOR_CHANNELS.includes(channel)) {
+        this.stateChannelMap.set(`${prefix}.${def.id}`, channel);
+      }
       if (!channelGroups.has(channel)) {
         channelGroups.set(channel, []);
       }

@@ -3,7 +3,6 @@ import {
   brokerBrightnessPercent,
   brokerCarries,
   brokerCarriesFrames,
-  brokerCommandOf,
   brokerForm,
   brokerMessage,
 } from "./broker-commands";
@@ -96,16 +95,6 @@ describe("brokerMessage — govee2mqtt's command words and data (src/service/iot
 
   it("refuses a command the broker does not carry", () => {
     expect(() => brokerMessage("lightScene", 3)).toThrow(/carries no lightScene/);
-  });
-});
-
-describe("brokerCommandOf — the command behind a datapoint", () => {
-  it("maps the four light datapoints and nothing else", () => {
-    expect(brokerCommandOf("control.power")).toBe("power");
-    expect(brokerCommandOf("control.brightness")).toBe("brightness");
-    expect(brokerCommandOf("control.color_rgb")).toBe("colorRgb");
-    expect(brokerCommandOf("control.color_temperature")).toBe("colorTemperature");
-    expect(brokerCommandOf("scenes.light_scene")).toBeUndefined();
   });
 });
 

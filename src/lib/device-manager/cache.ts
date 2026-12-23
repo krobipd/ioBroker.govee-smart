@@ -78,6 +78,7 @@ export function snapshotPacketsFromCache(raw: unknown): SnapshotPackets[] | unde
  *   to the cache until 3.0.1 although their documentation said otherwise)
  * - `accountTemperature` — the account list's reading of this session, the
  *   yardstick for the cloud temperature's unit; a saved one would be stale
+ * - `projectorBlock` — the projector's last reported settings; a write on a saved block would undo what the app set since
  */
 export const RUNTIME_ONLY_KEYS = [
   "state",
@@ -93,6 +94,7 @@ export const RUNTIME_ONLY_KEYS = [
   "lastLanStatusAt",
   "lastLanStatusAskedAt",
   "accountTemperature",
+  "projectorBlock",
 ] as const satisfies readonly (keyof GoveeDevice)[];
 
 /** One of {@link RUNTIME_ONLY_KEYS}. */
@@ -174,6 +176,7 @@ export function mergeCachedIntoLive(live: GoveeDevice, cached: CachedDeviceData)
     lastLanStatusAt: live.lastLanStatusAt,
     lastLanStatusAskedAt: live.lastLanStatusAskedAt,
     accountTemperature: live.accountTemperature,
+    projectorBlock: live.projectorBlock,
   };
   Object.assign(live, restored, kept, {
     name: restored.name || live.name,

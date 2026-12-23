@@ -144,6 +144,12 @@ export interface DeviceQuirks {
    * and nothing changes, the same frames over the account work (lasswellt/govee-homeassistant #346).
    */
   brokenLanFrames?: true;
+  /**
+   * The light is a laser and aurora projector whose settings are one block of bytes (`projector.ts`): its own status
+   * push fills the channels `laser` and `aurora`, and a write sends the last reported block back over the Govee account
+   * with one setting changed. Reading proven on the H7073 of #91; the frames that write it are the Govee app's (7.7.10).
+   */
+  projector?: true;
 }
 
 /** The push decoders a catalogue entry may name — each measured on the device it is named after (`appliance-frames.ts`). */

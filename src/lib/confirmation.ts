@@ -26,6 +26,9 @@ const LAN_STATUS_DATAPOINTS: ReadonlySet<string> = new Set([
 /** A segment's colour or brightness — the AA A5 echo carries both, learned as one key. */
 const SEGMENT_DATAPOINT = /^segments\.\d+\.(?:color|brightness)$/;
 
+/** The input line for several segments at once — a report fills the segments, never this line, so only its send confirms it. */
+const SEGMENT_INPUT = "segments.command";
+
 /**
  * The key a datapoint is learned under in `GoveeDevice.pushReports`.
  *
@@ -53,7 +56,7 @@ export function confirmationFor(
   channels: ReportChannels,
   now: number = Date.now(),
 ): Confirmation {
-  if (channels.viaBroker) {
+  if (channels.viaBroker && stateSuffix !== SEGMENT_INPUT) {
     return "report";
   }
   if (LAN_STATUS_DATAPOINTS.has(stateSuffix) && channels.lanListening && device.lanIp && isLanDriven(device, now)) {

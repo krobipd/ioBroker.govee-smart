@@ -263,7 +263,7 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
       });
     }
   }
-  for (const field of ["accountOldColor", "brokenLanFrames"] as const) {
+  for (const field of ["accountOldColor", "brokenLanFrames", "projector"] as const) {
     if (q[field] !== undefined && q[field] !== true) {
       issues.push({ sku, msg: `'${field}' can only be true (got ${JSON.stringify(q[field])})` });
     }

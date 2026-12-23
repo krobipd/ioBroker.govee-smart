@@ -126,9 +126,12 @@ describe("cache.cachedToGoveeDevice / goveeDeviceToCached", () => {
       expect(cachedToGoveeDevice({ ...cached, accountTemperature: reading } as never).accountTemperature).toBe(
         undefined,
       );
-      const live = { ...makeFullDevice(), accountTemperature: reading };
+      const saved = goveeDeviceToCached({ ...makeFullDevice(), projectorBlock: [1, 57] });
+      expect(saved, "a saved projector block would undo what the app set since").not.toHaveProperty("projectorBlock");
+      const live = { ...makeFullDevice(), accountTemperature: reading, projectorBlock: [1, 57] };
       mergeCachedIntoLive(live, cached);
       expect(live.accountTemperature).toEqual(reading);
+      expect(live.projectorBlock).toEqual([1, 57]);
     });
 
     it("a cache entry merged into a LAN-found light brings every persisted field and keeps the live ones (M4, 3.1.0)", () => {

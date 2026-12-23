@@ -863,6 +863,7 @@ class GoveeAdapter extends utils.Adapter {
       deviceEvents.onSegmentBatchEcho(this.handlerHost, device, batch);
     this.deviceManager!.onMqttSegmentUpdate = (device, segments) =>
       deviceEvents.onMqttSegmentEcho(this.handlerHost, device, segments);
+    this.deviceManager!.onProjectorReport = device => deviceEvents.onProjectorReport(this.handlerHost, device);
 
     // When MQTT reveals the device's real segment count differs from what
     // Cloud advertised, rebuild the state tree so the datapoints match

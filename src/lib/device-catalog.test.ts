@@ -31,6 +31,7 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   accountBrightnessMin: true,
   accountOldColor: true,
   brokenLanFrames: true,
+  projector: true,
 };
 
 interface SchemaNode {

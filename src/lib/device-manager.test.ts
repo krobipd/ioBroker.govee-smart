@@ -1697,6 +1697,47 @@ describe("DeviceManager", () => {
       expect(dev.pushReports).toEqual(["control.background_light_toggle", "control.main_light_toggle"]);
     });
 
+    it("the projector's own report keeps its settings and hands them on once the tree stands (H7073, issue #91)", () => {
+      const report = [
+        "qgUEZAAAAAAAAAAAAAAAAAAAAM8=",
+        "qhEAHg8PAP8yAAAAAAAAAAAAAGg=",
+        "rAACAAkDBQE5AQEBATIBCgEKZM8=",
+        "rP8BMgIA/wAAAP8AAAAAAAAAAGI=",
+      ];
+      const projectors = new DeviceRegistry({
+        data: {
+          devices: {
+            H7073: { name: "Projector", type: "light", status: "seed", quirks: { projector: true } },
+            H7074: { name: "No Quirk", type: "light", status: "seed" },
+          },
+        },
+      });
+      const dm2 = new DeviceManager(mockLog, mockTimers, projectors, new DeviceIdRegistry());
+      const reported: string[] = [];
+      dm2.onProjectorReport = d => reported.push(d.sku);
+      const push = (sku: string, command: string[]): void =>
+        dm2.handleMqttStatus({ sku, device: `AABBCCDDEEFF${sku.slice(1)}`, cmd: "status", op: { command } });
+      for (const sku of ["H7073", "H7074"]) {
+        dm2.handleLanDiscovery({ ip: `192.168.1.${sku.slice(3)}`, device: `AABBCCDDEEFF${sku.slice(1)}`, sku });
+        push(sku, report);
+      }
+      const [projector, other] = dm2.getDevices();
+      expect(projector.projectorBlock).toEqual([
+        1, 57, 1, 1, 1, 1, 50, 1, 10, 1, 10, 100, 1, 50, 2, 0, 255, 0, 0, 0, 255,
+      ]);
+      expect(projector.pushReports).toEqual(expect.arrayContaining(["laser.power", "aurora.colors"]));
+      expect(other.projectorBlock, "without the quirk the frames mean nothing").toBeUndefined();
+      expect(reported, "nothing is written before the tree stands").toEqual([]);
+
+      dm2.releaseHeldPushes();
+      expect(reported).toEqual(["H7073"]);
+      push("H7073", report.slice(0, 3));
+      expect(reported, "a report with a missing frame changes nothing").toEqual(["H7073"]);
+      expect(projector.projectorBlock).toHaveLength(21);
+      push("H7073", report);
+      expect(reported).toEqual(["H7073", "H7073"]);
+    });
+
     it("a push that arrives before the state tree exists is held — and applied once the tree is released, newest packet only", () => {
       // Same device as above, but the adapter has not finished its state
       // creation yet (stateTreeReady is false — the default). Applying the

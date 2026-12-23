@@ -6,13 +6,8 @@ import type { DeviceQuirks } from "./device-catalog";
 import { GOVEE_DEVICE_TYPE } from "./govee-constants";
 import type { GoveeDevice } from "./types";
 
-/** The light commands the account broker carries (govee2mqtt `src/service/iot.rs`), with the datapoint each writes. */
-export const BROKER_COMMAND_DATAPOINTS: Readonly<Record<string, string>> = {
-  power: "control.power",
-  brightness: "control.brightness",
-  colorRgb: "control.color_rgb",
-  colorTemperature: "control.color_temperature",
-};
+/** The light commands the account broker carries (govee2mqtt `src/service/iot.rs`). */
+const BROKER_COMMANDS: ReadonlySet<string> = new Set(["power", "brightness", "colorRgb", "colorTemperature"]);
 
 /** What decides the broker route besides the device itself, as it stands when the command goes out. */
 export interface BrokerRoute {
@@ -34,7 +29,7 @@ export interface BrokerRoute {
  */
 export function brokerCarries(device: GoveeDevice, command: string, route: BrokerRoute): boolean {
   return (
-    Object.hasOwn(BROKER_COMMAND_DATAPOINTS, command) &&
+    BROKER_COMMANDS.has(command) &&
     device.type === GOVEE_DEVICE_TYPE.LIGHT &&
     typeof device.iotTopic === "string" &&
     device.iotTopic !== "" &&
@@ -58,15 +53,6 @@ export function brokerCarriesFrames(device: GoveeDevice, route: Omit<BrokerRoute
     route.brokerConnected &&
     !route.brokerExcluded
   );
-}
-
-/**
- * The command token a datapoint is written by, when it is one the broker carries.
- *
- * @param stateSuffix Datapoint below the device (`control.power`, …)
- */
-export function brokerCommandOf(stateSuffix: string): string | undefined {
-  return Object.keys(BROKER_COMMAND_DATAPOINTS).find(c => BROKER_COMMAND_DATAPOINTS[c] === stateSuffix);
 }
 
 /** One broker command: Govee's command word, its data and the value that went out. */

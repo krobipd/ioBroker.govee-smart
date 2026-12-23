@@ -1878,6 +1878,82 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
     });
   });
 
+  describe("the laser and aurora projector (catalog quirk projector, H7073, issue #91)", () => {
+    const BLOCK = [1, 57, 1, 1, 1, 1, 50, 1, 10, 1, 10, 100, 1, 50, 2, 0, 255, 0, 0, 0, 255];
+    const setup = (
+      connected = true,
+      quirks: Record<string, unknown> = {},
+    ): { router: CommandRouter; broker: ReturnType<typeof makeBroker>; cloud: ReturnType<typeof makeCloudStub> } => {
+      const { router, cloud } = cloudRouter(
+        new DeviceRegistry({
+          data: {
+            devices: {
+              H7073: { name: "Projector", type: "light", status: "seed", quirks: { projector: true, ...quirks } },
+            },
+          } as never,
+        }),
+      );
+      const broker = makeBroker(connected);
+      router.setBrokerClient(broker.client);
+      return { router, broker, cloud };
+    };
+    const projector = (extra: Partial<GoveeDevice> = {}): GoveeDevice =>
+      makeDevice({ sku: "H7073", lanIp: undefined, iotTopic: TOPIC, projectorBlock: BLOCK, ...extra });
+    const sent = (broker: ReturnType<typeof makeBroker>, index: number): string[] =>
+      (broker.published[index].data.command as string[]).map(f =>
+        Buffer.from(f, "base64").subarray(0, 19).toString("hex"),
+      );
+
+    it("sends the whole block with the one setting changed, then the switch to its mode", async () => {
+      const { router, broker, cloud } = setup();
+      const device = projector();
+      await router.sendCommand(device, "projector:laser.brightness", 80);
+      expect(broker.published.map(p => [p.topic, p.cmd])).toEqual([[TOPIC, "ptReal"]]);
+      expect(sent(broker, 0)).toEqual([
+        "a30001020c01500101010132010a010a640132",
+        "a3ff0200ff000000ff00000000000000000000",
+        "33050c00000000000000000000000000000000",
+      ]);
+      expect(cloud.calls).toEqual([]);
+      expect(router.transportUsed(device, "projector:laser.brightness")).toBe("broker");
+    });
+
+    it("a second setting written before the next report keeps the first", async () => {
+      const { router } = setup();
+      const device = projector();
+      await router.sendCommand(device, "projector:laser.power", false);
+      await router.sendCommand(device, "projector:aurora.brightness", 20);
+      expect([device.projectorBlock![0], device.projectorBlock![11]]).toEqual([0, 20]);
+    });
+
+    it("refuses with the reason: nothing reported yet, a value the setting does not take, no Govee account", async () => {
+      const { router, broker } = setup();
+      await expect(
+        router.sendCommand(projector({ projectorBlock: undefined }), "projector:laser.power", true),
+      ).rejects.toThrow(/has not reported its laser and aurora settings yet/);
+      const device = projector();
+      await expect(router.sendCommand(device, "projector:laser.brightness", 0)).rejects.toThrow(
+        "laser.brightness does not take 0",
+      );
+      expect(broker.published).toEqual([]);
+      for (const { router: other } of [setup(false), setup(true, { brokenBrokerCommands: true })]) {
+        await expect(other.sendCommand(device, "projector:laser.power", false)).rejects.toThrow(
+          /laser and aurora of .* work over the Govee account only/,
+        );
+      }
+      broker.client.publishCommand = () => false;
+      await expect(router.sendCommand(device, "projector:laser.power", false)).rejects.toThrow(/Govee account only/);
+      expect(device.projectorBlock, "what did not go out is not kept").toEqual(BLOCK);
+    });
+
+    it("never takes the LAN or the API, also when both are there", () => {
+      const { router } = setup();
+      router.setLanClient(makeLanStub().client);
+      const device = projector({ lanIp: "192.168.1.91" });
+      expect(router.resolveTransport(device, "projector:laser.power")).toEqual({ kind: "broker", reason: "frames" });
+    });
+  });
+
   it("a broker that is down from the start is skipped in the decision", () => {
     const { router } = cloudRouter();
     router.setBrokerClient(makeBroker(false).client);

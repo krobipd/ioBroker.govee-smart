@@ -60,7 +60,7 @@ Promotion-Pfad: ⚪ → 🟢 → ✅. Linear, jede neue Bestätigung kann hochpr
 
 ### Quirk-Felder / Quirk fields
 
-Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese sechzehn Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these sixteen fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
+Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese siebzehn Felder, und jedes wirkt im Code — `npm run validate-devices` liest seine Regeln aus dem Schema. / The schema knows exactly these seventeen fields, and every one acts in the code — `npm run validate-devices` reads its rules from the schema.
 
 | Feld / Field                                        | Wann verwenden / When to use                                                                                                          |
 | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,6 +79,7 @@ Das Schema ([`devices.schema.json`](./devices.schema.json)) kennt genau diese se
 | `accountBrightnessMin: 20`                          | Die erste Hardware-Generation (`versionHard` 1.x) zählt Helligkeit über den Govee-Account von hier bis 254 statt in Prozent           |
 | `accountOldColor: true`                             | Die erste Hardware-Generation nimmt Farbe über den Govee-Account als `color`/`colorTem` statt `colorwc`                               |
 | `brokenLanFrames: true`                             | Die Lampe ignoriert Rahmen (`ptReal`) über LAN, einzelne Segmente gehen über den Govee-Account, Szenen und Musik über die API (H60A6) |
+| `projector: true`                                   | Laser-und-Aurora-Projektor: die Statusmeldung füllt `laser` und `aurora`, ein Befehl schickt den ganzen Satz zurück (H7073)           |
 | `brokenBrokerCommands: true`                        | Das Modell führt Lichtbefehle über den Govee-Account nicht aus — sie gehen über LAN, sonst über die API (heute trägt es kein Eintrag) |
 
 Wenn dein Gerät einen Quirk braucht der hier fehlt: erst Issue mit Diagnostics-JSON aufmachen — wir entscheiden gemeinsam ob es ein neues Feld im Schema rechtfertigt oder im bestehenden Vokabular abgebildet werden kann. Schema-Erweiterungen kommen mit dem Code-Pfad der sie auswertet zusammen rein.

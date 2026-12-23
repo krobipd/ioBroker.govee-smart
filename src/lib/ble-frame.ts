@@ -198,6 +198,20 @@ export function buildScenePackets(
 }
 
 /**
+ * Build Base64-encoded BLE packets that hand a mode its settings and switch to it via ptReal: the settings in A3
+ * frames (`a3 00 01 <frames> <mode> …`), then `33 05 <mode>`.
+ *
+ * @param mode Govee's code of the mode
+ * @param settings The mode's settings
+ */
+export function buildModePackets(mode: number, settings: number[]): string[] {
+  return [
+    ...buildAFramedPackets(settings, [0xa3, 0x00, 0x01, 0x00, mode], [0xa3], 1),
+    Buffer.from(finishPacket([0x33, 0x05, mode])).toString("base64"),
+  ];
+}
+
+/**
  * Build Base64-encoded BLE packets for DIY scene activation via ptReal.
  * Uses A1 framing for multi-packet data, then sends activation command.
  *

@@ -14,6 +14,7 @@ import {
   type GoveeDevice,
 } from "../types";
 import { rgbIntToHex, rgbToHex } from "../color";
+import { projectorValues } from "../projector";
 import * as connectionState from "./connection-state";
 import { reapStaleDevices } from "./device-reaper";
 import * as groupFanoutHandler from "./group-fanout-handler";
@@ -367,4 +368,29 @@ export function onMqttSegmentEcho(
     device,
     segments.map(seg => ({ index: seg.index, color: rgbToHex(seg.r, seg.g, seg.b), brightness: seg.brightness })),
   );
+}
+
+/**
+ * A projector reported its settings — mirror them into the channels `laser` and `aurora`. Behind a running build of the
+ * device, like a segment echo, and only where the build made those channels: a light the LAN search alone knows has
+ * none.
+ *
+ * @param adapter Adapter surface
+ * @param device The device that reported
+ */
+export function onProjectorReport(adapter: DeviceEventsAdapter, device: GoveeDevice): void {
+  const sm = adapter.stateManager;
+  if (!sm || !device.projectorBlock || !device.channels.cloud) {
+    return;
+  }
+  const values = projectorValues(device.projectorBlock);
+  const logFailure = logRejected(adapter.log, "best-effort write");
+  sm.runDeviceBuild(device, async () => {
+    const prefix = sm.devicePrefix(device);
+    await Promise.all(
+      Object.entries(values).map(([id, val]) =>
+        adapter.setStateChanged(`${prefix}.${id}`, { val, ack: true }).catch(logFailure),
+      ),
+    );
+  }).catch(logFailure);
 }

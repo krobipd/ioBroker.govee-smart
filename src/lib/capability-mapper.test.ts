@@ -1756,6 +1756,39 @@ describe("CapabilityMapper", () => {
     });
   });
 
+  describe("the laser and aurora projector (quirk projector, H7073, issue #91)", () => {
+    const channels = (type: string, quirks: Record<string, unknown>): string[] => {
+      registry = new DeviceRegistry({
+        data: { devices: { H7073: { name: "Projector", type: "light", status: "seed", quirks } } } as never,
+      });
+      const device = {
+        sku: "H7073",
+        deviceId: "AA:BB:CC:DD:EE:FF",
+        name: "Projector",
+        type,
+        capabilities: [],
+        scenes: [],
+        diyScenes: [],
+        snapshots: [],
+        sceneLibrary: [],
+        musicLibrary: [],
+        diyLibrary: [],
+        skuFeatures: null,
+        state: { online: true },
+        channels: { lan: false, mqtt: false, cloud: true },
+      } as GoveeDevice;
+      return buildCloudStateDefs(device).map(d => d.channel ?? "control");
+    };
+
+    it("a light with the quirk gets the 9 laser and 6 aurora datapoints, nothing else does", () => {
+      const built = channels("devices.types.light", { projector: true });
+      expect(built.filter(c => c === "laser")).toHaveLength(9);
+      expect(built.filter(c => c === "aurora")).toHaveLength(6);
+      expect(channels("devices.types.light", {}).filter(c => c === "laser" || c === "aurora")).toEqual([]);
+      expect(channels("devices.types.heater", { projector: true }).filter(c => c === "laser")).toEqual([]);
+    });
+  });
+
   describe("cloud-only light control states (local-first, no longer local-only)", () => {
     // A light whose owner has not enabled the local API (lanIp === null) must
     // still get control.power/brightness/colorRgb/colorTemperature — built from

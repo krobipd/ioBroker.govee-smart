@@ -71,6 +71,8 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ accountOldColor: true })).toEqual([]);
     expect(msgs({ brokenLanFrames: false })[0]).toMatch(/brokenLanFrames/);
     expect(msgs({ brokenLanFrames: true })).toEqual([]);
+    expect(msgs({ projector: "h7073" })[0]).toMatch(/projector/);
+    expect(msgs({ projector: true })).toEqual([]);
     expect(msgs({ ignoredCloudCapabilities: ["a", "a"] })[0]).toMatch(/distinct/);
     expect(msgs({ brokenPlatformApi: "yes" })[0]).toMatch(/boolean/);
   });

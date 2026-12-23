@@ -1,3 +1,5 @@
+import { PROJECTOR_COMMAND, PROJECTOR_IDS } from "../projector";
+
 /**
  * Adapter surface required by the dropdown-reset helpers. Loose
  * `setState` shape for utils.Adapter structural matching.
@@ -70,6 +72,9 @@ export function stateToCommand(suffix: string): string | null {
   if (direct) {
     return direct;
   }
+  if (PROJECTOR_IDS.includes(suffix)) {
+    return `${PROJECTOR_COMMAND}${suffix}`;
+  }
   const segColorMatch = /^segments\.(\d+)\.color$/.exec(suffix);
   if (segColorMatch) {
     return `segmentColor:${segColorMatch[1]}`;
@@ -102,7 +107,8 @@ export async function resetAfterWrite(
   if (!command) {
     return;
   }
-  if (command === "power" && val === false) {
+  // One setting of the projector switches it to its own mode, whatever scene ran before.
+  if ((command === "power" && val === false) || command.startsWith(PROJECTOR_COMMAND)) {
     await resetModeDropdowns(adapter, prefix, "");
     return;
   }

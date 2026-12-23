@@ -38,6 +38,7 @@ import { isUnreachable, type GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
 import { isLightAddress } from "./ipv4";
 import { decodeApplianceFrames, decodePartSwitches } from "./appliance-frames";
+import { projectorBlock, PROJECTOR_IDS } from "./projector";
 import {
   ACCOUNT_LIST_LANE,
   APP_API_LANE,
@@ -316,6 +317,11 @@ export class DeviceManager {
       }
     }
     this.heldSegments.clear();
+    for (const device of this.devices.values()) {
+      if (device.projectorBlock) {
+        this.onProjectorReport?.(device);
+      }
+    }
   }
   /**
    * Fired after devices were evicted from the account so the adapter runs the
@@ -1872,6 +1878,14 @@ export class DeviceManager {
       const quirks = this.registry.getQuirks(device.sku);
       const parts = decodePartSwitches(device, update.op.command, quirks?.partSwitches);
       const pushed = [...decodeApplianceFrames(device, update.op.command, quirks?.pushDecoder), ...parts];
+      const block = quirks?.projector ? projectorBlock(update.op.command) : null;
+      if (block) {
+        device.projectorBlock = block;
+        this.learnPushReports(device, PROJECTOR_IDS);
+        if (this.stateTreeReady) {
+          this.onProjectorReport?.(device);
+        }
+      }
       if (pushed.some(c => c.instance === "workMode")) {
         this.learnPushReports(device, ["control.work_mode", "control.mode_value"]);
       }
@@ -2303,6 +2317,9 @@ export class DeviceManager {
 
   /** Callback when MQTT delivers per-segment state data (AA A5 BLE packets) */
   onMqttSegmentUpdate?: (device: GoveeDevice, segments: MqttSegmentData[]) => void;
+
+  /** Callback when a projector reported its settings (`device.projectorBlock`) — after the start the held ones too */
+  onProjectorReport?: (device: GoveeDevice) => void;
 
   /**
    * Callback when the device's physical segment count changes from the stored

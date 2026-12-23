@@ -1368,3 +1368,30 @@ describe("a failed command says in words what went wrong (issue #51)", () => {
     expect(rig.warns).toEqual([expect.stringContaining(READABLE)]);
   });
 });
+
+describe("a setting of the laser and aurora projector (issue #91)", () => {
+  const MODES = ["scenes.light_scene", "scenes.diy_scene", "snapshots.snapshot_cloud", "music.music_mode"];
+
+  it("goes out as its own command, waits for the report and ends the running scene (GV-13, K17)", async () => {
+    const rig = makeRig([device]);
+    (rig.adapter.deviceManager as unknown as { transportUsed: () => string }).transportUsed = () => "broker";
+    MODES.forEach(mode => rig.states.set(id(mode), "3"));
+    await write(rig, id("laser.power"), true);
+    expect(rig.commands.map(c => [c.command, c.value])).toEqual([["projector:laser.power", true]]);
+    expect(rig.acks.map(a => a.id).sort()).toEqual(MODES.map(id).sort());
+    expect(rig.acks.every(a => a.val === "0")).toBe(true);
+  });
+
+  it("a choice is taken by its label too, and a refused value leaves the scene alone", async () => {
+    const rig = makeRig([device]);
+    rig.objects.set(id("aurora.color_change"), { common: { type: "string", states: { 1: "Fade", 2: "Breathe" } } });
+    await write(rig, id("aurora.color_change"), "Breathe");
+    expect(rig.commands.map(c => [c.command, c.value])).toEqual([["projector:aurora.color_change", "2"]]);
+    rig.acks.length = 0;
+    rig.states.set(id("scenes.light_scene"), "3");
+    rig.setSendFailure(() => new Error("laser.brightness does not take 0"));
+    await write(rig, id("laser.brightness"), 0);
+    expect(rig.acks).toEqual([]);
+    expect(rig.warns).toEqual([expect.stringContaining("laser.brightness does not take 0")]);
+  });
+});

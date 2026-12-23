@@ -15,6 +15,7 @@ import { buildUniqueLabelMap } from "./dropdown-labels";
 import { rgbToHex } from "./color";
 import { colorModeOf, DEFAULT_COLOR_TABLE_RANGE } from "./color-mode";
 import { musicNameKey } from "./music-codes";
+import { projectorStateDefs } from "./projector-states";
 import type { DeviceRegistry } from "./device-registry";
 import { isSensorDataFresh } from "./device-manager/mapping";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE, isAppGroup } from "./govee-constants";
@@ -2400,6 +2401,11 @@ export function buildCloudStateDefs(
   // only make sense for lights. Sensors and appliances would otherwise see
   // empty snapshot dropdowns and a useless save/delete button pair.
   const isLight = device.type === GOVEE_DEVICE_TYPE.LIGHT;
+
+  // The settings of a laser and aurora projector — its own status push fills them (catalog quirk `projector`, #91).
+  if (isLight && quirks?.projector) {
+    stateDefs.push(...projectorStateDefs());
+  }
 
   // Three structurally-identical Cloud dropdowns — collapsed into one loop.
   for (const r of SCENE_DROPDOWN_RULES) {

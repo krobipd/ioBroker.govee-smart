@@ -457,6 +457,12 @@ export interface GoveeDevice {
    * speaks over the account broker (`brokerForm`). Memory only, it comes with the topic.
    */
   accountHardware?: string;
+  /**
+   * The settings of a laser and aurora projector as it last reported them, plus what was sent since (`projector.ts`) —
+   * a write changes one byte of this block, so without a report there is nothing to write. Runtime-only: a saved block
+   * could be older than what the owner set in the app.
+   */
+  projectorBlock?: readonly number[];
   /** When the last status request went to this device (ms). Runtime-only. */
   lastStatusRequestAt?: number;
   /**

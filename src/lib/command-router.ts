@@ -20,6 +20,7 @@ import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE } from "./govee-constants";
 import { resolveSegmentCount } from "./device-manager/lookups";
 import { SEGMENT_HARD_MAX } from "./segment-list";
+import { PROJECTOR_COMMAND, projectorPackets, withProjectorValue } from "./projector";
 import { brokerCarries, brokerCarriesFrames, brokerForm, brokerMessage } from "./broker-commands";
 
 /**
@@ -348,6 +349,22 @@ export class CommandRouter {
   }
 
   /**
+   * The way of a projector setting: the Govee account or none — the API has no such command, and no projector has
+   * answered over the LAN.
+   *
+   * @param device Target device
+   */
+  private projectorTransport(device: GoveeDevice): TransportDecision {
+    const route = {
+      brokerConnected: this.brokerClient?.connected === true,
+      brokerExcluded: this.registry.getQuirks(device.sku)?.brokenBrokerCommands === true,
+    };
+    return brokerCarriesFrames(device, route)
+      ? { kind: "broker", reason: "frames" }
+      : { kind: "skip", reason: "frames" };
+  }
+
+  /**
    * Single point of truth for channel routing. Quirk-driven `transportOverrides`
    * take precedence over the LAN-first default. Returns a `TransportDecision`
    * carrying both the chosen kind and a reason — caller emits the reason
@@ -364,6 +381,9 @@ export class CommandRouter {
         return { kind: "cloud", reason: "override" };
       }
       return { kind: "skip", reason: "override-cloud-missing" };
+    }
+    if (command.startsWith(PROJECTOR_COMMAND)) {
+      return this.projectorTransport(device);
     }
     // overrideTarget === "lan" is a no-op fall-through to default routing.
     const byFrames = this.frameTransport(device, command);
@@ -450,7 +470,8 @@ export class CommandRouter {
     if (reason === "override-cloud-missing") {
       message = `Cloud transport override for ${deviceLabel(device)}/${command} but no Cloud channel available`;
     } else if (reason === "frames") {
-      message = `The segments of ${deviceLabel(device)} work over the Govee account only, and it is not connected (${command})`;
+      const what = isSegmentCommand(command) ? "segments" : "laser and aurora";
+      message = `The ${what} of ${deviceLabel(device)} work over the Govee account only, and it is not connected (${command})`;
     } else if (device.channels.cloud && !this.cloudClient) {
       // init race: the cloud client is built a moment after the tree
       message = `Cloud client not ready yet for ${deviceLabel(device)}/${command}`;
@@ -537,6 +558,10 @@ export class CommandRouter {
     // Segment-special cases — they bypass sendCloudCommand for Cloud sends
     // because the batch ops resolve their own capability set via
     // sendSegmentBatchParsed.
+    if (decision.kind === "broker" && command.startsWith(PROJECTOR_COMMAND)) {
+      this.publishProjector(device, command, value);
+      return { sent: value, via: "broker" };
+    }
     if (decision.kind === "broker" && isSegmentCommand(command)) {
       this.publishSegments(device, command, value);
       return { sent: value, via: "broker" };
@@ -613,6 +638,33 @@ export class CommandRouter {
     if (!device.iotTopic || !this.brokerClient?.publishCommand(device.iotTopic, "ptReal", { command: frames })) {
       throw new Error(this.describeSkip(device, command, "frames"));
     }
+    this.scheduleBrokerReadBack(device);
+  }
+
+  /**
+   * One setting of a projector: the last known block with that setting changed, as frames over the account broker. The
+   * sent block is kept, so a second setting written before the next report does not undo the first.
+   *
+   * @param device Target device
+   * @param command `projector:<datapoint>`
+   * @param value The written value
+   */
+  private publishProjector(device: GoveeDevice, command: string, value: unknown): void {
+    const id = command.slice(PROJECTOR_COMMAND.length);
+    if (!device.projectorBlock) {
+      throw new Error(
+        `${deviceLabel(device)} has not reported its laser and aurora settings yet, ${id} cannot be set alone`,
+      );
+    }
+    const block = withProjectorValue(device.projectorBlock, id, value);
+    if (!block) {
+      throw new Error(`${id} does not take ${JSON.stringify(value)}`);
+    }
+    const frames = projectorPackets(block);
+    if (!device.iotTopic || !this.brokerClient?.publishCommand(device.iotTopic, "ptReal", { command: frames })) {
+      throw new Error(this.describeSkip(device, command, "frames"));
+    }
+    device.projectorBlock = block;
     this.scheduleBrokerReadBack(device);
   }
 

@@ -16,6 +16,7 @@ import {
   onGroupMembersReady,
   onLanDeviceReady,
   onMqttSegmentEcho,
+  onProjectorReport,
   onSegmentBatchEcho,
 } from "./device-events";
 import type { StateDefinition } from "../capability-mapper";
@@ -507,6 +508,34 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
       await build();
     }
     expect(writes).toEqual(["1.color=#00ff00", "1.brightness=7"]);
+  });
+
+  describe("a projector's report (H7073, issue #91)", () => {
+    const projector = (extra: Partial<GoveeDevice> = {}): GoveeDevice =>
+      createTestDevice({
+        sku: "H7073",
+        channels: { lan: false, mqtt: true, cloud: true },
+        projectorBlock: [1, 57, 1, 1, 1, 1, 50, 1, 10, 1, 10, 100, 1, 50, 2, 0, 255, 0, 0, 0, 255],
+        ...extra,
+      });
+
+    it("fills laser and aurora behind the running build", async () => {
+      const held: Array<() => Promise<void>> = [];
+      const { adapter, writes } = echoRig(held);
+      onProjectorReport(adapter, projector());
+      expect(writes).toEqual([]);
+      await held[0]();
+      expect(writes).toHaveLength(15);
+      expect(writes).toContain("devices.h6199-0011.laser.brightness=57");
+      expect(writes).toContain("devices.h6199-0011.aurora.colors=#00ff00,#0000ff");
+    });
+
+    it("writes nothing for a light whose tree has no such channels, and nothing without a report", () => {
+      const { adapter, writes } = echoRig();
+      onProjectorReport(adapter, projector({ channels: { lan: true, mqtt: true, cloud: false } }));
+      onProjectorReport(adapter, projector({ projectorBlock: undefined }));
+      expect(writes).toEqual([]);
+    });
   });
 
   it("an unknown strip length drops every index", () => {

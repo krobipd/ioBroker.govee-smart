@@ -1095,6 +1095,36 @@ describe("StateManager", () => {
     });
   });
 
+  describe("the projector channels (H7073, issue #91)", () => {
+    const def = (channel: string): StateDefinition =>
+      ({ id: "power", name: channel, type: "boolean", role: "switch", write: true, channel }) as StateDefinition;
+
+    it("a power value without a channel stays the lamp's, whatever the laser and the aurora call theirs", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice({ sku: "H7073", deviceId: "AABBCCDDEEFF0091" });
+      await sm.createCloudStates(device, [def("control"), def("laser"), def("aurora")], 0);
+      const prefix = "devices.h7073-0091";
+      expect(sm.resolveStatePath(prefix, "power")).toBe(`${prefix}.control.power`);
+      const nameOf = (id: string): unknown => (objects.get(id)?.common as { name?: unknown } | undefined)?.name;
+      expect(nameOf(`${prefix}.laser`)).toEqual({ en: "channelLaser", de: "channelLaser_de" });
+      expect(nameOf(`${prefix}.aurora`)).toEqual({ en: "channelAurora", de: "channelAurora_de" });
+    });
+
+    it("both channels go when the definitions no longer carry them", async () => {
+      const { adapter, calls, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const prefix = "devices.h7073-0091";
+      for (const channel of ["laser", "aurora"]) {
+        objects.set(`${prefix}.${channel}`, { type: "channel" });
+        objects.set(`${prefix}.${channel}.power`, { type: "state" });
+      }
+      await sm.cleanupCloudOwnedStates(prefix, []);
+      const deleted = calls.filter(c => c.method === "delObjectAsync").map(c => c.args[0]);
+      expect(deleted).toEqual(expect.arrayContaining([`${prefix}.laser`, `${prefix}.aurora`]));
+    });
+  });
+
   describe("migration of the LAN colour-temperature limits (2.40.0, M7)", () => {
     it("an existing 2000/9000 object takes the declared 2200/6500 on the next LAN build", async () => {
       const { adapter, objects } = createMockAdapter();
