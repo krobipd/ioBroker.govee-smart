@@ -2566,13 +2566,6 @@ export class DeviceManager {
       if (!pushesTemperatureUnit(decoder)) {
         this.setTemperatureUnit(device, appTemperatureUnit(entry.settings));
       }
-      if (!device.temperatureReported && device.capabilities.some(isMeasuredTemperature)) {
-        const key = this.deviceKey(device.sku, device.deviceId);
-        if (!this.temperatureMissing.has(key)) {
-          this.temperatureMissing.add(key);
-          this.onTemperatureMissing?.(device, pushesTemperature(decoder));
-        }
-      }
       if (caps.length === 0) {
         continue;
       }
@@ -2588,6 +2581,10 @@ export class DeviceManager {
       // under any other name (a battery level, say) was invisible in the report.
       this.diagnostics.recordApiSuccess(device.deviceId, "/device/rest/devices/v1/list", entry.raw ?? entry);
       updated++;
+    }
+    // Only a list that names devices says what the account does not deliver — also of a device it does not name.
+    if (entries.length > 0) {
+      this.nameMissingTemperatures();
     }
     // A newly-discovered gateway is static device metadata — persist it (so the
     // info.gateway state is available straight from cache on the next restart,
@@ -2609,6 +2606,20 @@ export class DeviceManager {
     // what surfaces a sold sensor (absent here) for removal after the debounce.
     this.runAccountReconcile("app");
     return updated;
+  }
+
+  /** Name every device that declares a measured temperature the account has never delivered, once per run (GV-11). */
+  private nameMissingTemperatures(): void {
+    for (const [key, device] of this.devices) {
+      if (
+        !device.temperatureReported &&
+        !this.temperatureMissing.has(key) &&
+        device.capabilities.some(isMeasuredTemperature)
+      ) {
+        this.temperatureMissing.add(key);
+        this.onTemperatureMissing?.(device, pushesTemperature(this.registry.getQuirks(device.sku)?.pushDecoder));
+      }
+    }
   }
 
   /**

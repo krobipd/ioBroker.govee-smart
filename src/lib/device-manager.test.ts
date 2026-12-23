@@ -3693,6 +3693,22 @@ describe("DeviceManager — loadFromCache merge", () => {
         expect(proven.dev.temperatureReported).toBe(true);
         expect(proven.missing).toEqual([]);
       });
+
+      it("names a device the account's list leaves out — an empty list and a failed call name none", async () => {
+        const { dm, missing } = rig("H5179");
+        const answer = (entries: AppDeviceEntry[] | Error): Promise<unknown> => {
+          dm.setApiClient({
+            hasBearerToken: () => true,
+            fetchDeviceList: () => (entries instanceof Error ? Promise.reject(entries) : Promise.resolve(entries)),
+          } as never);
+          return dm.pollAppApi();
+        };
+        await answer(new Error("socket hang up"));
+        await answer([]);
+        expect(missing).toEqual([]);
+        await answer([{ sku: "H5109", device: "AABBCCDDEEFF110C", deviceName: "Pool", lastData: {} }]);
+        expect(missing).toEqual([false]);
+      });
     });
 
     it("returns 0 on fetch error and does not throw", async () => {

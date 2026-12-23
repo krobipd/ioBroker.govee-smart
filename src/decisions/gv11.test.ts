@@ -74,6 +74,8 @@ interface House {
   build(): Promise<void>;
   /** One poll of the account's device list. */
   account(settings: Record<string, unknown>, tem?: number): Promise<void>;
+  /** The same poll, answered with a list that does not name the device. */
+  otherAccount(): Promise<void>;
   /** The device's own status push over the account. */
   push(...frames: string[]): Promise<void>;
   /** An answer of Govee's API to a state request. */
@@ -199,6 +201,15 @@ function house(sku: string, capabilities: CloudCapability[], hasAccount = true):
       dm.setApiClient({
         hasBearerToken: () => true,
         fetchDeviceList: () => Promise.resolve([{ sku, device: DEVICE_ID, deviceName: sku, lastData, settings }]),
+      } as never);
+      await dm.pollAppApi();
+      await settled();
+    },
+    otherAccount: async () => {
+      dm.setApiClient({
+        hasBearerToken: () => true,
+        fetchDeviceList: () =>
+          Promise.resolve([{ sku: "H5109", device: "0011223344556677", deviceName: "Pool", lastData: { tem: 2100 } }]),
       } as never);
       await dm.pollAppApi();
       await settled();
@@ -341,9 +352,20 @@ describe("GV-11 the measured temperature comes only over the Govee account", () 
     await h.build();
     await h.account({});
     expect(h.shown(SENSOR)).toBeUndefined();
+
+    const notNamed = house("H5179", [MEASURED]);
+    notNamed.store(SENSOR, "°C", 73.76);
+    await notNamed.build();
+    await notNamed.otherAccount();
+    expect(notNamed.shown(SENSOR)).toBeUndefined();
   });
 
-  it("a device that reports its temperature itself keeps the datapoint, empty until its first report", async () => {
+  it("a device that reports its temperature itself has the datapoint, empty until its first report", async () => {
+    const fresh = house("H7175", [MEASURED]);
+    await fresh.build();
+    await fresh.account({});
+    expect(fresh.shown(SENSOR)).toMatchObject({ val: null, unit: "°C" });
+
     const h = house("H7175", [MEASURED]);
     h.store(SENSOR, "°C", 73.76);
     await h.build();

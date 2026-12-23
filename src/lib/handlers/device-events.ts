@@ -251,7 +251,7 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
 
 /**
  * The account answered and has no measured temperature of a device that declares one (GV-11). In the device's build
- * chain, so that a running build of the same tree is finished first.
+ * chain, so that a running build of the same tree is finished first — a reading that arrived meanwhile stays.
  *
  * @param adapter The adapter surface
  * @param device The device
@@ -263,7 +263,11 @@ export function onTemperatureMissing(adapter: DeviceEventsAdapter, device: Govee
     trackStateCreation(
       adapter,
       sm
-        .runDeviceBuild(device, () => sm.settleMissingTemperature(device, willReport))
+        .runDeviceBuild(device, async () => {
+          if (!device.temperatureReported) {
+            await sm.settleMissingTemperature(device, willReport);
+          }
+        })
         .catch(logRejected(adapter.log, "settle missing temperature")),
     );
   }

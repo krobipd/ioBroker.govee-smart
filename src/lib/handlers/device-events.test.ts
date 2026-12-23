@@ -18,6 +18,7 @@ import {
   onMqttSegmentEcho,
   onProjectorReport,
   onSegmentBatchEcho,
+  onTemperatureMissing,
 } from "./device-events";
 import type { StateDefinition } from "../capability-mapper";
 import * as deviceReaper from "./device-reaper";
@@ -385,6 +386,29 @@ describe("onCloudDataReady (phase 2)", () => {
       expect(reap).toHaveBeenCalledWith(after.adapter);
     } finally {
       reap.mockRestore();
+    }
+  });
+});
+
+describe("onTemperatureMissing (GV-11)", () => {
+  it("settles in the device's build chain, and leaves a reading that arrived while it waited", async () => {
+    for (const reported of [false, true]) {
+      const holdBuilds: Array<() => Promise<void>> = [];
+      const rig = makeRig({ statesReady: true, holdBuilds });
+      const settled: boolean[] = [];
+      (rig.adapter.stateManager as unknown as Record<string, unknown>).settleMissingTemperature = (
+        _d: GoveeDevice,
+        willReport: boolean,
+      ) => {
+        settled.push(willReport);
+        return Promise.resolve();
+      };
+      const kettle = createTestDevice({ sku: "H7175" });
+      onTemperatureMissing(rig.adapter, kettle, true);
+      expect(settled).toEqual([]);
+      kettle.temperatureReported = reported;
+      await holdBuilds[0]();
+      expect(settled).toEqual(reported ? [] : [true]);
     }
   });
 });

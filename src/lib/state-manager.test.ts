@@ -4158,4 +4158,18 @@ describe("temperature datapoints (GV-11)", () => {
     await plain.settleMissingTemperature(createTestDevice(), false);
     expect(second.objects.has(SENSOR)).toBe(false);
   });
+
+  it("a device that will report its temperature gets the empty datapoint, new or left by an earlier version", async () => {
+    for (const before of [undefined, 73.76]) {
+      const { adapter, objects, states } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      if (before !== undefined) {
+        objects.set(SENSOR, temperature("°F"));
+        states.set(SENSOR, stored(before));
+      }
+      await sm.settleMissingTemperature({ ...createTestDevice(), temperatureUnit: "°F" }, true);
+      expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°F", write: false } });
+      expect(states.get(SENSOR)?.val).toBeNull();
+    }
+  });
 });

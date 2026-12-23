@@ -14,7 +14,7 @@ import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_DEVICE_TYPE, isAppGroup, PSEUDO_GROUP_SKUS } from "./govee-constants";
 import type { I18nKey } from "./i18n";
 import { tDesc, tName, tNameWith } from "./i18n";
-import { shownTemperature, temperatureUnitOf, type TemperatureUnit } from "./temperature";
+import { shownTemperature, shownTemperatureUnit, temperatureUnitOf, type TemperatureUnit } from "./temperature";
 import { errText, type DeviceState, type GoveeDevice } from "./types";
 import { DeviceIdRegistry, ID_SCHEME } from "./device-id";
 import { idMigrationDepsFor, migrateDeviceIds } from "./device-id-migration";
@@ -727,8 +727,8 @@ export class StateManager {
 
   /**
    * The measured temperature of a device whose account delivers none (GV-11): the number an earlier version took from
-   * Govee's API had no unit. A device that will report its own temperature keeps the datapoint, empty until then; any
-   * other loses it, by the user's two deletion options.
+   * Govee's API had no unit. A device that will report its own temperature has the datapoint, empty until then — on a
+   * new installation as after an update; any other loses it, by the user's two deletion options.
    *
    * @param device Govee device
    * @param willReport Whether its own status push carries the temperature
@@ -739,10 +739,8 @@ export class StateManager {
       await this.removeSyntheticStateOnce(prefix, "temperature");
       return;
     }
-    const id = `${prefix}.sensor.temperature`;
-    if (await this.adapter.getObjectAsync(id)) {
-      await this.writeReadOnly(id, null);
-    }
+    await this.ensureSyntheticStateObject(prefix, "temperature", undefined, shownTemperatureUnit(device));
+    await this.writeReadOnly(`${prefix}.sensor.temperature`, null);
   }
 
   /**
