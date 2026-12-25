@@ -299,6 +299,11 @@ import { CloudControlRejected } from "./lib/govee-cloud-client";
 import * as connectionState from "./lib/handlers/connection-state";
 import * as cloudRetryHandler from "./lib/handlers/cloud-retry-handler";
 import { applyManualSegments } from "./lib/handlers/state-change-router";
+import {
+  applyCloudCapabilities,
+  writeCloudStateValues,
+  type CloudStateLoaderAdapter,
+} from "./lib/handlers/cloud-state-loader";
 import { StateManager } from "./lib/state-manager";
 import * as cloudCredsModule from "./lib/handlers/cloud-creds-handler";
 import type { DeviceManager } from "./lib/device-manager";
@@ -4302,5 +4307,286 @@ describe("scenario issue #47 — the status request over the account broker keep
     (syncCall![0] as () => void)();
     await settle(5);
     expect(i.states.get(`${i.stateManager!.devicePrefix(light)}.info.online`)?.val).toBe(true);
+  });
+});
+
+describe("GoveeAdapter — a value arrives while its datapoint is being created", () => {
+  type Common = Record<string, unknown>;
+  type Listener = (id: string) => Promise<void>;
+  /** What one datapoint shows and which of its writes changed nothing. */
+  interface Seen {
+    shown: { val: unknown; ack: unknown; unit: unknown };
+    unchanged: string[];
+  }
+
+  /**
+   * The database as js-controller drives it: every call takes its time, and behind a created or extended state object
+   * it reads the state and writes the `def` where there is no value (8.0.2 `adapter.ts` `_setObjectWithDefaultValue`, `_extendObject`).
+   *
+   * @param adapter The adapter under test
+   * @param onDefault Runs between the read that finds no value and the write of the `def` — a slow database there
+   */
+  function likeController(
+    adapter: GoveeAdapter,
+    onDefault: Listener = () => Promise.resolve(),
+  ): { unchanged: string[] } {
+    const i = internalOf(adapter);
+    const unchanged: string[] = [];
+    const own = (id: string): string => id.replace(`${i.namespace}.`, "");
+    const turn = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
+    const put = (id: string, state: { val?: unknown; ack?: boolean }): void => {
+      const before = i.states.get(own(id));
+      const now = { val: state.val, ack: state.ack === true };
+      if (before && before.val === now.val && before.ack === now.ack) {
+        unchanged.push(`${own(id)} = ${String(now.val)}`);
+      }
+      i.states.set(own(id), now);
+    };
+    vi.spyOn(adapter, "setState").mockImplementation((async (id: string, state: { val?: unknown; ack?: boolean }) => {
+      await turn();
+      put(id, state);
+    }) as never);
+    vi.spyOn(adapter, "setStateChangedAsync").mockImplementation((async (
+      id: string,
+      state: { val?: unknown; ack?: boolean },
+    ) => {
+      await turn();
+      const before = i.states.get(own(id));
+      if (before?.val !== state.val || before?.ack !== (state.ack === true)) {
+        put(id, state);
+      }
+    }) as never);
+    const read = i.objects;
+    vi.spyOn(adapter, "getObjectAsync").mockImplementation((async (id: string) => {
+      await turn();
+      return structuredClone(read.get(own(id)) ?? null);
+    }) as never);
+    vi.spyOn(adapter, "extendObject").mockImplementation((async (
+      id: string,
+      patch: { type?: string; common?: Common; native?: Common },
+    ) => {
+      await turn();
+      const before = (i.objects.get(own(id)) ?? {}) as { type?: string; common?: Common; native?: Common };
+      const common = { ...before.common, ...patch.common };
+      i.objects.set(own(id), { ...before, ...patch, common, native: { ...before.native, ...patch.native } });
+      if ((patch.type ?? before.type) === "state" && common.def !== undefined) {
+        await turn();
+        if (!i.states.has(own(id))) {
+          await onDefault(own(id));
+          await turn();
+          put(id, { val: common.def, ack: true });
+        }
+      }
+    }) as never);
+    return { unchanged };
+  }
+
+  const raw = (hex: string): string => Buffer.from(hex, "hex").toString("base64");
+  /**
+   * 20 bytes with their checksum, as every frame but the H5106's.
+   *
+   * @param hex The bytes that say something
+   */
+  const frame = (hex: string): string => {
+    const bytes = Buffer.alloc(20);
+    Buffer.from(hex.replaceAll(" ", ""), "hex").copy(bytes);
+    bytes[19] = bytes.subarray(0, 19).reduce((sum, b) => sum ^ b, 0);
+    return bytes.toString("base64");
+  };
+  const recorded = (sku: string): string[] =>
+    (
+      JSON.parse(fsReal.readFileSync(`test/fixtures/inventory/govee-${sku.toLowerCase()}-status.json`, "utf8")) as {
+        op: { command: string[] };
+      }
+    ).op.command;
+  const MEASURED = { type: "devices.capabilities.property", instance: "sensorTemperature" };
+  const HUMIDITY = { type: "devices.capabilities.property", instance: "sensorHumidity" };
+  const DEVICE_ID = "AA:BB:CC:DD:EE:FF:00:12";
+
+  /** One device over the REAL host, StateManager and DeviceManager, with an account. */
+  interface House {
+    device: GoveeDevice;
+    host: CloudStateLoaderAdapter;
+    /** The device's own status push. */
+    push(...command: string[]): void;
+    /** The account's device list. */
+    account(settings: Record<string, unknown>, lastData?: Record<string, unknown>): void;
+    /** What one datapoint shows once everything has settled. */
+    seen(id: string): Promise<Seen>;
+  }
+
+  /**
+   * Start the adapter with one device whose tree is built.
+   *
+   * @param sku The model
+   * @param onDefault See {@link likeController}
+   * @param capabilities What Govee's API declares
+   */
+  async function house(
+    sku: string,
+    onDefault?: Listener,
+    capabilities: unknown[] = [MEASURED, HUMIDITY],
+  ): Promise<House> {
+    const { adapter } = await setupReady({ goveeEmail: "user@example.com", goveePassword: "secret" });
+    const i = internalOf(adapter);
+    const device = makeDevice({ sku, deviceId: DEVICE_ID, name: sku, capabilities: capabilities as never });
+    const dm = i.deviceManager as unknown as {
+      devices: Map<string, GoveeDevice>;
+      setApiClient(client: unknown): void;
+      pollAppApi(): Promise<void>;
+      handleMqttStatus(update: unknown): void;
+      onCloudDataReady(d: GoveeDevice, all: GoveeDevice[]): void;
+    };
+    dm.devices.set(`${sku}_aabbccddeeff0012`, device);
+    dm.onCloudDataReady(device, [device]);
+    await settle(20);
+    const { unchanged } = likeController(adapter, onDefault);
+    const path = `${i.stateManager!.devicePrefix(device)}.`;
+    return {
+      device,
+      host: i.handlerHost as unknown as CloudStateLoaderAdapter,
+      push: (...command: string[]): void => dm.handleMqttStatus({ sku, device: DEVICE_ID, state: {}, op: { command } }),
+      account: (settings: Record<string, unknown>, lastData: Record<string, unknown> = {}): void => {
+        dm.setApiClient({
+          hasBearerToken: () => true,
+          fetchDeviceList: () =>
+            Promise.resolve([
+              { sku, device: DEVICE_ID, deviceName: sku, settings, lastData: { online: true, ...lastData } },
+            ]),
+        });
+        void dm.pollAppApi();
+      },
+      async seen(id: string): Promise<Seen> {
+        await settle(120);
+        const state = i.states.get(path + id);
+        const { common } = (i.objects.get(path + id) ?? {}) as { common?: Common };
+        return {
+          shown: { val: state?.val, ack: state?.ack, unit: common?.unit },
+          unchanged: unchanged.filter(line => line.startsWith(path + id)),
+        };
+      },
+    };
+  }
+
+  it("the account names °F between the creation of a temperature and its default (CI 51832923850)", async () => {
+    let switched = false;
+    const h = await house("H7131", async id => {
+      if (id.endsWith(".sensor.temperature") && !switched) {
+        switched = true;
+        h.account({ fahOpen: true });
+        await settle(100);
+      }
+    });
+    h.push(...recorded("H7131"));
+    expect(await h.seen("sensor.temperature")).toEqual({ shown: { val: 72, ack: true, unit: "°F" }, unchanged: [] });
+    expect(switched).toBe(true);
+  });
+
+  it("a second reading while the first one creates the datapoint", async () => {
+    let again = false;
+    const running: { house?: House } = {};
+    const second = async (id: string): Promise<void> => {
+      if (id.endsWith(".sensor.humidity") && !again) {
+        again = true;
+        running.house?.push(raw("076c0000011770f830152c000001271000000001"));
+        await settle(100);
+      }
+    };
+    const h = (running.house = await house("H5106", second, []));
+    h.push(raw("076c0000011770f830152c000001271000000001"));
+    expect(await h.seen("sensor.humidity")).toEqual({ shown: { val: 54.2, ack: true, unit: "%" }, unchanged: [] });
+    expect(await h.seen("sensor.temperature")).toEqual({ shown: { val: 19, ack: true, unit: "°C" }, unchanged: [] });
+    expect(again).toBe(true);
+  });
+
+  it("an older reading that still waits for another datapoint never overwrites a newer one", async () => {
+    let newer = false;
+    const running: { house?: House } = {};
+    const second = async (id: string): Promise<void> => {
+      if (id.endsWith(".sensor.battery") && !newer) {
+        newer = true;
+        const { host, device } = running.house!;
+        void applyCloudCapabilities(host, device, [{ ...HUMIDITY, state: { value: 60 } }]);
+        await settle(100);
+      }
+    };
+    const h = (running.house = await house("H5106", second));
+    void applyCloudCapabilities(h.host, h.device, [
+      { ...HUMIDITY, state: { value: 50 } },
+      { type: MEASURED.type, instance: "battery", state: { value: 80 } },
+    ]);
+    expect(await h.seen("sensor.humidity")).toMatchObject({ shown: { val: 60 }, unchanged: [] });
+    expect(newer).toBe(true);
+  });
+
+  it("a target temperature read while the unit changes stands in the new one, whatever comes when", async () => {
+    const TARGET = {
+      type: "devices.capabilities.temperature_setting",
+      instance: "targetTemperature",
+      parameters: {
+        dataType: "STRUCT",
+        fields: [
+          { fieldName: "temperature", dataType: "INTEGER", range: { min: 5, max: 30, precision: 1 } },
+          { fieldName: "unit", dataType: "ENUM", defaultValue: "Celsius" },
+        ],
+      },
+    };
+    const answer = [{ ...TARGET, state: { value: { targetTemperature: 22, unit: "Celsius" } } }];
+    const wrong: string[] = [];
+    for (const way of ["read", "event"] as const) {
+      for (let readAt = 0; readAt <= 40; readAt++) {
+        const h = await house("H7130", undefined, [TARGET]);
+        h.account({ fahOpen: true });
+        await settle(readAt);
+        void (way === "read"
+          ? writeCloudStateValues(h.host, h.device, answer, "changed")
+          : applyCloudCapabilities(h.host, h.device, answer));
+        const { shown, unchanged } = await h.seen("control.target_temperature");
+        if (shown.val !== 71.6 || shown.unit !== "°F" || unchanged.length > 0) {
+          wrong.push(`${way} ${readAt}: ${JSON.stringify({ shown, unchanged })}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  // Every thermometer with an own push or a reading in the account list, whatever moment the setting and the next
+  // reading arrive at. The last reading is the one that has to stand there, in °F.
+  const kettle = [frame("aa 10 01 23 28"), frame("aa 1f 08 01")];
+  it.each<[string, string[], string[], Record<string, unknown>, number]>([
+    ["H7131", recorded("H7131"), recorded("H7131"), {}, 72],
+    ["H7130", ["qhoBAJyEgQEakAAAAAAAAAAAAKM="], ["qhoBAJyEgQEakAAAAAAAAAAAAKM="], {}, 68],
+    ["H7133", [frame("aa 1a 00 00 00 00 00 00 00 00 80 0b 33 5d")], [], {}, 73.4],
+    ["H5140", recorded("H5140"), ["qgpICKQQdwPjhwEAAAAAAAAAAEU="], {}, 70.2],
+    ["H5106", [raw("076c0000011770f830152c000001271000000001")], [], {}, 66.2],
+    ["H7175", [frame("aa 10 01 22 60")], kettle, {}, 90],
+    ["H5179", [], [], { tem: 2222, hum: 5000, lastTime: 1_770_838_320_000 }, 72],
+  ])("%s: no write without a change and no wrong value, whatever comes when", async (sku, first, second, list, val) => {
+    const wrong: string[] = [];
+    for (let accountAt = 0; accountAt <= 12; accountAt++) {
+      for (let secondAt = 0; secondAt <= 12; secondAt += 2) {
+        const h = await house(sku);
+        if (first.length > 0) {
+          h.push(...first);
+        } else {
+          h.account({}, list);
+        }
+        for (let turn = 0; turn <= 12; turn++) {
+          if (turn === accountAt) {
+            h.account({ fahOpen: true }, list);
+          }
+          if (turn === secondAt && second.length > 0) {
+            h.push(...second);
+          }
+          await settle(1);
+        }
+        const seen = await h.seen("sensor.temperature");
+        const right = seen.shown.val === val && seen.shown.unit === "°F" && seen.unchanged.length === 0;
+        if (!right) {
+          wrong.push(`${accountAt}/${secondAt}: ${JSON.stringify(seen)}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 });

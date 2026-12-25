@@ -20,6 +20,7 @@ import {
   shownTemperatureUnit,
   targetReadingsShown,
   withoutMeasuredTemperature,
+  type TemperatureUnit,
 } from "../temperature";
 import { deviceLabel, logRejected, type CloudStateCapability, type GoveeDevice } from "../types";
 
@@ -45,6 +46,9 @@ export interface CloudStateLoaderAdapter {
   /** `setStateChangedAsync` of the real adapter — see applyCloudCapabilities. */
   setStateChanged(id: string, state: ioBroker.SettableState | ioBroker.StateValue): Promise<unknown>;
 }
+
+/** The datapoint a target temperature is written to. */
+const TARGET_TEMPERATURE = "target_temperature";
 
 /** Measurement last written per state path, per adapter (D9) — its time, for a temperature with the unit shown. */
 const measuredWrites = new WeakMap<CloudStateLoaderAdapter, Map<string, string>>();
@@ -125,11 +129,10 @@ export async function writeCloudStateValues(
   // The API's measured temperature names no unit and is never written; a target temperature is read in the unit Govee
   // names and shown in the device's (GV-11).
   const targetCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
-  const readings = targetReadingsShown(
-    withoutMeasuredTemperature(caps.filter(c => !ignored.has(c.instance))),
-    declaredTargetUnit(targetCap),
-    shownTemperatureUnit(device),
-  );
+  const known = withoutMeasuredTemperature(caps.filter(c => !ignored.has(c.instance)));
+  const readingsIn = (unit: TemperatureUnit): CloudStateCapability[] =>
+    targetReadingsShown(known, declaredTargetUnit(targetCap), unit);
+  const readings = readingsIn(shownTemperatureUnit(device));
   // One capability can carry two datapoints (work_mode → mode + level),
   // so the list is flattened first and the LAN-shadow rule below applies
   // per RESULT — same shape and same nesting level as before.
@@ -145,18 +148,36 @@ export async function writeCloudStateValues(
       continue;
     }
     const statePath = adapter.stateManager.resolveStatePath(prefix, mapped.stateId, mapped.channel);
-    const state = { val: mapped.value, ack: true };
+    const write = (val: ioBroker.StateValue): Promise<unknown> =>
+      mode === "set"
+        ? adapter.setState(statePath, { val, ack: true })
+        : adapter.setStateChanged(statePath, { val, ack: true });
     // Fire-and-forget — States are created before the load runs; a rejection
     // here means the state was deleted out-of-band and can be safely ignored.
     writes.push(
-      (mode === "set" ? adapter.setState(statePath, state) : adapter.setStateChanged(statePath, state)).catch(
-        logRejected(adapter.log, `write ${statePath}`),
-      ),
+      (mapped.stateId === TARGET_TEMPERATURE
+        ? adapter.stateManager.showTemperatureUnit(statePath, device, async unit => {
+            await write(targetIn(readingsIn(unit), device) ?? mapped.value);
+          })
+        : write(mapped.value)
+      ).catch(logRejected(adapter.log, `write ${statePath}`)),
     );
   }
   await Promise.all(writes);
   adapter.log.debug(`Cloud state written for ${deviceLabel(device)}`);
   return true;
+}
+
+/**
+ * The target temperature of an answer whose readings stand in the datapoint's unit.
+ *
+ * @param readings The answer ({@link targetReadingsShown})
+ * @param device The device
+ */
+function targetIn(readings: CloudStateCapability[], device: GoveeDevice): ioBroker.StateValue | undefined {
+  return readings
+    .flatMap(cap => mapCloudStateValues(cap, device.capabilities))
+    .find(mapped => mapped.stateId === TARGET_TEMPERATURE)?.value;
 }
 
 /**
@@ -275,11 +296,13 @@ export async function applyCloudCapabilities(
   if (!adapter.stateManager) {
     return;
   }
-  const prefix = adapter.stateManager.devicePrefix(device);
-  const unit = shownTemperatureUnit(device);
+  const sm = adapter.stateManager;
+  const prefix = sm.devicePrefix(device);
   const targetCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
+  const readingsIn = (unit: TemperatureUnit): CloudStateCapability[] =>
+    targetReadingsShown(caps, declaredTargetUnit(targetCap), unit);
   const planned = planCloudCapabilityWrites(
-    targetReadingsShown(caps, declaredTargetUnit(targetCap), unit),
+    readingsIn(shownTemperatureUnit(device)),
     Boolean(device.lanIp),
     LAN_STATE_IDS,
     device.capabilities,
@@ -290,20 +313,8 @@ export async function applyCloudCapabilities(
   // datapoint carries the unit the device is set to in the Govee app (GV-11).
   const isTemperature = (mapped: CloudStateValue): boolean =>
     mapped.stateId === "temperature" && mapped.channel === "sensor";
-  for (const mapped of planned) {
-    if (isTemperature(mapped)) {
-      if (typeof mapped.value === "number") {
-        mapped.value = shownTemperature(mapped.value, "°C", unit);
-      }
-      // First the datapoint takes the unit, with the value it holds — then the reading is written in it.
-      await adapter.stateManager.showTemperatureUnit(`${prefix}.sensor.temperature`, unit);
-    }
-    await adapter.stateManager.ensureSyntheticStateObject(
-      prefix,
-      mapped.stateId,
-      mapped.channel,
-      isTemperature(mapped) ? unit : undefined,
-    );
+  const ensure = async (mapped: CloudStateValue, unit?: TemperatureUnit): Promise<void> => {
+    await sm.ensureSyntheticStateObject(prefix, mapped.stateId, mapped.channel, unit);
     // v2.9.1 — mirror appliance/sensor values into device.state so the diag-
     // export `state` field is honest about non-Light runtime state. Without
     // this, `state` only ever held Light fields (power/brightness/color/
@@ -315,7 +326,7 @@ export async function applyCloudCapabilities(
     if (mapped.value !== null && mapped.value !== undefined) {
       (device.state as Record<string, unknown>)[mapped.stateId] = mapped.value;
     }
-  }
+  };
   // setStateChanged, not setState: this path runs on EVERY App-API poll (every
   // 2 minutes) and on every cloud event, and it re-sends the same reading each
   // time — 720 writes a day per value, each one bumping `ts`, firing every
@@ -328,8 +339,7 @@ export async function applyCloudCapabilities(
   // and like every other only when the value changed (fleet rule, round 104). The same measurement polled again is
   // never written over what a newer reading brought meanwhile.
   const measured = measuredWritesOf(adapter);
-  const writes = planned.map(mapped => {
-    const statePath = adapter.stateManager!.resolveStatePath(prefix, mapped.stateId, mapped.channel);
+  const write = (statePath: string, mapped: CloudStateValue, unit?: TemperatureUnit): Promise<unknown> => {
     if (mapped.ts !== undefined) {
       // With its value: another unit or calibration shows the same measurement differently.
       const measurement = isTemperature(mapped) ? `${mapped.ts} ${String(mapped.value)} ${unit}` : String(mapped.ts);
@@ -337,7 +347,7 @@ export async function applyCloudCapabilities(
         return Promise.resolve();
       }
       measured.set(statePath, measurement);
-      if (adapter.stateManager!.holdsReadOnly(statePath, mapped.value)) {
+      if (sm.holdsReadOnly(statePath, mapped.value)) {
         return Promise.resolve();
       }
       return adapter.setState(statePath, { val: mapped.value, ack: true, ts: mapped.ts }).catch((e: unknown) => {
@@ -350,6 +360,26 @@ export async function applyCloudCapabilities(
     return adapter
       .setStateChanged(statePath, { val: mapped.value, ack: true })
       .catch(logRejected(adapter.log, `write ${statePath}`));
+  };
+  const writes = planned.map(mapped => {
+    // Each value goes its own way — behind the creation of its own datapoint, never of the others': a newer reading
+    // with fewer values would overtake it there and be overwritten.
+    const store = async (value: CloudStateValue, unit?: TemperatureUnit): Promise<void> => {
+      await ensure(value, unit);
+      await write(sm.resolveStatePath(prefix, value.stateId, value.channel), value, unit);
+    };
+    if (!isTemperature(mapped) && mapped.stateId !== TARGET_TEMPERATURE) {
+      return store(mapped);
+    }
+    // First the datapoint takes the unit, with the value it holds — then the reading is written in it. All in one
+    // step of this datapoint: neither a change of the unit nor a second reading comes in between.
+    const statePath = sm.resolveStatePath(prefix, mapped.stateId, mapped.channel);
+    return sm.showTemperatureUnit(statePath, device, unit => {
+      const value = isTemperature(mapped)
+        ? typeof mapped.value === "number" && shownTemperature(mapped.value, "°C", unit)
+        : targetIn(readingsIn(unit), device);
+      return store(typeof value === "number" ? { ...mapped, value } : mapped, unit);
+    });
   });
   await Promise.all(writes);
 
@@ -362,6 +392,6 @@ export async function applyCloudCapabilities(
   const hasTempCap = device.capabilities.some(c => c.instance === "sensorTemperature");
   const hasHumidityCap = device.capabilities.some(c => c.instance === "sensorHumidity");
   if (hasTempCap && !hasHumidityCap) {
-    await adapter.stateManager.removeSyntheticStateOnce(prefix, "humidity");
+    await sm.removeSyntheticStateOnce(prefix, "humidity");
   }
 }

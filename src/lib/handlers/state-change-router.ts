@@ -6,7 +6,13 @@ import type { GroupFanoutHandler } from "../group-fanout";
 import type { SnapshotHandler } from "../snapshot-handler";
 import type { StateManager } from "../state-manager";
 import { describeError } from "../error-category";
-import { convertTemperature, declaredTargetUnit, shownTemperature, shownTemperatureUnit } from "../temperature";
+import {
+  convertTemperature,
+  declaredTargetUnit,
+  shownTemperature,
+  shownTemperatureUnit,
+  type TemperatureUnit,
+} from "../temperature";
 import { deviceLabel, errText, type GoveeDevice } from "../types";
 import { parseSegmentList } from "../segment-list";
 import { resolveStatesValue } from "../dropdown-labels";
@@ -223,7 +229,7 @@ export async function sendWorkModeCommand(
  * @param changedSuffix Which datapoint the user wrote
  * @param newValue      The written value
  * @returns The value to ack on the written datapoint — for the temperature the
- *   one that went out after the range clamp (N45) — or null when nothing was sent
+ *   one that went out after the range clamp (N45), with its unit — or null when nothing was sent
  */
 export async function sendTargetTemperatureCommand(
   adapter: StateChangeRouterAdapter,
@@ -231,7 +237,7 @@ export async function sendTargetTemperatureCommand(
   prefix: string,
   changedSuffix: string,
   newValue: ioBroker.StateValue,
-): Promise<{ ack: ioBroker.StateValue } | null> {
+): Promise<{ ack: ioBroker.StateValue; unit?: TemperatureUnit } | null> {
   const cap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
   if (!cap) {
     adapter.log.warn(`${deviceLabel(device)}: no temperature capability — ignoring the write`);
@@ -286,7 +292,7 @@ export async function sendTargetTemperatureCommand(
     }
   }
   await adapter.deviceManager!.sendCapabilityCommand(device, cap.type, cap.instance, struct);
-  return { ack: autoStopChanged ? newValue : shownTemperature(temperature, declared, shown) };
+  return autoStopChanged ? { ack: newValue } : { ack: shownTemperature(temperature, declared, shown), unit: shown };
 }
 
 /** What the manual-segment update needs. */
@@ -632,7 +638,13 @@ export async function onStateChange(
 
     if (command === "targetTemperature") {
       const sent = await sendTargetTemperatureCommand(adapter, device, prefix, stateSuffix, val);
-      if (sent) {
+      const { ack, unit: sentIn } = sent ?? {};
+      if (sentIn && typeof ack === "number") {
+        // The user may have changed the unit in the Govee app while the command was under way (GV-11)
+        await adapter.stateManager.showTemperatureUnit(`${prefix}.${stateSuffix}`, device, async unit => {
+          await ackUnlessReported(adapter, device, id, stateSuffix, shownTemperature(ack, sentIn, unit));
+        });
+      } else if (sent) {
         await ackUnlessReported(adapter, device, id, stateSuffix, sent.ack);
       }
       return;

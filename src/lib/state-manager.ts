@@ -177,8 +177,10 @@ export class StateManager {
   private readonly readOnlyValues = new Map<string, { val: ioBroker.StateValue; ts: number }>();
   /** The unit each temperature datapoint carries, once this run looked ({@link showTemperatureUnit}). */
   private readonly temperatureUnits = new Map<string, TemperatureUnit>();
-  /** The running unit change per temperature datapoint. */
-  private readonly temperatureUnitChain = new Map<string, Promise<void>>();
+  /** The running step per temperature datapoint ({@link showTemperatureUnit}). */
+  private readonly temperatureTurns = new Map<string, Promise<unknown>>();
+  /** The running write per object ({@link extendIfChanged}). */
+  private readonly objectTurns = new Map<string, Promise<unknown>>();
   /** Whether `primeReadOnly` read the stored values — from then on a state not in memory has no value yet. */
   private readOnlyPrimed = false;
   /**
@@ -196,7 +198,7 @@ export class StateManager {
    * The tree build currently running, per device prefix — see
    * {@link runDeviceBuild}. An entry leaves the map once its build settled.
    */
-  private readonly buildChain = new Map<string, Promise<void>>();
+  private readonly buildChain = new Map<string, Promise<unknown>>();
   /**
    * Whether a device is one the adapter runs — set by main to the device manager's own answer. A build queued for a
    * device that left the device map in between (deleted on its card, gone from the account) writes nothing: it would
@@ -574,13 +576,40 @@ export class StateManager {
    * Merge into an object only when that changes something (fleet rule, round 61) —
    * every tree build ran through every object again and rewrote it unchanged.
    *
+   * One write per object at a time: behind a state object js-controller reads the state and writes the `def` where
+   * there is no value (8.0.2 `adapter.ts` `_setObjectWithDefaultValue`, `_extendObject`). A second write in between
+   * found none either and wrote the `def` once more, and a value written after it was lost to the first one's
+   * (CI 51832923850). Whoever returns from here finds the object with its `def` in place.
+   *
    * @param id Namespace-less object id
    * @param patch What `extendObject` would merge
    */
   private async extendIfChanged(id: string, patch: ioBroker.PartialObject): Promise<void> {
     // Once the instance is stopping only the stop itself writes, and it writes no object — a build or a start that
     // runs on past the stop would write after the unload callback (fleet suite D4)
-    await this.objectWrites.run(() => extendIfChanged(this.adapter, id, patch), false);
+    await this.inTurn(this.objectTurns, id, () =>
+      this.objectWrites.run(() => extendIfChanged(this.adapter, id, patch), false),
+    );
+  }
+
+  /**
+   * Run a step after every earlier step of the same key has ended, also a failed one; steps of different keys run side
+   * by side. A key leaves the map with its last step.
+   *
+   * @param turns The last step per key
+   * @param key What only one step at a time may work on
+   * @param step The step — it never waits for another one of the same key
+   */
+  private inTurn<T>(turns: Map<string, Promise<unknown>>, key: string, step: () => Promise<T>): Promise<T> {
+    const turn = (turns.get(key) ?? Promise.resolve()).then(step, step);
+    turns.set(key, turn);
+    const leave = (): void => {
+      if (turns.get(key) === turn) {
+        turns.delete(key);
+      }
+    };
+    turn.then(leave, leave);
+    return turn;
   }
 
   /**
@@ -699,17 +728,28 @@ export class StateManager {
    * Bring an existing temperature datapoint to the unit its device is set to (GV-11): the unit, its limits and the
    * value it holds change together, so nobody reads 22 °F for 22 °C. The value keeps its time and its confirmation —
    * a wish nobody confirmed stays unconfirmed (GV-13), and the state-change router ignores the adapter's own write.
-   * One change per datapoint at a time: a device build and an arriving reading both ask for it.
+   *
+   * Everything that writes a temperature runs here, one step per datapoint at a time, and learns the unit when its
+   * turn comes: a reading converted before the change and written after it would stand there as 22 °F.
    *
    * @param id State id (namespace-less)
-   * @param unit The unit to show
+   * @param device The device whose setting names the unit
+   * @param write Writes a value in that unit, once the datapoint carries it
    */
-  showTemperatureUnit(id: string, unit: TemperatureUnit): Promise<void> {
-    const next = (this.temperatureUnitChain.get(id) ?? Promise.resolve())
-      .then(() => this.bringToUnit(id, unit))
-      .catch(e => this.adapter.log.debug(`could not show ${id} in ${unit}: ${errText(e)}`));
-    this.temperatureUnitChain.set(id, next);
-    return next;
+  showTemperatureUnit(
+    id: string,
+    device: Pick<GoveeDevice, "temperatureUnit">,
+    write?: (unit: TemperatureUnit) => Promise<void>,
+  ): Promise<void> {
+    return this.inTurn(this.temperatureTurns, id, async () => {
+      const unit = shownTemperatureUnit(device);
+      try {
+        await this.bringToUnit(id, unit);
+      } catch (e) {
+        this.adapter.log.debug(`could not show ${id} in ${unit}: ${errText(e)}`);
+      }
+      await write?.(unit);
+    });
   }
 
   /**
@@ -761,12 +801,16 @@ export class StateManager {
    */
   async settleMissingTemperature(device: GoveeDevice, willReport: boolean): Promise<void> {
     const prefix = this.devicePrefix(device);
-    if (!willReport) {
-      await this.removeSyntheticStateOnce(prefix, "temperature");
-      return;
-    }
-    await this.ensureSyntheticStateObject(prefix, "temperature", undefined, shownTemperatureUnit(device));
-    await this.writeReadOnly(`${prefix}.sensor.temperature`, null);
+    const id = `${prefix}.sensor.temperature`;
+    // In the datapoint's turn: a reading that comes while it is being removed creates it anew, behind the removal
+    await this.inTurn(this.temperatureTurns, id, async () => {
+      if (!willReport) {
+        await this.removeSyntheticStateOnce(prefix, "temperature");
+        return;
+      }
+      await this.ensureSyntheticStateObject(prefix, "temperature", undefined, shownTemperatureUnit(device));
+      await this.writeReadOnly(id, null);
+    });
   }
 
   /**
@@ -1068,18 +1112,12 @@ export class StateManager {
    * @param build The build itself (info + LAN + cloud states)
    */
   runDeviceBuild(device: GoveeDevice, build: () => Promise<void>): Promise<void> {
-    const key = this.devicePrefix(device);
-    const previous = this.buildChain.get(key) ?? Promise.resolve();
     // Asked when the build's turn comes, not when it is queued: a delete in between is exactly what it must see.
-    const next = previous.catch(() => undefined).then(() => (this.isLiveDevice(device) ? build() : undefined));
-    this.buildChain.set(key, next);
-    const settle = (): void => {
-      if (this.buildChain.get(key) === next) {
-        this.buildChain.delete(key);
+    return this.inTurn(this.buildChain, this.devicePrefix(device), async () => {
+      if (this.isLiveDevice(device)) {
+        await build();
       }
-    };
-    next.then(settle, settle);
-    return next;
+    });
   }
 
   /**

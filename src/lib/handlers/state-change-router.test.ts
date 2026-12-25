@@ -35,6 +35,7 @@ import { GOVEE_CAP_TYPE } from "../govee-constants";
 import { DeviceIdRegistry } from "../device-id";
 import { DeviceRegistry } from "../device-registry";
 import { GroupFanoutHandler } from "../group-fanout";
+import { shownTemperatureUnit, type TemperatureUnit } from "../temperature";
 
 const NS = "govee-smart.0";
 
@@ -142,6 +143,8 @@ function makeRig(
         manualApplied.push({ mode: d.manualMode === true, indices: d.manualSegments });
         return Promise.resolve();
       },
+      showTemperatureUnit: (_id: string, d: GoveeDevice, step: (unit: TemperatureUnit) => Promise<void>) =>
+        step(shownTemperatureUnit(d)),
     } as never,
     snapshotHandler: {
       save: (_d: GoveeDevice, name: string) => Promise.resolve(snapshotCalls.push(`save:${name}`)),
@@ -431,6 +434,7 @@ describe("sendTargetTemperatureCommand", () => {
     const rig = makeRig([dev]);
     expect(await sendTargetTemperatureCommand(rig.adapter, dev, PREFIX, "control.target_temperature", 22)).toEqual({
       ack: 22,
+      unit: "°C",
     });
     expect(rig.capCommands[0].value).toEqual({ temperature: 22, unit: "Celsius" });
   });
@@ -462,6 +466,7 @@ describe("sendTargetTemperatureCommand", () => {
     const rig = makeRig([dev]);
     expect(await sendTargetTemperatureCommand(rig.adapter, dev, PREFIX, "control.target_temperature", 99)).toEqual({
       ack: 30,
+      unit: "°C",
     });
     expect(rig.capCommands[0].value).toEqual({ temperature: 30, unit: "Celsius" });
   });
@@ -481,6 +486,18 @@ describe("sendTargetTemperatureCommand", () => {
     await write(rig, id("control.target_temperature"), 22);
     expect(rig.capCommands).toHaveLength(1);
     expect(rig.acks).toEqual([{ id: id("control.target_temperature"), val: 22 }]);
+  });
+
+  it("confirms in the unit the datapoint carries once the command is out — changed in the app meanwhile (GV-11)", async () => {
+    const dev = heaterDevice("Celsius");
+    const rig = makeRig([dev]);
+    rig.setSendFailure(() => {
+      dev.temperatureUnit = "°F";
+      return null;
+    });
+    await write(rig, id("control.target_temperature"), 22);
+    expect(rig.capCommands[0].value).toEqual({ temperature: 22, unit: "Celsius" });
+    expect(rig.acks).toEqual([{ id: id("control.target_temperature"), val: 71.6 }]);
   });
 });
 

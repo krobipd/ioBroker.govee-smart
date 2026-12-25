@@ -4275,7 +4275,7 @@ describe("temperature datapoints (GV-11)", () => {
     const sm = new StateManager(adapter as never, registry);
     objects.set(TARGET, temperature("°C", { min: 5, max: 30 }));
     states.set(TARGET, stored(22, false));
-    await sm.showTemperatureUnit(TARGET, "°F");
+    await sm.showTemperatureUnit(TARGET, { temperatureUnit: "°F" });
     expect(objects.get(TARGET)).toMatchObject({ common: { unit: "°F", min: 41, max: 86 } });
     expect(states.get(TARGET)).toEqual({ val: 71.6, ack: false, ts: 1_784_648_336_649 });
   });
@@ -4285,8 +4285,11 @@ describe("temperature datapoints (GV-11)", () => {
     const sm = new StateManager(adapter as never, registry);
     objects.set(SENSOR, temperature("°C"));
     states.set(SENSOR, stored(22.2));
-    await Promise.all([sm.showTemperatureUnit(SENSOR, "°F"), sm.showTemperatureUnit(SENSOR, "°F")]);
-    await sm.showTemperatureUnit(SENSOR, "°F");
+    await Promise.all([
+      sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" }),
+      sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" }),
+    ]);
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
     expect(states.get(SENSOR)?.val).toBe(72);
     expect(calls.filter(c => c.method === "setState")).toHaveLength(1);
     expect(calls.filter(c => c.method === "extendObject")).toHaveLength(1);
@@ -4302,19 +4305,19 @@ describe("temperature datapoints (GV-11)", () => {
     await sm.primeReadOnly();
     const reads = vi.fn(adapter.getStateAsync as (id: string) => Promise<ioBroker.State | null>);
     adapter.getStateAsync = reads;
-    await sm.showTemperatureUnit(SENSOR, "°F");
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
     expect(states.get(SENSOR)).toEqual({ val: 86.9, ack: true, ts: 1_784_648_336_649 });
     expect(reads).not.toHaveBeenCalled();
     expect(sm.holdsReadOnly(SENSOR, 86.9)).toBe(true);
     // a reading written since then counts, with its own time
     await sm.writeNoted(SENSOR, 68, () => Promise.resolve(), 1_784_648_400_000);
-    await sm.showTemperatureUnit(SENSOR, "°C");
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°C" });
     expect(states.get(SENSOR)).toEqual({ val: 20, ack: true, ts: 1_784_648_400_000 });
     expect(reads).not.toHaveBeenCalled();
     // the target temperature is the user's too: its value and an unconfirmed wish come from the database
     objects.set(TARGET, temperature("°C"));
     states.set(TARGET, stored(22, false));
-    await sm.showTemperatureUnit(TARGET, "°F");
+    await sm.showTemperatureUnit(TARGET, { temperatureUnit: "°F" });
     expect(states.get(TARGET)).toMatchObject({ val: 71.6, ack: false });
     expect(calls.filter(c => c.method === "setState")).toHaveLength(3);
   });
@@ -4328,7 +4331,7 @@ describe("temperature datapoints (GV-11)", () => {
     await sm.primeReadOnly();
     const setState = adapter.setState;
     adapter.setState = () => Promise.reject(new Error("DB closed"));
-    await sm.showTemperatureUnit(SENSOR, "°F");
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
     adapter.setState = setState;
     await sm.writeReadOnly(SENSOR, 86.9);
     expect(states.get(SENSOR)?.val).toBe(86.9);
@@ -4339,10 +4342,10 @@ describe("temperature datapoints (GV-11)", () => {
     const sm = new StateManager(adapter as never, registry);
     objects.set(SENSOR, temperature("°C"));
     states.set(SENSOR, stored(null));
-    await sm.showTemperatureUnit(SENSOR, "°F");
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
     expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°F" } });
     expect(states.get(SENSOR)?.val).toBeNull();
-    await sm.showTemperatureUnit(TARGET, "°F");
+    await sm.showTemperatureUnit(TARGET, { temperatureUnit: "°F" });
     expect(objects.has(TARGET)).toBe(false);
   });
 
@@ -4361,6 +4364,28 @@ describe("temperature datapoints (GV-11)", () => {
     second.objects.set(SENSOR, temperature("°C"));
     await plain.settleMissingTemperature(createTestDevice(), false);
     expect(second.objects.has(SENSOR)).toBe(false);
+  });
+
+  it("a reading that comes while the datapoint is being removed gets a new one, never a deleted one", async () => {
+    const { adapter, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    const device = createTestDevice();
+    objects.set(SENSOR, temperature("°C"));
+    const remove = adapter.delObjectAsync as (id: string, options?: unknown) => Promise<void>;
+    let reading: Promise<void> | undefined;
+    adapter.delObjectAsync = async (id: string, options?: unknown): Promise<void> => {
+      reading ??= sm.showTemperatureUnit(SENSOR, device, async unit => {
+        await sm.ensureSyntheticStateObject("devices.h6160-0011", "temperature", "sensor", unit);
+        await sm.writeReadOnly(SENSOR, 21.5);
+      });
+      await new Promise(resolve => setImmediate(resolve)); // the reading would be done by now
+      await remove(id, options);
+    };
+    await sm.settleMissingTemperature(device, false);
+    expect(reading).toBeDefined();
+    await reading;
+    expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°C" } });
+    expect(states.get(SENSOR)?.val).toBe(21.5);
   });
 
   it("a device that will report its temperature gets the empty datapoint, new or left by an earlier version", async () => {

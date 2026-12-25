@@ -5,7 +5,7 @@ import type { DeviceRegistry } from "../device-registry";
 import { GOVEE_DEVICE_TYPE, isAppGroup } from "../govee-constants";
 import type { LocalSnapshotStore } from "../local-snapshots";
 import type { StateManager } from "../state-manager";
-import { carriesTemperature, shownTemperatureUnit } from "../temperature";
+import { carriesTemperature } from "../temperature";
 import { resolveSegmentCount, type MqttSegmentData } from "../device-manager/lookups";
 import {
   deviceLabel,
@@ -229,7 +229,7 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
           await sm.settleMissingTemperature(device, false);
         }
         for (const id of ["sensor.temperature", "control.target_temperature"]) {
-          await sm.showTemperatureUnit(`${prefix}.${id}`, shownTemperatureUnit(device));
+          await sm.showTemperatureUnit(`${prefix}.${id}`, device);
         }
       }
       // The device manager settles the count (and stores it on the device); the

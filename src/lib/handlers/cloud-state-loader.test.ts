@@ -19,6 +19,7 @@ import type { CloudStateCapability, GoveeDevice } from "../types";
 import { createTestDevice, mockLog } from "../../../test/test-helpers";
 import { DeviceRegistry } from "../device-registry";
 import { decodeApplianceFrames } from "../appliance-frames";
+import { shownTemperatureUnit } from "../temperature";
 import { buildCapabilitiesFromAppEntry } from "../device-manager/mapping";
 
 interface TestRig {
@@ -66,7 +67,8 @@ function makeRig(devices: GoveeDevice[], deviceRegistry = new DeviceRegistry({ d
         ensured.push(stateId);
         return Promise.resolve();
       },
-      showTemperatureUnit: () => Promise.resolve(),
+      showTemperatureUnit: (_id: string, d: GoveeDevice, write?: (unit: string) => Promise<void>) =>
+        write?.(shownTemperatureUnit(d)) ?? Promise.resolve(),
       holdsReadOnly: (id: string, val: unknown) => writes.filter(w => w.id === id).at(-1)?.val === val,
       removeSyntheticStateOnce: (prefix: string, stateId: string) => {
         removed.push({ prefix, stateId });

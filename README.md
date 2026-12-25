@@ -151,6 +151,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: a sensor reading is written only when its value changes, with the time it was measured
 - New: heaters, kettles, the H5106 and the H5140 report their measured temperature themselves; this needs a Govee account
 - New: the temperature calibration set in the Govee app counts in the measured temperature
+- Fixed: a new sensor datapoint no longer stays at 0 when a second report arrives while the first one creates it
 - New: the datapoints in the object tree carry a description
 - Fixed: the H1741 battery shows the bars of the Govee app as 0, 25, 50, 75 or 100 % instead of the raw byte as a percentage
 - Fixed: lights such as the H6199 and the H605C no longer get a segment they do not have; a tree that has one gets back to the right number
