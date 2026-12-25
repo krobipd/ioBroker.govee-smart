@@ -324,10 +324,9 @@ export async function applyCloudCapabilities(
   // write; this one did not (audit 2026-09-12, F6). Freshness is not carried by
   // `ts` here — `info.online` and `isSensorDataFresh` answer that question.
   //
-  // A reading that carries its measurement time (the account list's
-  // `lastTime`, D9) is written once per MEASUREMENT with that time as `ts` —
-  // an unchanged value from a newer measurement still has to move `ts`, the
-  // same measurement polled again does not.
+  // A reading that carries its measurement time (the account list's `lastTime`) is written with that time as `ts`,
+  // and like every other only when the value changed (fleet rule, round 104). The same measurement polled again is
+  // never written over what a newer reading brought meanwhile.
   const measured = measuredWritesOf(adapter);
   const writes = planned.map(mapped => {
     const statePath = adapter.stateManager!.resolveStatePath(prefix, mapped.stateId, mapped.channel);
@@ -337,6 +336,9 @@ export async function applyCloudCapabilities(
         return Promise.resolve();
       }
       measured.set(statePath, measurement);
+      if (adapter.stateManager!.holdsReadOnly(statePath, mapped.value)) {
+        return Promise.resolve();
+      }
       return adapter
         .setState(statePath, { val: mapped.value, ack: true, ts: mapped.ts })
         .catch(logRejected(adapter.log, `write ${statePath}`));

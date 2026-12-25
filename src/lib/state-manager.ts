@@ -174,7 +174,7 @@ export class StateManager {
    * The value each read-only state of this instance carries, as this run wrote or
    * confirmed it — see {@link writeReadOnly}.
    */
-  private readonly readOnlyValues = new Map<string, ioBroker.StateValue>();
+  private readonly readOnlyValues = new Map<string, { val: ioBroker.StateValue; ts: number }>();
   /** The unit each temperature datapoint carries, once this run looked ({@link showTemperatureUnit}). */
   private readonly temperatureUnits = new Map<string, TemperatureUnit>();
   /** The running unit change per temperature datapoint. */
@@ -623,14 +623,14 @@ export class StateManager {
    */
   private async storeReadOnly(id: string, val: ioBroker.StateValue): Promise<void> {
     if (this.readOnlyValues.has(id) || this.readOnlyPrimed) {
-      if (this.readOnlyValues.has(id) && this.readOnlyValues.get(id) === val) {
+      if (this.holdsReadOnly(id, val)) {
         return;
       }
-      this.readOnlyValues.set(id, val);
+      this.readOnlyValues.set(id, { val, ts: Date.now() });
       await this.adapter.setState(id, { val, ack: true });
       return;
     }
-    this.readOnlyValues.set(id, val);
+    this.readOnlyValues.set(id, { val, ts: Date.now() });
     await this.adapter.setStateChangedAsync(id, { val, ack: true });
   }
 
@@ -646,7 +646,7 @@ export class StateManager {
     const ns = `${this.adapter.namespace}.`;
     for (const [fullId, state] of Object.entries(states)) {
       if (state && fullId.startsWith(ns)) {
-        this.readOnlyValues.set(fullId.slice(ns.length), state.val);
+        this.readOnlyValues.set(fullId.slice(ns.length), { val: state.val, ts: state.ts });
         if (fullId.endsWith(".diag.tier") || fullId.endsWith(".info.tier")) {
           this.tierMoveStates.set(fullId, state);
         }
@@ -707,7 +707,12 @@ export class StateManager {
     }
     const from = temperatureUnitOf(common.unit);
     if (from && from !== unit) {
-      const state = await this.adapter.getStateAsync(id);
+      // A read-only state comes from memory, never one by one (fleet rule, round 77); only the adapter writes it.
+      const known = this.readOnlyValues.get(id);
+      const state =
+        this.readOnlyPrimed && this.isReadOnlyState(id)
+          ? known && { ...known, ack: true }
+          : await this.adapter.getStateAsync(id);
       const limits: Partial<ioBroker.StateCommon> = {};
       for (const key of ["min", "max"] as const) {
         const limit = common[key];
@@ -718,7 +723,7 @@ export class StateManager {
       await this.extendIfChanged(id, { common: { unit, ...limits } });
       if (typeof state?.val === "number" && !this.isUnloading()) {
         const val = shownTemperature(state.val, from, unit);
-        this.noteReadOnlyWrite(id, val);
+        this.noteReadOnlyWrite(id, val, state.ts);
         await this.adapter.setState(id, { val, ack: state.ack, ts: state.ts });
       }
     }
@@ -770,11 +775,22 @@ export class StateManager {
    *
    * @param id State id (namespace-less)
    * @param val The value written
+   * @param ts The time it was written with, now by default
    */
-  noteReadOnlyWrite(id: string, val: ioBroker.StateValue): void {
+  noteReadOnlyWrite(id: string, val: ioBroker.StateValue, ts: number = Date.now()): void {
     if (this.isReadOnlyState(id)) {
-      this.readOnlyValues.set(id, val);
+      this.readOnlyValues.set(id, { val, ts });
     }
+  }
+
+  /**
+   * Whether a read-only state is known to carry this value already — from memory, never a read.
+   *
+   * @param id State id (namespace-less)
+   * @param val The value
+   */
+  holdsReadOnly(id: string, val: ioBroker.StateValue): boolean {
+    return this.readOnlyValues.get(id)?.val === val;
   }
 
   /**
@@ -1457,7 +1473,7 @@ export class StateManager {
           const current =
             !def.write && this.readOnlyPrimed
               ? this.readOnlyValues.has(id)
-                ? { val: this.readOnlyValues.get(id) }
+                ? { val: this.readOnlyValues.get(id)?.val }
                 : null
               : await this.adapter.getStateAsync(id);
           if (this.isUnloading()) {

@@ -66,6 +66,7 @@ function makeRig(devices: GoveeDevice[], deviceRegistry = new DeviceRegistry({ d
         return Promise.resolve();
       },
       showTemperatureUnit: () => Promise.resolve(),
+      holdsReadOnly: (id: string, val: unknown) => writes.filter(w => w.id === id).at(-1)?.val === val,
       removeSyntheticStateOnce: (prefix: string, stateId: string) => {
         removed.push({ prefix, stateId });
         return Promise.resolve();
@@ -487,7 +488,7 @@ describe("a reading of a capability the catalog marks as ignored (quirk ignoredC
   });
 });
 
-describe("an account-list reading carries its own measurement time (audit D9)", () => {
+describe("an account-list reading carries its own measurement time", () => {
   // Issue #18 (v2.15.0 export, 2026-06-08): the H5074's list entry reported
   // tem 2120 / hum 4860 with lastTime 1770838320000 — four months old, written
   // as if measured right now.
@@ -527,7 +528,7 @@ describe("an account-list reading carries its own measurement time (audit D9)", 
     ]);
   });
 
-  it("the same measurement polled again is not written again; a newer one is, even with the same value", async () => {
+  it("only a changed value is written; a newer measurement of the same value is not", async () => {
     const { rig, stamps } = tsRig();
     const dev = h5074();
     await applyCloudCapabilities(rig.adapter, dev, buildCapabilitiesFromAppEntry(entry, 1780950000000));
@@ -536,12 +537,33 @@ describe("an account-list reading carries its own measurement time (audit D9)", 
     expect(stamps.length).toBe(first);
     const newer = { ...entry, lastData: { ...entry.lastData, lastTime: 1780950100000 } };
     await applyCloudCapabilities(rig.adapter, dev, buildCapabilitiesFromAppEntry(newer, 1780950120000));
-    expect(
-      stamps
-        .slice(first)
-        .filter(s => s.id.endsWith(".temperature"))
-        .map(s => s.ts),
-    ).toEqual([1780950100000]);
+    expect(stamps.length).toBe(first);
+    const warmer = { ...entry, lastData: { ...entry.lastData, tem: 2130, lastTime: 1780950110000 } };
+    await applyCloudCapabilities(rig.adapter, dev, buildCapabilitiesFromAppEntry(warmer, 1780950120000));
+    expect(stamps.slice(first).map(s => [s.id.split(".").pop(), s.ts])).toEqual([["temperature", 1780950110000]]);
+  });
+
+  // The H5179 of homebridge-govee #1269: Govee's state answer and the account list name the same 79.1 %.
+  it("a value the state answer already brought is not written a second time", async () => {
+    const { rig, stamps } = tsRig();
+    const dev = h5074();
+    const humidity = { type: "devices.capabilities.property", instance: "sensorHumidity", state: { value: 79.1 } };
+    await applyCloudCapabilities(rig.adapter, dev, [humidity]);
+    const listed = { ...entry, lastData: { online: true, hum: 7910, lastTime: 1784648336649 } };
+    await applyCloudCapabilities(rig.adapter, dev, buildCapabilitiesFromAppEntry(listed, 1784648400000));
+    expect(rig.writes.filter(w => w.id.endsWith(".humidity")).map(w => w.val)).toEqual([79.1]);
+    expect(stamps).toEqual([]);
+  });
+
+  it("the same measurement polled again never replaces a newer reading", async () => {
+    const { rig } = tsRig();
+    const dev = h5074();
+    const caps = buildCapabilitiesFromAppEntry(entry, 1780950000000);
+    await applyCloudCapabilities(rig.adapter, dev, caps);
+    const event = { type: "devices.capabilities.property", instance: "sensorHumidity", state: { value: 50 } };
+    await applyCloudCapabilities(rig.adapter, dev, [event]);
+    await applyCloudCapabilities(rig.adapter, dev, caps);
+    expect(rig.writes.filter(w => w.id.endsWith(".humidity")).map(w => w.val)).toEqual([48.6, 50]);
   });
 
   it("a measurement time in the future is no measurement time — written without one", () => {

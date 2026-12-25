@@ -411,7 +411,8 @@ class GoveeAdapter extends utils.Adapter {
       if (this.unloading) {
         return Promise.resolve();
       }
-      this.stateManager?.noteReadOnlyWrite(id, valueOf(state));
+      const ts = state !== null && typeof state === "object" ? state.ts : undefined;
+      this.stateManager?.noteReadOnlyWrite(id, valueOf(state), ts);
       return this.setState(id, state);
     });
     method("setStateChanged", (id: string, state: ioBroker.SettableState | ioBroker.StateValue) => {

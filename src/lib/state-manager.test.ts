@@ -4180,6 +4180,33 @@ describe("temperature datapoints (GV-11)", () => {
     expect(calls.filter(c => c.method === "extendObject")).toHaveLength(1);
   });
 
+  it("takes the measured value and its time from the start's one read, never from a read of its own", async () => {
+    const { adapter, objects, states, calls } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(SENSOR, temperature("°C"));
+    states.set(SENSOR, stored(30.5));
+    adapter.getStatesAsync = () =>
+      Promise.resolve(Object.fromEntries([...states].map(([id, s]) => [`govee-smart.0.${id}`, s])));
+    await sm.primeReadOnly();
+    const reads = vi.fn(adapter.getStateAsync as (id: string) => Promise<ioBroker.State | null>);
+    adapter.getStateAsync = reads;
+    await sm.showTemperatureUnit(SENSOR, "°F");
+    expect(states.get(SENSOR)).toEqual({ val: 86.9, ack: true, ts: 1_784_648_336_649 });
+    expect(reads).not.toHaveBeenCalled();
+    expect(sm.holdsReadOnly(SENSOR, 86.9)).toBe(true);
+    // a reading written since then counts, with its own time
+    sm.noteReadOnlyWrite(SENSOR, 68, 1_784_648_400_000);
+    await sm.showTemperatureUnit(SENSOR, "°C");
+    expect(states.get(SENSOR)).toEqual({ val: 20, ack: true, ts: 1_784_648_400_000 });
+    expect(reads).not.toHaveBeenCalled();
+    // the target temperature is the user's too: its value and an unconfirmed wish come from the database
+    objects.set(TARGET, temperature("°C"));
+    states.set(TARGET, stored(22, false));
+    await sm.showTemperatureUnit(TARGET, "°F");
+    expect(states.get(TARGET)).toMatchObject({ val: 71.6, ack: false });
+    expect(calls.filter(c => c.method === "setState")).toHaveLength(3);
+  });
+
   it("leaves an empty value empty, and a datapoint that does not exist away", async () => {
     const { adapter, objects, states } = createMockAdapter();
     const sm = new StateManager(adapter as never, registry);
