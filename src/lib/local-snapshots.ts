@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import { listDataFiles, readDataFile, removeDataFile } from "./data-file";
+import { removeObject, type RemovalAdapter } from "./object-removal";
 import { errText } from "./types";
 import type { DeviceIdRegistry } from "./device-id";
 import { treeKey } from "./device-key";
@@ -36,12 +37,10 @@ interface SnapshotFile {
 }
 
 /**
- * Minimal adapter surface used by the snapshot store. Lets unit tests inject
- * a fake without pulling the full ioBroker.Adapter type.
+ * Minimal adapter surface used by the snapshot store — with what the fleet's removal needs, which takes the emptied
+ * root store away. Lets unit tests inject a fake without pulling the full ioBroker.Adapter type.
  */
-export interface LocalSnapshotStoreAdapter {
-  /** Adapter namespace, e.g. `govee-smart.0` */
-  readonly namespace: string;
+export interface LocalSnapshotStoreAdapter extends RemovalAdapter {
   /** Lists the device objects below `<namespace>.devices.` at `init()`. */
   getObjectViewAsync(
     design: "system",
@@ -58,8 +57,6 @@ export interface LocalSnapshotStoreAdapter {
   readFileAsync(meta: string, name: string): Promise<{ file: Buffer | string; mimeType?: string }>;
   /** Removes a carried-over file. */
   delFileAsync(meta: string, name: string): Promise<void>;
-  /** Removes the root store's meta object once it is empty. */
-  delObjectAsync(id: string): Promise<unknown>;
 }
 
 /** Sorts after every id that shares the prefix (see `state-manager.ts`). */
@@ -302,7 +299,7 @@ export class LocalSnapshotStore {
         this.log.debug(`Could not remove ${entry.file} from the old snapshot store: ${errText(e)}`);
       });
     }
-    await this.adapter.delObjectAsync(LEGACY_ROOT_STORE).catch(e => {
+    await removeObject(this.adapter, LEGACY_ROOT_STORE).catch(e => {
       this.log.debug(`Could not remove the old snapshot store: ${errText(e)}`);
     });
     if (moved > 0 || dropped > 0) {

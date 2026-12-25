@@ -33,6 +33,17 @@ function createMockAdapter(namespace = "govee-smart.0"): {
     extendCalls,
     adapter: {
       namespace,
+      config: {},
+      log: mockLog,
+      getObjectListAsync({ startkey, endkey }) {
+        const rows = [...objects]
+          .map(([id, value]) => ({ id: `${namespace}.${id}`, value: structuredClone(value) }))
+          .filter(({ id }) => id >= startkey && id <= endkey);
+        return Promise.resolve({ rows });
+      },
+      sendToAsync: () => Promise.resolve(undefined),
+      setTimeout: () => undefined,
+      clearTimeout: () => {},
       getObjectViewAsync(_design, type, params) {
         const prefix = rel(params.startkey);
         const rows: Array<{ id: string; value: StoredObject }> = [];

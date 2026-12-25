@@ -5,6 +5,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
+import { FakeAdapter } from "../lib/adapter-fake";
 import { LocalSnapshotStore, type LocalSnapshot, type LocalSnapshotStoreAdapter } from "../lib/local-snapshots";
 
 const log: ioBroker.Logger = {
@@ -21,27 +22,37 @@ interface Recorded {
   deleted: string[];
 }
 
+/** The fleet's stand-in, which notes every object the store writes and deletes. */
+class RecordingAdapter extends FakeAdapter {
+  public readonly rec: Recorded = { extended: [], deleted: [] };
+
+  public override extendObject(id: string, obj: { native: Record<string, unknown> }): Promise<{ id: string }> {
+    this.rec.extended.push({ id, native: obj.native });
+    return super.extendObject(id, obj);
+  }
+
+  public override delObjectAsync(id: string, options?: { recursive?: boolean }): Promise<void> {
+    this.rec.deleted.push(id);
+    return super.delObjectAsync(id, options);
+  }
+}
+
 function store(withLegacyRoot: boolean): { store: LocalSnapshotStore; rec: Recorded } {
-  const rec: Recorded = { extended: [], deleted: [] };
-  const adapter: LocalSnapshotStoreAdapter = {
+  const adapter = new RecordingAdapter({
     namespace: "govee-smart.0",
-    getObjectViewAsync: () =>
-      Promise.resolve({ rows: [{ id: "govee-smart.0.devices.h6172-0006", value: { native: {} } }] }),
-    getObjectAsync: (id: string) =>
-      Promise.resolve(id === "snapshots" ? (withLegacyRoot ? { type: "meta" } : null) : { type: "device" }),
-    extendObject: (id, obj) => {
-      rec.extended.push({ id, native: obj.native });
-      return Promise.resolve();
+    objects: {
+      "govee-smart.0.devices.h6172-0006": { type: "device", common: { name: "Strip" }, native: {} },
+      ...(withLegacyRoot
+        ? { "govee-smart.0.snapshots": { type: "meta", common: { name: "Snapshots", type: "meta.user" }, native: {} } }
+        : {}),
     },
-    readDirAsync: () => Promise.resolve([]),
-    readFileAsync: () => Promise.reject(new Error("no file")),
-    delFileAsync: () => Promise.resolve(),
-    delObjectAsync: (id: string) => {
-      rec.deleted.push(id);
-      return Promise.resolve();
-    },
+  });
+  return {
+    store: new LocalSnapshotStore(adapter as unknown as LocalSnapshotStoreAdapter, log, {
+      idFor: () => "h6172-0006",
+    }),
+    rec: adapter.rec,
   };
-  return { store: new LocalSnapshotStore(adapter, log, { idFor: () => "h6172-0006" }), rec };
 }
 
 const snapshot: LocalSnapshot = {
