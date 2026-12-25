@@ -867,6 +867,8 @@ class GoveeAdapter extends utils.Adapter {
     this.deviceManager!.onMqttSegmentUpdate = (device, segments) =>
       deviceEvents.onMqttSegmentEcho(this.handlerHost, device, segments);
     this.deviceManager!.onProjectorReport = device => deviceEvents.onProjectorReport(this.handlerHost, device);
+    this.deviceManager!.onMusicReport = (device, report) =>
+      deviceEvents.onMusicReport(this.handlerHost, device, report);
     this.deviceManager!.onTemperatureMissing = (device, willReport) =>
       deviceEvents.onTemperatureMissing(this.handlerHost, device, willReport);
 

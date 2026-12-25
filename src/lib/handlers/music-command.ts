@@ -6,7 +6,9 @@ import type { DeviceManager } from "../device-manager";
 import type { DeviceRegistry } from "../device-registry";
 import { GOVEE_CAP_TYPE } from "../govee-constants";
 import type { GoveeLanClient } from "../govee-lan-client";
+import { musicSensitivityByte } from "../ble-frame";
 import { localMusicEffect } from "../music-codes";
+import { API_STATUS_AFTER_COMMAND_MS } from "../timing-constants";
 import type { GoveeDevice } from "../types";
 import { hexToRgb } from "../color";
 
@@ -26,6 +28,14 @@ export interface MusicCommandAdapter {
   getStateAsync(id: string): Promise<ioBroker.State | null | undefined>;
 }
 
+/** What a music command sent. */
+export interface MusicSent {
+  /** The sensitivity as it went out — the LAN frame carries at most 99. */
+  sensitivity: number;
+  /** The music datapoints a report of the light can name for this effect (`decodeMusicReport`). */
+  reportable: readonly string[];
+}
+
 /**
  * Build and send the music command from the written datapoint and its two siblings.
  *
@@ -34,7 +44,7 @@ export interface MusicCommandAdapter {
  * @param prefix The device's state-tree prefix
  * @param changedSuffix Which music datapoint the user wrote
  * @param newValue The written value
- * @returns true when a command went out (the caller acks the state)
+ * @returns What went out (the caller confirms the state), or null when nothing did
  */
 export async function sendMusicCommand(
   adapter: MusicCommandAdapter,
@@ -42,7 +52,7 @@ export async function sendMusicCommand(
   prefix: string,
   changedSuffix: string,
   newValue: ioBroker.StateValue,
-): Promise<boolean> {
+): Promise<MusicSent | null> {
   const musicBase = `${adapter.namespace}.${prefix}.music`;
 
   const modeState = await adapter.getStateAsync(`${musicBase}.music_mode`);
@@ -64,7 +74,7 @@ export async function sendMusicCommand(
   // 2026-08-22 test audit). It stays because it names the intent.
   if (!Number.isFinite(selectedIndex) || selectedIndex <= 0) {
     adapter.log.debug("Music mode not selected, skipping command");
-    return false;
+    return null;
   }
 
   // Resolve the dropdown index to the device's actual mode value through the
@@ -76,14 +86,18 @@ export async function sendMusicCommand(
   const musicMode = chosen ? Number(chosen.value) : NaN;
   if (!Number.isFinite(musicMode)) {
     adapter.log.debug(`Music mode index ${selectedIndex} has no matching numeric option, skipping command`);
-    return false;
+    return null;
   }
 
+  const effect = localMusicEffect(
+    options.map(o => o.name),
+    chosen.name,
+  );
+  const reportable = effect
+    ? ["music.music_mode", "music.music_sensitivity", ...(effect.colorLead ? ["music.music_auto_color"] : [])]
+    : [];
+
   if (device.lanIp && adapter.lanClient) {
-    const effect = localMusicEffect(
-      options.map(o => o.name),
-      chosen.name,
-    );
     const quirks = effect && adapter.deviceRegistry.getQuirks(device.sku);
     if (effect && !quirks?.brokenLanFrames && quirks?.transportOverrides?.music !== "cloud") {
       // Auto colour switched off = the light's own colour. Only a frame with a colour field says that; the others go
@@ -96,7 +110,10 @@ export async function sendMusicCommand(
       const color = colorState?.val && typeof colorState.val === "string" ? hexToRgb(colorState.val) : undefined;
       if (!ownColor || color) {
         adapter.lanClient.setMusicMode(device.lanIp, effect, sensitivity, color);
-        return true;
+        if (device.iotTopic) {
+          adapter.deviceManager?.askAfterMusic(device);
+        }
+        return { sensitivity: musicSensitivityByte(sensitivity), reportable };
       }
     }
   }
@@ -108,5 +125,8 @@ export async function sendMusicCommand(
   };
 
   await adapter.deviceManager!.sendCapabilityCommand(device, GOVEE_CAP_TYPE.MUSIC_SETTING, "musicMode", structValue);
-  return true;
+  if (effect && device.iotTopic) {
+    adapter.deviceManager!.askAfterMusic(device, API_STATUS_AFTER_COMMAND_MS);
+  }
+  return { sensitivity, reportable };
 }

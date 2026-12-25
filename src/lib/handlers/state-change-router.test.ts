@@ -50,6 +50,7 @@ interface Rig {
   loadCloudStatesCalls: number[];
   manualApplied: Array<{ mode: boolean; indices?: number[] }>;
   persisted: GoveeDevice[];
+  asked: Array<[string, number | undefined]>;
   lanMusic: Array<{ ip: string; code: number; sensitivity: number; color?: { r: number; g: number; b: number } }>;
   objects: Map<string, unknown>;
   states: Map<string, ioBroker.StateValue>;
@@ -79,6 +80,7 @@ function makeRig(
     color?: { r: number; g: number; b: number };
   }> = [];
   const syncCalls: number[] = [];
+  const asked: Array<[string, number | undefined]> = [];
   const objects = new Map<string, unknown>();
   const states = new Map<string, ioBroker.StateValue>();
   let sendFailure: () => Error | null = () => null;
@@ -128,6 +130,7 @@ function makeRig(
       persistDeviceToCache: (device: GoveeDevice) => {
         persisted.push(device);
       },
+      askAfterMusic: (device: GoveeDevice, after?: number) => asked.push([device.deviceId, after]),
       syncSegmentCount: (device: GoveeDevice) => device.segmentCount ?? 0,
       generateDiagnostics: (d: GoveeDevice) => ({ adapter: "iobroker.govee-smart", sku: d.sku }),
     } as never,
@@ -200,6 +203,7 @@ function makeRig(
     manualApplied,
     persisted,
     lanMusic,
+    asked,
     objects,
     states,
     syncCalls,
@@ -912,7 +916,7 @@ describe("sendMusicCommand", () => {
     const rig = makeRig([lanDev]);
     rig.states.set(id("music.music_mode"), 8); // Fountain
     rig.states.set(id("control.color_rgb"), "#ff8000");
-    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_auto_color", false)).toBe(true);
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_auto_color", false)).not.toBeNull();
     expect(rig.lanMusic).toHaveLength(0);
     expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 8, sensitivity: 100, autoColor: 0 }]);
   });
@@ -956,7 +960,7 @@ describe("sendMusicCommand", () => {
       },
     });
     rig.states.set(id("music.music_auto_color"), true);
-    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).toBe(true);
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).not.toBeNull();
     expect(rig.lanMusic).toHaveLength(0);
     expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 2, sensitivity: 100, autoColor: 1 }]);
   });
@@ -969,7 +973,7 @@ describe("sendMusicCommand", () => {
       },
     });
     rig.states.set(id("music.music_auto_color"), true);
-    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).toBe(true);
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).not.toBeNull();
     expect(rig.lanMusic).toHaveLength(0);
     expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 2, sensitivity: 100, autoColor: 1 }]);
   });
@@ -978,7 +982,7 @@ describe("sendMusicCommand", () => {
     const lanDev = musicDevice([1, 2, 3]);
     const rig = makeRig([lanDev]);
     rig.states.set(id("music.music_auto_color"), true);
-    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).toBe(true);
+    expect(await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 2)).not.toBeNull();
     expect(rig.lanMusic).toHaveLength(0);
     expect(rig.capCommands.map(c => c.value)).toEqual([{ musicMode: 2, sensitivity: 100, autoColor: 1 }]);
   });
@@ -1049,6 +1053,37 @@ describe("sendMusicCommand", () => {
 });
 
 describe("onStateChange — music routing branch", () => {
+  it("LAN: a sensitivity of 100 is confirmed as the 99 that went out, over the API as written", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
+    const cloudDev = musicDeviceNamed(STRIP_MODES, { lanIp: undefined });
+    for (const [dev, confirmed] of [
+      [lanDev, 99],
+      [cloudDev, 100],
+    ] as const) {
+      const rig = makeRig([dev]);
+      rig.states.set(id("music.music_mode"), "2"); // Rhythm
+      rig.states.set(id("music.music_auto_color"), true);
+      await write(rig, id("music.music_sensitivity"), 100);
+      expect(rig.acks).toContainEqual({ id: id("music.music_sensitivity"), val: confirmed });
+    }
+  });
+
+  it("the light is asked for its status after a music command — later after one over the API, never without a topic", async () => {
+    const run = async (extra: Partial<GoveeDevice>, modes = STRIP_MODES): Promise<unknown[]> => {
+      const dev = musicDeviceNamed(modes, extra);
+      const rig = makeRig([dev]);
+      rig.states.set(id("music.music_auto_color"), true);
+      await write(rig, id("music.music_mode"), 2);
+      expect(rig.lanMusic.length + rig.capCommands.length).toBe(1);
+      return rig.asked.map(([, after]) => after);
+    };
+    expect(await run({ iotTopic: "GD/strip" })).toEqual([undefined]);
+    expect(await run({ iotTopic: "GD/strip", lanIp: undefined })).toEqual([5000]);
+    expect(await run({})).toEqual([]);
+    // no report can name a mode whose code nobody knows, so there is nothing to ask for
+    expect(await run({ iotTopic: "GD/strip" }, STRIP_MODES.slice(0, 4))).toEqual([]);
+  });
+
   it("music_mode write sends the music command, acks, and resets the OTHER mode dropdowns", async () => {
     const rig = makeRig([musicDeviceNamed(STRIP_MODES)]);
     rig.states.set(id("scenes.light_scene"), "2"); // active scene to be reset
@@ -1366,7 +1401,8 @@ describe("group music end to end — fan-out plus the real music sender (audit M
       stateToCommand: suffix => (suffix === "music.music_mode" ? "music" : undefined),
       awaitsReport: () => false,
       getObject: () => Promise.resolve({ common: { states: { 0: "---", 1: "Separation" } } } as never),
-      sendMusicCommand: (device, prefix, suffix, value) => sendMusicCommand(rig.adapter, device, prefix, suffix, value),
+      sendMusicCommand: async (device, prefix, suffix, value) =>
+        (await sendMusicCommand(rig.adapter, device, prefix, suffix, value)) !== null,
     });
     expect(await handler.fanOut(group, "music.music_mode", "1")).toBe(true);
     expect(rig.capCommands.map(c => [c.device, (c.value as { musicMode: number }).musicMode])).toEqual([

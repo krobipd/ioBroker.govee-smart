@@ -71,7 +71,7 @@ export function buildGroupFanoutHost(adapter: GroupFanoutHandlerAdapter): GroupF
     devicePrefix: device => adapter.stateManager?.devicePrefix(device) ?? "",
     stateToCommand: suffix => stateToCommand(suffix) ?? undefined,
     getObject: id => adapter.getObjectAsync(id) as Promise<ioBroker.Object | null | undefined>,
-    sendMusicCommand: (device, devicePrefix, stateSuffix, value) =>
-      sendMusicCommand(adapter, device, devicePrefix, stateSuffix, value),
+    sendMusicCommand: async (device, devicePrefix, stateSuffix, value) =>
+      (await sendMusicCommand(adapter, device, devicePrefix, stateSuffix, value)) !== null,
   };
 }

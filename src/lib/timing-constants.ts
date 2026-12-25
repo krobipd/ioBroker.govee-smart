@@ -251,6 +251,12 @@ export const LAN_STATUS_REFRESH_MS = 60_000;
 export const LAN_STATUS_AFTER_COMMAND_MS = 2_000;
 
 /**
+ * The same question after a command over the API, which reaches the device later: 3.2 s from Govee's stamp to the
+ * device's echo were recorded (H70B3, 2026-12-16).
+ */
+export const API_STATUS_AFTER_COMMAND_MS = 5_000;
+
+/**
  * How long the diagnostics report waits for the device's answer to its status request (krobi 2026-10-06, E1) —
  * measured answers came within a second (H61D5, 903 ms); the card's own wait is minutes.
  */

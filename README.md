@@ -122,6 +122,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Improved: the adapter settings page loads about 8 MB less and opens faster
 - Fixed: scenes that showed the wrong animation over LAN, such as Halloween and Sweet on the H612F, run like in the Govee app
 - Fixed: a music mode chosen over LAN starts the chosen effect, now also with its sensitivity and colour
+- New: with a Govee account a light's music mode, sensitivity and automatic colour follow the light's own report, also after a change in the Govee app
 - Fixed: a mode chosen right after a colour or another mode stays selected instead of jumping back to ---
 - Fixed: a light whose scene list Govee refused with too many requests at the start gets its scenes in the same run
 - Fixed: the refresh button of a light is confirmed only when Govee sent its scene list

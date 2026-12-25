@@ -16,7 +16,9 @@ import {
   type GoveeDevice,
 } from "../types";
 import { rgbIntToHex, rgbToHex } from "../color";
+import { musicReportValues, type MusicReport } from "../music-report";
 import { projectorValues } from "../projector";
+import { LAN_STATUS_AFTER_COMMAND_MS } from "../timing-constants";
 import * as connectionState from "./connection-state";
 import { reapStaleDevices } from "./device-reaper";
 import * as groupFanoutHandler from "./group-fanout-handler";
@@ -428,5 +430,45 @@ export function onProjectorReport(adapter: DeviceEventsAdapter, device: GoveeDev
         adapter.setStateChanged(`${prefix}.${id}`, { val, ack: true }).catch(logFailure),
       ),
     );
+  }).catch(logFailure);
+}
+
+/**
+ * A light named its music mode — mirror it into the channel `music`, behind a running build of the device. The mode is
+ * left alone where the report cannot mean a running one: the light is off, or the mode ended a moment ago and the
+ * packet is older than that. A mode started elsewhere (Govee app) ends the other mode selections like one chosen here
+ * (K17); a selection of the last moment is newer than the packet and stays.
+ *
+ * @param adapter Adapter surface
+ * @param device The light that reported
+ * @param report What it reported
+ */
+export function onMusicReport(
+  adapter: DeviceEventsAdapter & dropdownReset.GroupStateHelpersAdapter,
+  device: GoveeDevice,
+  report: MusicReport,
+): void {
+  const sm = adapter.stateManager;
+  if (!sm || !device.channels.cloud) {
+    return;
+  }
+  const logFailure = logRejected(adapter.log, "best-effort write");
+  sm.runDeviceBuild(device, async () => {
+    const prefix = sm.devicePrefix(device);
+    const { "music.music_mode": mode, ...settings } = musicReportValues(report);
+    for (const [id, val] of Object.entries(settings)) {
+      await adapter.setStateChanged(`${prefix}.${id}`, { val, ack: true });
+    }
+    const modeId = `${prefix}.music.music_mode`;
+    const shown = await adapter.getStateAsync(`${adapter.namespace}.${modeId}`);
+    const justBefore = Date.now() - LAN_STATUS_AFTER_COMMAND_MS;
+    const none = !shown?.val || String(shown.val) === "0";
+    if (none && (!report.lit || (shown?.lc ?? 0) > justBefore)) {
+      return;
+    }
+    await adapter.setStateChanged(modeId, { val: mode, ack: true });
+    if (String(shown?.val) !== mode) {
+      await dropdownReset.resetRelatedDropdowns(adapter, prefix, "music", justBefore);
+    }
   }).catch(logFailure);
 }

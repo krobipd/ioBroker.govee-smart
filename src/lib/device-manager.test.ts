@@ -1744,6 +1744,44 @@ describe("DeviceManager", () => {
       expect(reported).toEqual(["H7073", "H7073"]);
     });
 
+    it("a light that names its music mode teaches the datapoints it carries; before the tree stands the newest report waits", () => {
+      const dm2 = new DeviceManager(mockLog, mockTimers, pushRegistry(), new DeviceIdRegistry());
+      dm2.handleLanDiscovery({ ip: "192.168.1.97", device: "AABBCCDDEEFF0097", sku: "H70B1" });
+      const dev = dm2.getDevices()[0];
+      const names = ["MeteorShower", "Crossing", "DreamColor", "FloatingMist", "Spectrum", "FallingSand"];
+      dev.capabilities = [
+        {
+          type: "devices.capabilities.music_setting",
+          instance: "musicMode",
+          parameters: {
+            dataType: "STRUCT",
+            fields: [
+              { fieldName: "musicMode", options: names.map((name, i) => ({ name, value: i + 1 })) },
+              { fieldName: "sensitivity", range: { min: 0, max: 100, precision: 1 } },
+              { fieldName: "autoColor" },
+            ],
+          },
+        } as never,
+      ];
+      const reported: unknown[] = [];
+      dm2.onMusicReport = (d, report) => reported.push([d.sku, report]);
+      const push = (command: string[], onOff = 1): void =>
+        dm2.handleMqttStatus({ sku: "H70B1", device: dev.deviceId, cmd: "status", state: { onOff }, op: { command } });
+      push(["qgUVAQAAAAAAAAAAAAAAAAAAALs="]); // colour mode
+      expect(dev.pushReports).toEqual(["control.power"]);
+      push(["qgUTZmMAAP8AAAAAAAAAAAAAAEY="], 0);
+      push(["qgUTZmMAAP8AAAAAAAAAAAAAAEY="]);
+      // Dream Color has no colour field, so this light never confirms the colour choice
+      expect(dev.pushReports).toEqual(["control.power", "music.music_mode", "music.music_sensitivity"]);
+      expect(reported).toEqual([]);
+
+      const lit = ["H70B1", { mode: "3", sensitivity: 99, lit: true }];
+      dm2.releaseHeldPushes();
+      expect(reported).toEqual([lit]);
+      push(["qgUTZmMAAP8AAAAAAAAAAAAAAEY="], 0);
+      expect(reported).toEqual([lit, ["H70B1", { mode: "3", sensitivity: 99, lit: false }]]);
+    });
+
     it("a push that arrives before the state tree exists is held — and applied once the tree is released, newest packet only", () => {
       // Same device as above, but the adapter has not finished its state
       // creation yet (stateTreeReady is false — the default). Applying the
@@ -6713,6 +6751,16 @@ describe("askStatus and the broker read-back — asking a device over the accoun
       },
     };
   }
+
+  it("a music command is followed by one status request, however many came before it", () => {
+    const b = bench();
+    b.dm.askAfterMusic(b.device);
+    b.dm.askAfterMusic(b.device, 5000);
+    expect(b.asked).toEqual([]);
+    expect(b.cleared).toEqual([1]);
+    b.fire(1);
+    expect(b.asked).toEqual([{ id: b.device.deviceId, version: 2 }]);
+  });
 
   it("returns as soon as the device answers, says after how long, and drops its own wait", async () => {
     const b = bench();

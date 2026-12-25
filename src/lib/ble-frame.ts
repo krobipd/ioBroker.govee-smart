@@ -270,6 +270,15 @@ export function buildPartSwitchPacket(part: number, on: boolean): string {
 }
 
 /**
+ * The sensitivity byte of the music frame: the app's range is 0–99, so 100 goes out as 99.
+ *
+ * @param sensitivity The value asked for
+ */
+export function musicSensitivityByte(sensitivity: number): number {
+  return Math.min(99, clampByte0_100(sensitivity));
+}
+
+/**
  * Build a Base64-encoded BLE packet for music mode via ptReal
  * (`33 05 <sub-mode> <effect code> <sensitivity> [<lead> 01 R G B]`). Without a
  * colour the effect picks its own; the zeros of the padding say so.
@@ -286,7 +295,7 @@ export function buildMusicModePacket(
   sensitivity: number,
   color?: { r: number; g: number; b: number },
 ): string {
-  const data = [0x33, 0x05, effect.subMode, effect.code, Math.min(99, clampByte0_100(sensitivity))];
+  const data = [0x33, 0x05, effect.subMode, effect.code, musicSensitivityByte(sensitivity)];
   if (color && effect.colorLead) {
     data.push(...effect.colorLead, 0x01, clampByte(color.r), clampByte(color.g), clampByte(color.b));
   }

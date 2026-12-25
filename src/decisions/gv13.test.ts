@@ -14,7 +14,7 @@ vi.mock("@iobroker/adapter-core", () => ({
 }));
 
 import { onStateChange } from "../lib/handlers/state-change-router";
-import { onDeviceStateUpdate } from "../lib/handlers/device-events";
+import { onDeviceStateUpdate, onMusicReport } from "../lib/handlers/device-events";
 import { DeviceManager } from "../lib/device-manager";
 import { cachedToGoveeDevice, goveeDeviceToCached } from "../lib/device-manager/cache";
 import { DeviceIdRegistry } from "../lib/device-id";
@@ -87,6 +87,7 @@ const PURIFIER = (pushReports?: string[]): GoveeDevice =>
  * @param opts.failing whether the send fails
  * @param opts.native the datapoint's native (capability of a generic write)
  * @param opts.common extra common of the datapoint (a dropdown's states)
+ * @param opts.states the other datapoints of the device, by their id below it
  */
 async function write(
   dev: GoveeDevice,
@@ -98,6 +99,7 @@ async function write(
     failing?: boolean;
     native?: Record<string, string>;
     common?: Record<string, unknown>;
+    states?: Record<string, ioBroker.StateValue>;
   } = {},
 ): Promise<{ acked: Map<string, unknown>; sent: number; writes: string[] }> {
   const acked = new Map<string, unknown>();
@@ -117,7 +119,9 @@ async function write(
       sendCommand: send,
       sendCapabilityCommand: send,
       transportUsed: () => undefined,
+      askAfterMusic: () => {},
     },
+    deviceRegistry: new DeviceRegistry({ data: { devices: {} } }),
     stateManager: { devicePrefix: () => "devices.dev" },
     groupFanout: null,
     snapshotHandler: null,
@@ -125,10 +129,16 @@ async function write(
       isListening: () => opts.lanListening ?? true,
       setMusicMode: () => {
         sent++;
+        if (opts.failing) {
+          throw new Error("socket closed");
+        }
       },
     },
     mqttClient: { connected: opts.brokerConnected ?? false },
-    getStateAsync: () => Promise.resolve(null),
+    getStateAsync: (id: string) => {
+      const val = opts.states?.[id.replace("govee-smart.0.devices.dev.", "")];
+      return Promise.resolve(val === undefined ? null : ({ val, ack: true } as ioBroker.State));
+    },
     getObjectAsync: () =>
       Promise.resolve(structuredClone({ common: { type: "mixed", ...opts.common }, native: opts.native ?? {} })),
     setState: (id: string, state: { val: unknown; ack?: boolean }) => {
@@ -242,6 +252,144 @@ describe("GV-13 a device report confirms where there is one; elsewhere the clean
     );
     expect(music.sent).toBe(1);
     expect(music.acked.get("music.music_mode")).toBe("1");
+  });
+
+  describe("the music sensitivity and the auto colour of a light", () => {
+    const SENSITIVITY = "music.music_sensitivity";
+    const AUTO_COLOR = "music.music_auto_color";
+    const MODES = [
+      "Energic",
+      "Rhythm",
+      "Spectrum",
+      "Rolling",
+      "Separation",
+      "Hopping",
+      "PianoKeys",
+      "Fountain",
+      "DayandNight",
+      "Sprouting",
+      "Shiny",
+    ];
+    const ROLLING = { states: { "music.music_mode": "4", [AUTO_COLOR]: true } };
+    const SEPARATION = { states: { "music.music_mode": "5", [AUTO_COLOR]: true } };
+    const musicLight = (extra: Partial<GoveeDevice> = {}): GoveeDevice =>
+      device({
+        lanIp: "192.168.1.13",
+        lastLanReplyAt: Date.now(),
+        capabilities: [
+          {
+            type: "devices.capabilities.music_setting",
+            instance: "musicMode",
+            parameters: {
+              dataType: "STRUCT",
+              fields: [
+                {
+                  fieldName: "musicMode",
+                  dataType: "ENUM",
+                  options: MODES.map((name, i) => ({ name, value: i + 1 })),
+                },
+                { fieldName: "sensitivity", dataType: "INTEGER", range: { min: 0, max: 100, precision: 1 } },
+                { fieldName: "autoColor", dataType: "ENUM", options: [] },
+              ],
+            },
+          } as never,
+        ],
+        ...extra,
+      });
+    /** A light with a Govee account whose status packet has named Rolling with a colour of its own (H6199 recording). */
+    const taught = (): GoveeDevice => {
+      const dm = new DeviceManager(
+        log,
+        {
+          setInterval: () => undefined,
+          clearInterval: () => undefined,
+          clearTimeout: () => undefined,
+          setTimeout: () => undefined,
+          delay: () => Promise.resolve(),
+        },
+        new DeviceRegistry({ data: { devices: {} } }),
+        new DeviceIdRegistry(),
+      );
+      const light = musicLight({ iotTopic: "GD/desk" });
+      (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", light);
+      const rolling = Buffer.from("aa051306630001a06020000000000000000000", "hex");
+      const command = Buffer.concat([rolling, Buffer.from([rolling.reduce((x, b) => x ^ b, 0)])]).toString("base64");
+      dm.handleMqttStatus({
+        sku: light.sku,
+        device: light.deviceId,
+        cmd: "status",
+        state: { onOff: 1 },
+        op: { command: [command] },
+      });
+      return light;
+    };
+
+    it("without a report both are confirmed by the clean send, the sensitivity as it went out", async () => {
+      for (const [suffix, val, confirmed] of [
+        [SENSITIVITY, 40, 40],
+        [SENSITIVITY, 100, 99],
+        [AUTO_COLOR, true, true],
+      ] as const) {
+        const { acked, sent } = await write(musicLight(), suffix, val, ROLLING);
+        expect(sent, suffix).toBe(1);
+        expect(acked.get(suffix), suffix).toBe(confirmed);
+      }
+    });
+
+    it("without a report neither is confirmed after a send that failed", async () => {
+      for (const [suffix, val] of [
+        [SENSITIVITY, 40],
+        [AUTO_COLOR, true],
+      ] as const) {
+        const { acked, sent } = await write(musicLight(), suffix, val, { ...ROLLING, failing: true });
+        expect(sent, suffix).toBe(1);
+        expect(acked.has(suffix), suffix).toBe(false);
+      }
+    });
+
+    it("a sensitivity the light has reported before is confirmed by its report alone", async () => {
+      const { acked, sent } = await write(taught(), SENSITIVITY, 40, { ...ROLLING, brokerConnected: true });
+      expect(sent).toBe(1);
+      expect(acked.has(SENSITIVITY)).toBe(false);
+      // positive control: no report can arrive while the account broker is down
+      expect((await write(taught(), SENSITIVITY, 40, ROLLING)).acked.get(SENSITIVITY)).toBe(40);
+    });
+
+    it("an auto colour the light has reported before is confirmed by its report alone — for an effect with a colour field", async () => {
+      const { acked, sent } = await write(taught(), AUTO_COLOR, true, { ...ROLLING, brokerConnected: true });
+      expect(sent).toBe(1);
+      expect(acked.has(AUTO_COLOR)).toBe(false);
+      // Separation has no colour field, so no report names the choice
+      const plain = await write(taught(), AUTO_COLOR, true, { ...SEPARATION, brokerConnected: true });
+      expect(plain.sent).toBe(1);
+      expect(plain.acked.get(AUTO_COLOR)).toBe(true);
+    });
+
+    it("the report writes what the light says, confirmed", async () => {
+      const written: Array<{ id: string; ack?: boolean; val: unknown }> = [];
+      const record = (id: string, state: { val: unknown; ack?: boolean }): Promise<void> => {
+        written.push({ id: id.replace("devices.dev.", ""), ...state });
+        return Promise.resolve();
+      };
+      const host = {
+        log,
+        namespace: "govee-smart.0",
+        stateManager: {
+          devicePrefix: () => "devices.dev",
+          runDeviceBuild: (_d: GoveeDevice, build: () => Promise<void>) => build(),
+        },
+        getStateAsync: () => Promise.resolve({ val: "4", ack: false, ts: 0, lc: 0 }),
+        setState: record,
+        setStateChanged: record,
+      };
+      onMusicReport(host as never, musicLight(), { mode: "4", sensitivity: 99, autoColor: false, lit: true });
+      await new Promise(resolve => setTimeout(resolve, 0));
+      expect(written).toEqual([
+        { id: SENSITIVITY, val: 99, ack: true },
+        { id: AUTO_COLOR, val: false, ack: true },
+        { id: "music.music_mode", val: "4", ack: true },
+      ]);
+    });
   });
 
   it("a failed command asks the device once — its answer corrects the datapoint", async () => {

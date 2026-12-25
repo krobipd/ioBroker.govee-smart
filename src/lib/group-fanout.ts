@@ -60,8 +60,8 @@ export interface GroupFanoutHost {
   getObject: (id: string) => Promise<ioBroker.Object | null | undefined>;
   /**
    * Music command sender (wraps the music_mode/sensitivity/auto_color STRUCT).
-   * Resolves `false` when nothing was sent — a LAN light cannot take
-   * sensitivity/auto-colour, an unknown mode goes nowhere (F2).
+   * Resolves `false` when nothing was sent — no mode selected, or one the
+   * device does not know (F2).
    */
   sendMusicCommand: (
     device: GoveeDevice,

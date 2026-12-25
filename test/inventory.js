@@ -1272,7 +1272,8 @@ const LOCAL_STATES = [
  * list stays empty.
  */
 // govee-smart: krobi 2026-10-08 09:31 and 18:42 (register `commandConfirmation.sendOnly`) — over LAN Govee reports power,
-// brightness, colour and colour temperature only; these go out as UDP (ptReal) and nothing ever answers them.
+// brightness, colour and colour temperature only; these go out as UDP (ptReal) and nothing answers them there. With a
+// Govee account a light's own report confirms what it has carried before (GV-13), never the send.
 const SEND_CONFIRMED = [
   "devices.*.scenes.light_scene",
   "devices.*.scenes.diy_scene",
@@ -1282,6 +1283,8 @@ const SEND_CONFIRMED = [
   "devices.*.segments.*.brightness",
   "devices.*.segments.command",
   "devices.*.music.music_mode",
+  "devices.*.music.music_sensitivity",
+  "devices.*.music.music_auto_color",
   "devices.*.control.gradient_toggle",
 ];
 /**

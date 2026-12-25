@@ -52,6 +52,7 @@ export type StateChangeRouterAdapter = StateChangeRouterOwnAdapter &
  * @param id Full state id
  * @param stateSuffix Datapoint below the device
  * @param val Value to ack
+ * @param unreportable Whether the device's report cannot name the value sent
  * @returns true when the datapoint was acked here
  */
 async function ackUnlessReported(
@@ -60,12 +61,14 @@ async function ackUnlessReported(
   id: string,
   stateSuffix: string,
   val: ioBroker.StateValue,
+  unreportable = false,
 ): Promise<boolean> {
   const command = dropdownReset.stateToCommand(stateSuffix);
   const channels = {
     lanListening: adapter.lanClient?.isListening() ?? false,
     brokerConnected: adapter.mqttClient?.connected ?? false,
     viaBroker: command !== null && adapter.deviceManager?.transportUsed(device, command) === "broker",
+    unreportable,
   };
   if (confirmationFor(device, stateSuffix, channels) === "report") {
     return false;
@@ -640,16 +643,23 @@ export async function onStateChange(
         await adapter.setState(id, { val, ack: true });
         return;
       }
-      // Ack only when something really went out. sendMusicCommand bails on
-      // three paths that send nothing at all — no mode selected, an index with
-      // no numeric option, and sensitivity / auto-color on a LAN light (the
-      // local packet has no such fields, A3). Acking those wrote the user's
-      // wish into the datapoint as if the device had taken it (audit
-      // 2026-09-12, F2); the mode sentinel keeps its own ack above.
-      if (!(await sendMusicCommand(adapter, device, prefix, stateSuffix, val))) {
+      // Ack only when something really went out. sendMusicCommand bails on two
+      // paths that send nothing at all — no mode selected, and an index with
+      // no numeric option. Acking those wrote the user's wish into the
+      // datapoint as if the device had taken it (audit 2026-09-12, F2); the
+      // mode sentinel keeps its own ack above.
+      const sent = await sendMusicCommand(adapter, device, prefix, stateSuffix, val);
+      if (!sent) {
         return;
       }
-      await ackUnlessReported(adapter, device, id, stateSuffix, val);
+      await ackUnlessReported(
+        adapter,
+        device,
+        id,
+        stateSuffix,
+        stateSuffix === "music.music_sensitivity" ? sent.sensitivity : val,
+        !sent.reportable.includes(stateSuffix),
+      );
       await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
       return;
     }

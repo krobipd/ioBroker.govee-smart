@@ -1248,11 +1248,13 @@ export class CommandRouter {
    * One status request after the last broker command to a device (K18, GV-13:
    * the adapter asks once, and the answer confirms or corrects the datapoint).
    * The publish has no receipt; a device that ignores the command answers with
-   * its old state. Debounced per device like the LAN read-back.
+   * its old state. Debounced per device like the LAN read-back. A music mode asks too, whichever way it went: the light
+   * changes it without a report of its own (H61BE 2026-12-23, H70B3 2026-12-16).
    *
    * @param device The device the command went to
+   * @param after How long after the command
    */
-  private scheduleBrokerReadBack(device: GoveeDevice): void {
+  scheduleBrokerReadBack(device: GoveeDevice, after = LAN_STATUS_AFTER_COMMAND_MS): void {
     const key = device.deviceId;
     const pending = this.brokerReadBack.get(key);
     if (pending !== undefined) {
@@ -1263,7 +1265,7 @@ export class CommandRouter {
       this.timers.setTimeout(() => {
         this.brokerReadBack.delete(key);
         this.onBrokerReadBack?.(device);
-      }, LAN_STATUS_AFTER_COMMAND_MS),
+      }, after),
     );
   }
 

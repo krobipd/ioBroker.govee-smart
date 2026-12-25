@@ -13,6 +13,11 @@ export interface ReportChannels {
   brokerConnected: boolean;
   /** The command went over the account broker (K18) — its publish has no receipt. */
   viaBroker: boolean;
+  /**
+   * The device's report cannot name what was sent, although it has carried this datapoint before: a music effect whose
+   * code is not known, or one whose frame has no colour field.
+   */
+  unreportable?: boolean;
 }
 
 /** The four values a LAN light answers in its `devStatus` (govee-lan-client `parseStatus`). */
@@ -61,6 +66,9 @@ export function confirmationFor(
   }
   if (LAN_STATUS_DATAPOINTS.has(stateSuffix) && channels.lanListening && device.lanIp && isLanDriven(device, now)) {
     return "report";
+  }
+  if (channels.unreportable) {
+    return "send";
   }
   if (channels.brokerConnected && device.iotTopic && device.pushReports?.includes(pushReportKey(stateSuffix))) {
     return "report";

@@ -45,6 +45,7 @@ import {
   pushesTemperature,
   pushesTemperatureUnit,
 } from "./appliance-frames";
+import { decodeMusicReport, musicReportValues, type MusicReport } from "./music-report";
 import { projectorBlock, PROJECTOR_IDS } from "./projector";
 import {
   ACCOUNT_LIST_LANE,
@@ -305,6 +306,9 @@ export class DeviceManager {
     { sku: string; deviceId: string; segments: Map<number, MqttSegmentData> }
   >();
 
+  /** The newest music report per device id that came before the tree existed. */
+  private readonly heldMusic = new Map<string, MusicReport>();
+
   /**
    * main.ts calls this once after the initial state tree exists and the
    * start-up state read is done. Applies the pushes held during the start
@@ -336,7 +340,12 @@ export class DeviceManager {
       if (device.projectorBlock) {
         this.onProjectorReport?.(device);
       }
+      const music = this.heldMusic.get(device.deviceId);
+      if (music) {
+        this.onMusicReport?.(device, music);
+      }
     }
+    this.heldMusic.clear();
   }
   /**
    * Fired after devices were evicted from the account so the adapter runs the
@@ -410,15 +419,15 @@ export class DeviceManager {
     this.commandRouter.onDiagLog = (deviceId, level, msg) => {
       this.diagnostics.addLog(deviceId, level, msg);
     };
-    // A broker command has no receipt — the device is asked once, and its status packet confirms or corrects the
-    // datapoint (K18, GV-13).
+    // A broker command has no receipt, and a light does not report a new music mode by itself — the device is asked
+    // once, and its status packet confirms or corrects the datapoint (K18, GV-13).
     this.commandRouter.onBrokerReadBack = device => {
       if (this.isUnloading() || !this.statusRequester) {
         return;
       }
       if (this.statusRequester(device, this.registry.getQuirks(device.sku)?.statusCmdVersion ?? 2)) {
         device.lastStatusRequestAt = Date.now();
-        this.diagnostics.addLog(device.deviceId, "debug", "status request after a broker command");
+        this.diagnostics.addLog(device.deviceId, "debug", "status request after a command");
       }
     };
   }
@@ -1903,6 +1912,15 @@ export class DeviceManager {
           this.onProjectorReport?.(device);
         }
       }
+      const music = decodeMusicReport(device, update.op.command, coerceFiniteNumber(update.state?.onOff) === 1);
+      if (music) {
+        this.learnPushReports(device, Object.keys(musicReportValues(music)));
+        if (this.stateTreeReady) {
+          this.onMusicReport?.(device, music);
+        } else {
+          this.heldMusic.set(device.deviceId, music);
+        }
+      }
       if (pushed.some(c => c.instance === "workMode")) {
         this.learnPushReports(device, ["control.work_mode", "control.mode_value"]);
       }
@@ -2367,6 +2385,17 @@ export class DeviceManager {
     return this.commandRouter.sendCapabilityCommand(device, capabilityType, capabilityInstance, value);
   }
 
+  /**
+   * Ask a light for its status after a music command — it reports the new mode only when asked. Only a light with an
+   * account topic can be asked; for any other the clean send confirms (GV-13).
+   *
+   * @param device The light
+   * @param after How long after the command, the default as after any other
+   */
+  askAfterMusic(device: GoveeDevice, after?: number): void {
+    this.commandRouter.scheduleBrokerReadBack(device, after);
+  }
+
   /** Callback when device LAN IP changes */
   onLanIpChanged?: (device: GoveeDevice, ip: string) => void;
 
@@ -2375,6 +2404,9 @@ export class DeviceManager {
 
   /** Callback when a projector reported its settings (`device.projectorBlock`) — after the start the held ones too */
   onProjectorReport?: (device: GoveeDevice) => void;
+
+  /** Callback when a light named its music mode in a status packet — after the start the held ones too */
+  onMusicReport?: (device: GoveeDevice, report: MusicReport) => void;
 
   /** The account list answered without a measured temperature of a device that declares one — once per run (GV-11). */
   onTemperatureMissing?: (device: GoveeDevice, willReport: boolean) => void;

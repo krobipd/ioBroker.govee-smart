@@ -42,7 +42,8 @@ const FAMILIES: readonly MusicFamily[] = [
       sprouting: 0x30,
       shiny: 0x31,
     },
-    colorLead: { energic: [0], rhythm: [0], spectrum: [0], rolling: [0] },
+    // Energic carries sensitivity alone in the app; the colour field of the others is recorded on an H6199
+    colorLead: { rhythm: [0], spectrum: [0], rolling: [0] },
   },
   // H6062
   {
@@ -179,17 +180,42 @@ export function musicNameKey(name: string): string {
 }
 
 /**
+ * The lamp type whose list is exactly the names this device declares.
+ *
+ * @param modeNames Every mode name the device declares
+ */
+function familyOf(modeNames: readonly string[]): MusicFamily | undefined {
+  const declared = new Set(modeNames.map(musicNameKey));
+  return FAMILIES.find(f => {
+    const known = Object.keys(f.codes);
+    return known.length === declared.size && known.every(k => declared.has(k));
+  });
+}
+
+/**
+ * The mode a device names in its own report, as {@link musicNameKey} — the way back of {@link localMusicEffect}. Null
+ * when the bytes are no effect known for this device.
+ *
+ * @param modeNames Every mode name the device declares
+ * @param subMode The mode byte of the report
+ * @param code The effect's code in the report
+ */
+export function localMusicName(modeNames: readonly string[], subMode: number, code: number): string | null {
+  const family = familyOf(modeNames);
+  if (family?.subMode !== subMode) {
+    return null;
+  }
+  return Object.keys(family.codes).find(name => family.codes[name] === code) ?? null;
+}
+
+/**
  * The effect a mode name stands for on this device, or null when its code is not known for certain.
  *
  * @param modeNames Every mode name the device declares
  * @param name The chosen one
  */
 export function localMusicEffect(modeNames: readonly string[], name: string): MusicEffect | null {
-  const declared = new Set(modeNames.map(musicNameKey));
-  const family = FAMILIES.find(f => {
-    const known = Object.keys(f.codes);
-    return known.length === declared.size && known.every(k => declared.has(k));
-  });
+  const family = familyOf(modeNames);
   const key = musicNameKey(name);
   const code = family?.codes[key];
   if (!family || code === undefined || code === null) {

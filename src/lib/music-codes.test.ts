@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildMusicModePacket } from "./ble-frame";
-import { localMusicEffect } from "./music-codes";
+import { localMusicEffect, localMusicName } from "./music-codes";
 
 /** The 11 modes of a strip, in the order and spelling Govee's API gives an H61BE (its own `music_setting`). */
 const STRIP = [
@@ -87,6 +87,25 @@ describe("music effects over the LAN carry the effect's own code, never the API'
   it("only an effect whose frame has a colour field takes one", () => {
     expect(localMusicEffect(STRIP, "Rolling")?.colorLead).toEqual([0]);
     expect(localMusicEffect(STRIP, "Fountain")?.colorLead).toBeUndefined();
+    // the app sends a strip's Energic without one, a floor lamp's with one
+    expect(localMusicEffect(STRIP, "Energic")?.colorLead).toBeUndefined();
+    expect(localMusicEffect(FLOOR_LAMP, "Energic")?.colorLead).toEqual([]);
+  });
+});
+
+describe("localMusicName — from the code back to the mode", () => {
+  it("every known effect of a lamp type is found again under its own name only", () => {
+    for (const modes of [STRIP, FLOOR_LAMP]) {
+      for (const name of modes) {
+        const effect = localMusicEffect(modes, name);
+        if (effect) {
+          expect(localMusicName(modes, effect.subMode, effect.code)).toBe(name.toLowerCase());
+        }
+      }
+    }
+    expect(localMusicName(STRIP, 0x13, 0x66)).toBeNull();
+    expect(localMusicName(STRIP, 0x0f, 0x32)).toBeNull();
+    expect(localMusicName(["Rhythm"], 0x13, 0x03)).toBeNull();
   });
 });
 

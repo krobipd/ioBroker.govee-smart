@@ -16,6 +16,7 @@ import {
   onGroupMembersReady,
   onLanDeviceReady,
   onMqttSegmentEcho,
+  onMusicReport,
   onProjectorReport,
   onSegmentBatchEcho,
   onTemperatureMissing,
@@ -559,6 +560,78 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
       onProjectorReport(adapter, projector({ channels: { lan: true, mqtt: true, cloud: false } }));
       onProjectorReport(adapter, projector({ projectorBlock: undefined }));
       expect(writes).toEqual([]);
+    });
+  });
+
+  describe("a light's report of its music mode", () => {
+    const strip = (): GoveeDevice =>
+      createTestDevice({ sku: "H6199", channels: { lan: true, mqtt: true, cloud: true } });
+    const AGO = 60_000;
+    /**
+     * Report `mode` 2 at 99 to a light whose dropdowns show the given values.
+     *
+     * @param shown Dropdown → value and how long ago it changed
+     * @param lit Whether the light is on
+     * @param device The light
+     */
+    const report = async (
+      shown: Record<string, { val: string; ack?: boolean; ago: number }>,
+      lit = true,
+      device = strip(),
+    ): Promise<string[]> => {
+      const held: Array<() => Promise<void>> = [];
+      const { adapter, writes } = echoRig(held);
+      const now = Date.now();
+      const host = {
+        ...adapter,
+        getStateAsync: (id: string) => {
+          const s = shown[id.replace("govee-smart.0.devices.h6199-0011.", "")];
+          return Promise.resolve(s ? { val: s.val, ack: s.ack ?? true, ts: now - s.ago, lc: now - s.ago } : null);
+        },
+      };
+      onMusicReport(host as never, device, { mode: "2", sensitivity: 99, lit });
+      for (const build of held) {
+        await build();
+      }
+      return writes.map(w => w.replace(/^(govee-smart\.0\.)?devices\.h6199-0011\./, ""));
+    };
+
+    it("confirms the mode and the sensitivity it carries", async () => {
+      expect(await report({ "music.music_mode": { val: "2", ack: false, ago: 2100 } })).toEqual([
+        "music.music_sensitivity=99",
+        "music.music_mode=2",
+      ]);
+    });
+
+    it("a mode started in the Govee app ends a scene chosen before it, not one chosen in the last moment", async () => {
+      const none = { val: "0", ago: AGO };
+      expect(await report({ "music.music_mode": none, "scenes.light_scene": { val: "4", ago: AGO } })).toEqual([
+        "music.music_sensitivity=99",
+        "music.music_mode=2",
+        "scenes.light_scene=0",
+      ]);
+      expect(await report({ "music.music_mode": none, "scenes.light_scene": { val: "4", ago: 500 } })).toEqual([
+        "music.music_sensitivity=99",
+        "music.music_mode=2",
+      ]);
+    });
+
+    it("a light that is off runs no mode: --- stays, a chosen mode is confirmed all the same", async () => {
+      expect(await report({ "music.music_mode": { val: "0", ago: AGO } }, false)).toEqual([
+        "music.music_sensitivity=99",
+      ]);
+      expect(await report({ "music.music_mode": { val: "2", ack: false, ago: 2100 } }, false)).toContain(
+        "music.music_mode=2",
+      );
+    });
+
+    it("a packet that crosses the end of the mode does not bring it back", async () => {
+      expect(await report({ "music.music_mode": { val: "0", ago: 500 } })).toEqual(["music.music_sensitivity=99"]);
+    });
+
+    it("writes nothing for a light the LAN search alone knows", async () => {
+      const lanOnly = createTestDevice({ sku: "H6199", channels: { lan: true, mqtt: true, cloud: false } });
+      expect(await report({}, true, lanOnly)).toEqual([]);
     });
   });
 
