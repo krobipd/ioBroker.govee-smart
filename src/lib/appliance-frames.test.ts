@@ -393,12 +393,42 @@ describe("measured temperatures from a device's own push (GV-11)", () => {
     }
   });
 
-  it("H5140: °C in hundredths, little endian — an empty frame or one above 50 °C is none", () => {
-    // 23.45 °C, 48.00 %, 812 ppm
-    expect(read("h5140-co2", frame("aa 0a 29 09 c0 12 2c 03"))).toEqual({ sensorTemperature: 23.45 });
-    expect(read("h5140-co2", frame("aa 01 29 09 c0 12 2c 03"))).toEqual({ sensorTemperature: 23.45 });
-    expect(read("h5140-co2", frame("aa 0a 29 09 00 00 00 00"))).toEqual({});
-    expect(read("h5140-co2", frame("aa 0a 89 13 c0 12 2c 03"))).toEqual({});
+  it("H5140: °C in hundredths, little endian (three frames of one unit, homebridge-govee #1281)", () => {
+    const co2 = (...packets: string[]): unknown => read("h5140-co2", ...packets);
+    expect(co2("qgpSCJoQOwPkhwEAAAAAAAAAACo=")).toEqual({ sensorTemperature: 21.3 });
+    expect(co2("qgpICKQQdwPjhwEAAAAAAAAAAEU=")).toEqual({ sensorTemperature: 21.2 });
+    expect(co2("qgpSCK4QmgPthwEAAAAAAAAAALY=")).toEqual({ sensorTemperature: 21.3 });
+    expect(co2(frame("aa 01 29 09 c0 12 2c 03"))).toEqual({ sensorTemperature: 23.45 });
+  });
+
+  it("H5140: the temperature is signed, and what is no reading is the app's rule", () => {
+    // −5.50 °C and 60.00 °C at 48.00 %
+    expect(read("h5140-co2", frame("aa 0a da fd c0 12 2c 03"))).toEqual({ sensorTemperature: -5.5 });
+    expect(read("h5140-co2", frame("aa 0a 70 17 c0 12 2c 03"))).toEqual({ sensorTemperature: 60 });
+    expect(read("h5140-co2", frame("aa 0a 29 09 00 00 2c 03")), "no humidity").toEqual({});
+    expect(read("h5140-co2", frame("aa 0a 29 09 21 4e 2c 03")), "200.01 %").toEqual({});
+    expect(read("h5140-co2", frame("aa 0a ff ff c0 12 2c 03")), "−1").toEqual({});
+    expect(read("h5140-co2", frame("aa 0a f0 d8 c0 12 2c 03")), "−100 °C").toEqual({});
+  });
+
+  it("heaters: three recorded reports (homebridge-govee #335)", () => {
+    // H7131: 72.0 °F · H7130: 68.00 °F, beside `curTem: 6800` · a thermometer paired with a heater: 24.2 °C
+    expect(read("h7131-heater", "qhoAAZ7cgQr8gAABAAAAAAAAAAU=")).toEqual({ sensorTemperature: 22.22 });
+    expect(read("h7130-heater", "qhoBAJyEgQEakAAAAAAAAAAAAKM=")).toEqual({ sensorTemperature: 20 });
+    expect(read("h7131-heater", "qhoBAQh6AQOy4gAAAAAAAAAAAJA=")).toEqual({ sensorTemperature: 24.2 });
+  });
+
+  it("the calibration set in the Govee app is added — to the device's own sensor, never to a paired thermometer", () => {
+    const calibrated = createTestDevice({ capabilities: [], temperatureCalibration: -1.5 });
+    const value = (decoder: PushDecoder, packet: string): unknown =>
+      decodeApplianceFrames(calibrated, [packet], decoder).find(c => c.instance === "sensorTemperature")?.state?.value;
+    expect(value("h5140-co2", "qgpSCJoQOwPkhwEAAAAAAAAAACo=")).toBe(19.8);
+    expect(value("h5106-air", raw("076c0000011770f830152c000001271000000001"))).toBe(17.5);
+    expect(value("h7130-heater", "qhoBAJyEgQEakAAAAAAAAAAAAKM=")).toBe(18.5);
+    expect(value("h7131-heater", "qhoAAZ7cgQr8gAABAAAAAAAAAAU=")).toBe(20.72);
+    expect(value("h7133-heater", frame("aa 1a 00 00 00 00 00 00 00 00 80 0b 33 5d"))).toBe(21.5);
+    expect(value("h7131-heater", "qhoBAQh6AQOy4gAAAAAAAAAAAJA=")).toBe(24.2);
+    expect(value("h7175-kettle", raw("aa100123280100000000000000000000000000b1"))).toBe(32.22);
   });
 
   it("H5106: a packet without prefix and checksum (two units, lasswellt #200)", () => {

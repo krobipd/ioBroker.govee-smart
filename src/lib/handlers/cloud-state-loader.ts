@@ -331,7 +331,8 @@ export async function applyCloudCapabilities(
   const writes = planned.map(mapped => {
     const statePath = adapter.stateManager!.resolveStatePath(prefix, mapped.stateId, mapped.channel);
     if (mapped.ts !== undefined) {
-      const measurement = isTemperature(mapped) ? `${mapped.ts} ${unit}` : String(mapped.ts);
+      // With its value: another unit or calibration shows the same measurement differently.
+      const measurement = isTemperature(mapped) ? `${mapped.ts} ${String(mapped.value)} ${unit}` : String(mapped.ts);
       if (measured.get(statePath) === measurement) {
         return Promise.resolve();
       }
@@ -339,9 +340,12 @@ export async function applyCloudCapabilities(
       if (adapter.stateManager!.holdsReadOnly(statePath, mapped.value)) {
         return Promise.resolve();
       }
-      return adapter
-        .setState(statePath, { val: mapped.value, ack: true, ts: mapped.ts })
-        .catch(logRejected(adapter.log, `write ${statePath}`));
+      return adapter.setState(statePath, { val: mapped.value, ack: true, ts: mapped.ts }).catch((e: unknown) => {
+        if (measured.get(statePath) === measurement) {
+          measured.delete(statePath); // nothing was stored — the same measurement polled again is written
+        }
+        logRejected(adapter.log, `write ${statePath}`)(e);
+      });
     }
     return adapter
       .setStateChanged(statePath, { val: mapped.value, ack: true })

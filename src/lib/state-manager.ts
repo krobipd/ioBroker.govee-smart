@@ -590,7 +590,7 @@ export class StateManager {
    * database on every call, and the 20-second round did that for every marker.
    * The values of the last run come from ONE bulk read at the start
    * (`primeReadOnly`, round 77: no single read of a read-only state); without it
-   * the first write of a run compares once with the database.
+   * the first write of a run goes out uncompared.
    *
    * @param id State id (namespace-less)
    * @param val The value
@@ -622,16 +622,37 @@ export class StateManager {
    * @param val The value
    */
   private async storeReadOnly(id: string, val: ioBroker.StateValue): Promise<void> {
-    if (this.readOnlyValues.has(id) || this.readOnlyPrimed) {
-      if (this.holdsReadOnly(id, val)) {
-        return;
-      }
-      this.readOnlyValues.set(id, { val, ts: Date.now() });
-      await this.adapter.setState(id, { val, ack: true });
+    if (this.holdsReadOnly(id, val)) {
       return;
     }
-    this.readOnlyValues.set(id, { val, ts: Date.now() });
-    await this.adapter.setStateChangedAsync(id, { val, ack: true });
+    await this.holdWhile(id, { val, ts: Date.now() }, () => this.adapter.setState(id, { val, ack: true }));
+  }
+
+  /**
+   * Hold a value in memory and write it. It is held BEFORE the write — a second value of the same moment compares
+   * against this one, not against the state it replaces — and forgotten when the write fails: the database never got
+   * it, so the next call has to write it again. A newer value held meanwhile stays.
+   *
+   * @param id State id (namespace-less)
+   * @param held The value with its time
+   * @param held.val The value
+   * @param held.ts Its time
+   * @param write The write
+   */
+  private async holdWhile<T>(
+    id: string,
+    held: { val: ioBroker.StateValue; ts: number },
+    write: () => Promise<T>,
+  ): Promise<T> {
+    this.readOnlyValues.set(id, held);
+    try {
+      return await write();
+    } catch (e) {
+      if (this.readOnlyValues.get(id) === held) {
+        this.readOnlyValues.delete(id);
+      }
+      throw e;
+    }
   }
 
   /**
@@ -723,8 +744,8 @@ export class StateManager {
       await this.extendIfChanged(id, { common: { unit, ...limits } });
       if (typeof state?.val === "number" && !this.isUnloading()) {
         const val = shownTemperature(state.val, from, unit);
-        this.noteReadOnlyWrite(id, val, state.ts);
-        await this.adapter.setState(id, { val, ack: state.ack, ts: state.ts });
+        const { ack, ts } = state;
+        await this.writeNoted(id, val, () => this.adapter.setState(id, { val, ack, ts }), ts);
       }
     }
     this.temperatureUnits.set(id, unit);
@@ -770,17 +791,16 @@ export class StateManager {
   }
 
   /**
-   * Keep the in-memory value of a read-only state in step with a write that did not go through `writeReadOnly` (a
-   * reading written with its measurement time).
+   * Write a value that does not go through `writeReadOnly` (a reading with its measurement time, a default) and keep
+   * the in-memory value of a read-only state in step with it ({@link holdWhile}).
    *
    * @param id State id (namespace-less)
    * @param val The value written
-   * @param ts The time it was written with, now by default
+   * @param write The write
+   * @param ts The time it is written with, now by default
    */
-  noteReadOnlyWrite(id: string, val: ioBroker.StateValue, ts: number = Date.now()): void {
-    if (this.isReadOnlyState(id)) {
-      this.readOnlyValues.set(id, { val, ts });
-    }
+  writeNoted<T>(id: string, val: ioBroker.StateValue, write: () => Promise<T>, ts: number = Date.now()): Promise<T> {
+    return this.isReadOnlyState(id) ? this.holdWhile(id, { val, ts }, write) : write();
   }
 
   /**
@@ -1482,19 +1502,13 @@ export class StateManager {
           if (!current || current.val === undefined) {
             // Set default value for new states — only there: a stored null is a value (GV-32: color_rgb in
             // colour-temperature mode), and this loop runs again on every build
-            this.noteReadOnlyWrite(id, def.def);
-            await this.adapter.setState(id, {
-              val: def.def,
-              ack: true,
-            });
+            const val = def.def;
+            await this.writeNoted(id, val, () => this.adapter.setState(id, { val, ack: true }));
           } else if (def.states && !(String(current.val) in def.states)) {
             // Reset dropdown to default if current value is no longer valid
             this.adapter.log.debug(`Resetting stale dropdown: ${id} = "${String(current.val)}" → "${String(def.def)}"`);
-            this.noteReadOnlyWrite(id, def.def);
-            await this.adapter.setState(id, {
-              val: def.def,
-              ack: true,
-            });
+            const val = def.def;
+            await this.writeNoted(id, val, () => this.adapter.setState(id, { val, ack: true }));
           }
         }
       }

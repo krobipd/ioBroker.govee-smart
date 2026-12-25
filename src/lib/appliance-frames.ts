@@ -121,12 +121,13 @@ const lampH1741: FrameDecoder = frames => {
  *
  * @param value The temperature, null for none
  * @param unit Its unit
+ * @param calibration What the user added to this sensor in the Govee app, in °C — the frame carries the raw value
  */
-function temperatureReading(value: number | null, unit: TemperatureUnit): CloudStateCapability[] {
+function temperatureReading(value: number | null, unit: TemperatureUnit, calibration = 0): CloudStateCapability[] {
   if (value === null) {
     return [];
   }
-  const celsius = Math.round(convertTemperature(value, unit, "°C") * 100) / 100;
+  const celsius = Math.round((convertTemperature(value, unit, "°C") + calibration) * 100) / 100;
   return celsius < -40 || celsius > 125
     ? []
     : [{ type: GOVEE_CAP_TYPE.PROPERTY, instance: "sensorTemperature", state: { value: celsius } }];
@@ -152,39 +153,41 @@ function packedTemperature(block: Buffer, at: number): number | null {
  * The heaters report their sensor in frame `aa 1a …`, in a block of six bytes: byte 0 bit 7 = the heater's own sensor,
  * bit 0 = a paired thermometer is online. The paired thermometer's reading is packed and °C in every model; the own
  * sensor's form differs per family. Read from the Govee app (7.7.10, `ThermometerSensorInfo`, `base_h71xx`,
- * `ConstantTempInfoH7133`) — no recording of a heater carries the frame yet.
+ * `ConstantTempInfoH7133`), recorded on a H7131, a H7130 and with a paired thermometer (homebridge-govee #335). The
+ * calibration set in the app belongs to the own sensor; a paired thermometer has its own.
  *
  * @param at Where the block starts in the frame
- * @param own Reads the heater's own sensor
+ * @param own Reads the heater's own sensor, with its calibration in °C
  */
-function heater(at: number, own: (block: Buffer) => CloudStateCapability[]): FrameDecoder {
-  return frames => {
+function heater(at: number, own: (block: Buffer, calibration?: number) => CloudStateCapability[]): FrameDecoder {
+  return (frames, device) => {
     const frame = frames.find(f => f.fn === 0x1a);
     if (!frame) {
       return [];
     }
     const block = frame.bytes.subarray(at, at + 6);
     if (block[0] & 0x80) {
-      return own(block);
+      return own(block, device.temperatureCalibration);
     }
     return block[0] & 0x01 ? temperatureReading(packedTemperature(block, 1), "°C") : [];
   };
 }
 
 /** H7130 and H713A: byte 1 names the unit the value is sent in, bytes 2–3 hundredths with the sign in bit 15. */
-const heaterH7130 = heater(6, block => {
+const heaterH7130 = heater(6, (block, calibration) => {
   const raw = block.readUInt16BE(2);
-  const degrees = (raw & 0x7fff) / 100;
-  return temperatureReading(raw === 0xffff ? null : raw & 0x8000 ? -degrees : degrees, block[1] === 1 ? "°F" : "°C");
+  const degrees = raw & 0x8000 ? -(raw & 0x7fff) / 100 : raw / 100;
+  return temperatureReading(raw === 0xffff ? null : degrees, block[1] === 1 ? "°F" : "°C", calibration);
 });
 
 /**
  * The other heaters: the own sensor is packed too, and always °F.
  *
  * @param block The sensor block
+ * @param calibration The own sensor's calibration in °C
  */
-const packedFahrenheit = (block: Buffer): CloudStateCapability[] =>
-  temperatureReading(packedTemperature(block, 1), "°F");
+const packedFahrenheit = (block: Buffer, calibration?: number): CloudStateCapability[] =>
+  temperatureReading(packedTemperature(block, 1), "°F", calibration);
 
 /**
  * Kettles: `aa 10 01 <u16>` is the water in hundredths of °F, whatever the kettle shows (recorded on a H7171 and a
@@ -199,20 +202,24 @@ const kettleH7175: FrameDecoder = frames => {
 };
 
 /**
- * H5140 CO₂ monitor: `aa 0a` (or `aa 01`) carries °C, humidity and CO₂ as u16 little endian, the first two in
- * hundredths. Without CO₂ and humidity the frame is empty; above 50 °C the app shows no reading. Read from the Govee
- * app (7.7.10) — only the temperature is taken, Govee's API delivers the other two.
+ * H5140 CO₂ monitor: `aa 0a` (or `aa 01`) carries °C (signed), humidity and CO₂ as 16 bits little endian, the first two
+ * in hundredths. What is no reading is the app's rule (7.7.11 `IotParse4H5140`, `ThConsV1.isValidThValue`): a humidity
+ * of 0 or above 200 %, a temperature of −1 hundredth. Recorded on a unit (homebridge-govee #1281) — only the
+ * temperature is taken, Govee's API delivers the other two.
  *
  * @param frames The checksum-valid frames of one status packet
+ * @param device The device, for its calibration
  */
-const monitorH5140: FrameDecoder = frames => {
+const monitorH5140: FrameDecoder = (frames, device) => {
   const frame = frames.find(f => f.fn === 0x0a) ?? frames.find(f => f.fn === 0x01);
   if (!frame) {
     return [];
   }
-  const raw = frame.bytes.readUInt16LE(2);
-  const empty = frame.bytes.readUInt32LE(4) === 0;
-  return empty || raw > 5000 ? [] : temperatureReading(raw / 100, "°C");
+  const raw = frame.bytes.readInt16LE(2);
+  const humidity = frame.bytes.readUInt16LE(4);
+  return raw === -1 || humidity === 0 || humidity > 20000
+    ? []
+    : temperatureReading(raw / 100, "°C", device.temperatureCalibration);
 };
 
 /** Packets of the H5106 that carry something else (homebridge-govee `sensor-monitor.js`). */
@@ -234,16 +241,16 @@ const H5106_OTHER_PACKETS: ReadonlySet<string> = new Set([
  * humidity in hundredths. Recorded on two units against the app (lasswellt/govee-homeassistant #200).
  *
  * @param _frames Not used, the packet is no `aa` frame
- * @param _device Not used
+ * @param device The device, for its calibration
  * @param packets The packets of one status packet
  */
-const monitorH5106: FrameDecoder = (_frames, _device, packets) => {
+const monitorH5106: FrameDecoder = (_frames, device, packets) => {
   for (const packet of packets) {
     const humidity = packet.readUInt16BE(9) / 100;
     if (H5106_OTHER_PACKETS.has(packet.toString("hex", 0, 2)) || humidity > 100) {
       continue;
     }
-    const temperature = temperatureReading(packet.readInt16BE(0) / 100, "°C");
+    const temperature = temperatureReading(packet.readInt16BE(0) / 100, "°C", device.temperatureCalibration);
     if (temperature.length > 0) {
       return [
         ...temperature,

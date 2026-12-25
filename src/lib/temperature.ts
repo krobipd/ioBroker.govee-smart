@@ -45,6 +45,17 @@ export function appTemperatureUnit(
 }
 
 /**
+ * What the user added to a device's measured temperature in the Govee app, in °C, from its settings in the account list
+ * (`temCali`, hundredths of °C whatever the app shows). The app adds it to every reading, which Govee delivers raw.
+ *
+ * @param settings The entry's parsed `deviceSettings`
+ */
+export function appTemperatureCalibration(settings: Readonly<Record<string, unknown>> | undefined): number | undefined {
+  const hundredths = settings?.temCali;
+  return typeof hundredths === "number" && Number.isFinite(hundredths) ? hundredths / 100 : undefined;
+}
+
+/**
  * The unit the device's temperature datapoints carry: its setting in the Govee app, °C while that is not known.
  *
  * @param device The device

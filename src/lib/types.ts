@@ -530,6 +530,8 @@ export interface GoveeDevice {
    * temperature datapoints (GV-11). Absent while nobody reported it: °C.
    */
   temperatureUnit?: TemperatureUnit;
+  /** What the user added to the measured temperature in the Govee app, in °C (account list settings). */
+  temperatureCalibration?: number;
   /** The Govee account has delivered a measured temperature of this device — its datapoint is proven (GV-11). */
   temperatureReported?: boolean;
   /**

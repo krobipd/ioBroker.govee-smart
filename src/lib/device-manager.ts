@@ -67,6 +67,7 @@ import {
 } from "./timing-constants";
 import type { CachedDeviceData, SkuCache } from "./sku-cache";
 import {
+  appTemperatureCalibration,
   appTemperatureUnit,
   carriesTemperature,
   isMeasuredTemperature,
@@ -2596,6 +2597,11 @@ export class DeviceManager {
       const hasHumidityCap = device.capabilities.some(c => c.instance === "sensorHumidity");
       const caps = buildCapabilitiesFromAppEntryHelper(entry, Date.now(), hasHumidityCap);
       this.noteTemperatureReading(device, caps);
+      const calibration = appTemperatureCalibration(entry.settings);
+      if (calibration !== undefined && device.temperatureCalibration !== calibration) {
+        device.temperatureCalibration = calibration;
+        this.saveDevicesToCache();
+      }
       const decoder = this.registry.getQuirks(device.sku)?.pushDecoder;
       if (!pushesTemperatureUnit(decoder)) {
         this.setTemperatureUnit(device, appTemperatureUnit(entry.settings));

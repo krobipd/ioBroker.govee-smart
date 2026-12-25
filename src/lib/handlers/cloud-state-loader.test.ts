@@ -18,6 +18,7 @@ import {
 import type { CloudStateCapability, GoveeDevice } from "../types";
 import { createTestDevice, mockLog } from "../../../test/test-helpers";
 import { DeviceRegistry } from "../device-registry";
+import { decodeApplianceFrames } from "../appliance-frames";
 import { buildCapabilitiesFromAppEntry } from "../device-manager/mapping";
 
 interface TestRig {
@@ -564,6 +565,62 @@ describe("an account-list reading carries its own measurement time", () => {
     await applyCloudCapabilities(rig.adapter, dev, [event]);
     await applyCloudCapabilities(rig.adapter, dev, caps);
     expect(rig.writes.filter(w => w.id.endsWith(".humidity")).map(w => w.val)).toEqual([48.6, 50]);
+  });
+
+  it("another calibration shows the same measurement anew", async () => {
+    const { rig, stamps } = tsRig();
+    const dev = h5074();
+    for (const temCali of [0, 50, 50]) {
+      const caps = buildCapabilitiesFromAppEntry({ ...entry, settings: { temCali } }, 1780950000000);
+      await applyCloudCapabilities(rig.adapter, dev, caps);
+    }
+    expect(rig.writes.filter(w => w.id.endsWith(".temperature")).map(w => w.val)).toEqual([21.2, 21.7]);
+    expect(stamps.filter(s => s.id.endsWith(".temperature")).map(s => s.ts)).toEqual([1770838320000, 1770838320000]);
+  });
+
+  // The H5140 delivers its temperature both ways: homebridge-govee #1179 (account list), #1281 (its own report).
+  it("a H5140's list entry and its own report end with the newer value, whichever comes last", async () => {
+    const h5140 = createTestDevice({
+      sku: "H5140",
+      deviceId: "AA:BB:CC:DD:EE:FF:00:16",
+      type: "devices.types.air_quality_monitor",
+      lanIp: undefined,
+      channels: { lan: false, mqtt: true, cloud: true },
+      capabilities: [],
+    });
+    const { rig } = tsRig();
+    const listed = (tem: number, lastTime: number): Promise<void> =>
+      applyCloudCapabilities(
+        rig.adapter,
+        h5140,
+        buildCapabilitiesFromAppEntry(
+          { ...entry, lastData: { online: true, tem, hum: 4890, lastTime } },
+          1760725300000,
+        ),
+      );
+    const shown = (): unknown => rig.writes.filter(w => w.id.endsWith(".temperature")).at(-1)?.val;
+    await listed(2620, 1760725200000);
+    expect(shown()).toBe(26.2);
+    const report = decodeApplianceFrames(h5140, ["qgpSCJoQOwPkhwEAAAAAAAAAACo="], "h5140-co2");
+    await applyCloudCapabilities(rig.adapter, h5140, report);
+    expect(shown()).toBe(21.3);
+    await listed(2620, 1760725200000);
+    expect(shown(), "the older measurement polled again").toBe(21.3);
+    await listed(2140, 1760725280000);
+    expect(shown()).toBe(21.4);
+  });
+
+  it("a measurement whose write failed is written when the list names it again", async () => {
+    const { rig } = tsRig();
+    const dev = h5074();
+    const caps = buildCapabilitiesFromAppEntry(entry, 1780950000000);
+    const setState = rig.adapter.setState;
+    (rig.adapter as { setState: unknown }).setState = () => Promise.reject(new Error("DB closed"));
+    await applyCloudCapabilities(rig.adapter, dev, caps);
+    expect(rig.writes).toEqual([]);
+    (rig.adapter as { setState: unknown }).setState = setState;
+    await applyCloudCapabilities(rig.adapter, dev, caps);
+    expect(rig.writes.filter(w => w.id.endsWith(".humidity")).map(w => w.val)).toEqual([48.6]);
   });
 
   it("a measurement time in the future is no measurement time — written without one", () => {

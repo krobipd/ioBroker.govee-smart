@@ -1,0 +1,20 @@
+{
+  "sku": "H7131",
+  "device": "AA:BB:CC:DD:EE:FF:00:12",
+  "cmd": "status",
+  "op": {
+    "command": [
+      "qhIAAAAAAAAAAAAAAAAAAAAAALg=",
+      "qhEAAAAAAAAAAAAAAAAAAAAAALs=",
+      "qgUBAwAAAAAAAAAAAAAAAAAAAK0=",
+      "qhYB/////wAAAAAAAAAAAAAAAL0=",
+      "qggAAAAAAAAAAAAAAAAAAAAAAKI=",
+      "qhkFoAAAAAAAAAAAAAAAAAAAABY=",
+      "qhoAAZ7cgQr8gAABAAAAAAAAAAU=",
+      "qhsBAGQAAAAAAAAAAAAAAAAAANQ=",
+      "qhsFDf+rBQAAAAAAAAAAAAAAAOg=",
+      "qh4BAgAAAAAAAAAAAAAAAAAAALc=",
+      "qhcAAAAAAAAAAAAAAAAAAAAAAL0="
+    ]
+  }
+}

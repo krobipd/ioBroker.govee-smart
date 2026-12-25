@@ -131,7 +131,7 @@ export interface AppDeviceSettings {
   wifiHardVersion?: string;
   /** BLE advertising name */
   bleName?: string;
-  /** Temperature calibration offset (hundredths of degree) */
+  /** Temperature calibration offset (hundredths of °C) — the app adds it to `lastData.tem` */
   temCali?: number;
   /** Humidity calibration offset (hundredths of percent) */
   humCali?: number;

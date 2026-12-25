@@ -2190,6 +2190,18 @@ describe("GoveeAdapter — gateway sensors", () => {
     await (i.stateManager as unknown as StateManager).writeReadOnly(id, "10.0.0.6");
     expect(i.states.get(id)).not.toBe(stored);
   });
+
+  it("a reading whose write failed is not held as written — the next equal one goes out", async () => {
+    const { adapter } = await setupReady();
+    const i = internalOf(adapter);
+    const id = "devices.h5179-0003.sensor.temperature";
+    vi.spyOn(adapter, "setState").mockRejectedValueOnce(new Error("DB closed"));
+    await expect(i.handlerHost.setState(id, { val: 21.2, ack: true, ts: 1_770_838_320_000 })).rejects.toThrow(
+      "DB closed",
+    );
+    await i.handlerHost.setStateChanged(id, { val: 21.2, ack: true });
+    expect(i.states.get(id)?.val).toBe(21.2);
+  });
 });
 
 describe("GoveeAdapter — message handling", () => {

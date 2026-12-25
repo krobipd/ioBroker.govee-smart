@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  appTemperatureCalibration,
   appTemperatureUnit,
   carriesTemperature,
   convertTemperature,
@@ -27,6 +28,13 @@ describe("temperature units (GV-11)", () => {
     expect(["Celsius", "unit.celsius", "°C"].map(temperatureUnitOf)).toEqual(["°C", "°C", "°C"]);
     expect(["Fahrenheit", "unit.fahrenheit", "°F"].map(temperatureUnitOf)).toEqual(["°F", "°F", "°F"]);
     expect(["K", "", "unit.kelvin", 1, null, undefined, {}].map(temperatureUnitOf)).toEqual(Array(7).fill(undefined));
+  });
+
+  it("the calibration comes from the account's settings in hundredths of °C", () => {
+    expect([{ temCali: -150 }, { temCali: 0 }].map(appTemperatureCalibration)).toEqual([-1.5, 0]);
+    expect([undefined, {}, { temCali: "50" }, { temCali: NaN }].map(appTemperatureCalibration)).toEqual(
+      Array(4).fill(undefined),
+    );
   });
 
   it("reads the app's setting: fahOpen, on the dehumidifiers thermometerUnit", () => {

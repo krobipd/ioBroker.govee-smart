@@ -6,6 +6,7 @@ import {
   SENSOR_ONLINE_FRESHNESS_MIN_MS,
   SENSOR_ONLINE_FRESHNESS_MULTIPLIER,
 } from "../timing-constants";
+import { appTemperatureCalibration } from "../temperature";
 import type { CloudDevice, CloudStateCapability, GoveeDevice } from "../types";
 
 /**
@@ -135,7 +136,7 @@ export function buildCapabilitiesFromAppEntry(
       at({
         type: GOVEE_CAP_TYPE.PROPERTY,
         instance: "sensorTemperature",
-        state: { value: last.tem / 100 },
+        state: { value: Math.round(last.tem + (appTemperatureCalibration(entry.settings) ?? 0) * 100) / 100 },
       }),
     );
   }

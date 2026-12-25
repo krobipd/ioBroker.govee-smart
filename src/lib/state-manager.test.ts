@@ -952,11 +952,72 @@ describe("StateManager", () => {
       const dbCalls = (): string[] =>
         calls.filter(c => c.method === "setState" || c.method === "setStateChangedAsync").map(c => c.method);
       await sm.writeReadOnly("info.devicesTotal", 3);
-      expect(dbCalls()).toEqual(["setStateChangedAsync"]); // the first write of a run asks the database once
+      expect(dbCalls()).toEqual(["setState"]);
       await sm.writeReadOnly("info.devicesTotal", 3);
-      expect(dbCalls()).toEqual(["setStateChangedAsync"]);
+      expect(dbCalls()).toEqual(["setState"]);
       await sm.writeReadOnly("info.devicesTotal", 4);
-      expect(dbCalls()).toEqual(["setStateChangedAsync", "setState"]);
+      expect(dbCalls()).toEqual(["setState", "setState"]);
+    });
+
+    it.each([true, false])(
+      "a read-only value whose write failed is written again by the next call (start's bulk read: %s)",
+      async primed => {
+        const { adapter, states } = createMockAdapter();
+        states.set("info.devicesOnline", { val: 2, ack: true } as ioBroker.State);
+        adapter.getStatesAsync = () =>
+          primed
+            ? Promise.resolve({ "govee-smart.0.info.devicesOnline": states.get("info.devicesOnline")! })
+            : Promise.reject(new Error("DB closed"));
+        const sm = new StateManager(adapter as never, registry);
+        await sm.primeReadOnly();
+        const setState = adapter.setState;
+        const setStateChanged = adapter.setStateChangedAsync;
+        const refuse = (): Promise<never> => Promise.reject(new Error("DB closed"));
+        adapter.setState = refuse;
+        adapter.setStateChangedAsync = refuse;
+        await expect(sm.writeReadOnly("info.devicesOnline", 3)).rejects.toThrow("DB closed");
+        adapter.setState = setState;
+        adapter.setStateChangedAsync = setStateChanged;
+        await sm.writeReadOnly("info.devicesOnline", 3);
+        expect(states.get("info.devicesOnline")?.val).toBe(3);
+      },
+    );
+
+    it("a failed write forgets only its own value — a newer one held meanwhile stays", async () => {
+      const { adapter, calls } = createMockAdapter();
+      adapter.getStatesAsync = () => Promise.resolve({});
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const setState = adapter.setState;
+      let refuse: (e: Error) => void = () => undefined;
+      adapter.setState = () => new Promise<void>((_resolve, reject) => (refuse = reject));
+      const older = sm.writeReadOnly("info.devicesOnline", 3);
+      adapter.setState = setState;
+      await sm.writeReadOnly("info.devicesOnline", 4);
+      refuse(new Error("DB closed"));
+      await expect(older).rejects.toThrow("DB closed");
+      expect(sm.holdsReadOnly("info.devicesOnline", 4)).toBe(true);
+      const before = calls.length;
+      await sm.writeReadOnly("info.devicesOnline", 4);
+      expect(calls.slice(before)).toEqual([]);
+    });
+
+    it("two opposite values of one moment end with the newer one, also when the start's bulk read failed", async () => {
+      const { adapter, states } = createMockAdapter();
+      adapter.getStatesAsync = () => Promise.reject(new Error("DB closed"));
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      // js-controller's setStateChangedAsync reads first and writes behind the answer
+      const changed = adapter.setStateChangedAsync as (id: string, val: Record<string, unknown>) => Promise<unknown>;
+      adapter.setStateChangedAsync = async (id: string, val: Record<string, unknown>) => {
+        await new Promise(resolve => setImmediate(resolve));
+        return changed(id, val);
+      };
+      await Promise.all([
+        sm.writeReadOnly("info.devicesAllOnline", false),
+        sm.writeReadOnly("info.devicesAllOnline", true),
+      ]);
+      expect(states.get("info.devicesAllOnline")?.val).toBe(true);
     });
 
     it("the build sets a read-only default from the start's bulk read, never from a single read (round 77)", async () => {
@@ -978,6 +1039,41 @@ describe("StateManager", () => {
       const before = calls.length;
       await sm.writeReadOnly("devices.h6160-0011.sensor.filter_life", 0);
       expect(calls.slice(before)).toEqual([]); // the default is known in memory
+    });
+
+    it.each([
+      ["a default", undefined],
+      ["the reset of a value its list no longer has", "gone"],
+    ])("%s whose write failed is written by the next build", async (_case, before) => {
+      const id = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      if (before !== undefined) {
+        states.set(id, { val: before, ack: true } as ioBroker.State);
+      }
+      adapter.getStatesAsync = () =>
+        Promise.resolve(Object.fromEntries([...states].map(([key, s]) => [`govee-smart.0.${key}`, s])));
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const defs = [
+        {
+          id: "air_quality",
+          name: "AQ",
+          type: "string",
+          role: "text",
+          write: false,
+          channel: "sensor",
+          def: "0",
+          states: { 0: "---", 1: "Good" },
+        },
+      ] as unknown as StateDefinition[];
+      const setState = adapter.setState;
+      adapter.setState = () => Promise.reject(new Error("DB closed"));
+      await sm.createCloudStates(createTestDevice(), defs, 0).catch(() => undefined);
+      expect(states.get(id)?.val).toBe(before);
+      expect(sm.holdsReadOnly(id, "0")).toBe(false);
+      adapter.setState = setState;
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      expect(states.get(id)?.val).toBe("0");
     });
 
     it("a deleted read-only state is forgotten — the same value written after it reaches the database again", async () => {
@@ -2485,8 +2581,8 @@ describe("StateManager", () => {
       expect(calls.filter(c => c.method === "setState")).toEqual([]);
       const light = createTestDevice();
       await sm.updateDeviceTier(light, "verified");
-      // read-only: the first write of a run compares once with the database, later ones in memory
-      expect(calls.filter(c => c.method === "setStateChangedAsync").map(c => c.args.slice(0, 2))).toEqual([
+      // read-only: compared in memory
+      expect(calls.filter(c => c.method === "setState").map(c => c.args.slice(0, 2))).toEqual([
         [`${sm.devicePrefix(light)}.info.tier`, { val: "verified", ack: true }],
       ]);
       await sm.updateDeviceTier(light, "verified");
@@ -4195,7 +4291,7 @@ describe("temperature datapoints (GV-11)", () => {
     expect(reads).not.toHaveBeenCalled();
     expect(sm.holdsReadOnly(SENSOR, 86.9)).toBe(true);
     // a reading written since then counts, with its own time
-    sm.noteReadOnlyWrite(SENSOR, 68, 1_784_648_400_000);
+    await sm.writeNoted(SENSOR, 68, () => Promise.resolve(), 1_784_648_400_000);
     await sm.showTemperatureUnit(SENSOR, "°C");
     expect(states.get(SENSOR)).toEqual({ val: 20, ack: true, ts: 1_784_648_400_000 });
     expect(reads).not.toHaveBeenCalled();
@@ -4205,6 +4301,21 @@ describe("temperature datapoints (GV-11)", () => {
     await sm.showTemperatureUnit(TARGET, "°F");
     expect(states.get(TARGET)).toMatchObject({ val: 71.6, ack: false });
     expect(calls.filter(c => c.method === "setState")).toHaveLength(3);
+  });
+
+  it("a converted value whose write failed goes out when it comes again", async () => {
+    const { adapter, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(SENSOR, temperature("°C"));
+    states.set(SENSOR, stored(30.5));
+    adapter.getStatesAsync = () => Promise.resolve({ [`govee-smart.0.${SENSOR}`]: stored(30.5) });
+    await sm.primeReadOnly();
+    const setState = adapter.setState;
+    adapter.setState = () => Promise.reject(new Error("DB closed"));
+    await sm.showTemperatureUnit(SENSOR, "°F");
+    adapter.setState = setState;
+    await sm.writeReadOnly(SENSOR, 86.9);
+    expect(states.get(SENSOR)?.val).toBe(86.9);
   });
 
   it("leaves an empty value empty, and a datapoint that does not exist away", async () => {

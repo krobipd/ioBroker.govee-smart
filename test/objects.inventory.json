@@ -4044,30 +4044,27 @@
         "uk": "Температура",
         "zh-cn": "温度"
       },
+      "desc": {
+        "de": "Die Temperatur, die das Gerät zuletzt gemeldet hat, in der Einheit, die dafür in der Govee-App eingestellt ist (°C, solange sie nicht bekannt ist). Sie kommt nur mit einem Govee-Account.",
+        "en": "The temperature the device last reported, in the unit set for it in the Govee app (°C while that is not known). It comes only with a Govee account.",
+        "es": "La temperatura que el aparato informó por última vez, en la unidad configurada para él en la aplicación Govee (°C mientras no se conozca). Solo llega con una cuenta Govee.",
+        "fr": "La température signalée en dernier par l'appareil, dans l'unité réglée pour lui dans l'application Govee (°C tant qu'elle n'est pas connue). Elle n'arrive qu'avec un compte Govee.",
+        "it": "La temperatura segnalata per ultima dall'apparecchio, nell'unità impostata per esso nell'app Govee (°C finché non è nota). Arriva solo con un account Govee.",
+        "nl": "De temperatuur die het apparaat het laatst meldde, in de eenheid die ervoor is ingesteld in de Govee-app (°C zolang die niet bekend is). Ze komt alleen met een Govee-account.",
+        "pl": "Temperatura ostatnio zgłoszona przez urządzenie, w jednostce ustawionej dla niego w aplikacji Govee (°C, dopóki nie jest znana). Przychodzi tylko z kontem Govee.",
+        "pt": "A temperatura que o aparelho comunicou por último, na unidade definida para ele na aplicação Govee (°C enquanto não for conhecida). Só chega com uma conta Govee.",
+        "ru": "Температура, которую прибор сообщил последней, в единице, заданной для него в приложении Govee (°C, пока она неизвестна). Поступает только при наличии учётной записи Govee.",
+        "uk": "Температура, яку прилад повідомив останньою, в одиниці, заданій для нього в застосунку Govee (°C, доки вона невідома). Надходить лише з обліковим записом Govee.",
+        "zh-cn": "设备最近一次报告的温度，采用 Govee 应用中为该设备设置的单位（未知时为 °C）。仅在使用 Govee 账户时提供。"
+      },
       "type": "number",
       "role": "value.temperature",
       "read": true,
       "write": false,
       "unit": "°C",
-      "def": 0,
-      "desc": {
-        "de": "Die Temperatur, die der Sensor zuletzt gemeldet hat, immer in °C — ein Modell, das in °F meldet, wird umgerechnet. 0 bis zur ersten Meldung. Geschrieben wird nur bei einer Änderung, daher zeigt der Zeitstempel die letzte Änderung, nicht die letzte Meldung.",
-        "en": "The temperature the sensor last reported, always in °C — a model that reports in °F is converted. 0 until its first report. Written only when it changes, so the timestamp shows the last change, not the last report.",
-        "es": "La temperatura que el sensor informó por última vez, siempre en °C: un modelo que informa en °F se convierte. 0 hasta el primer informe. Solo se escribe cuando cambia, así que la marca de tiempo muestra el último cambio, no el último informe.",
-        "fr": "La température signalée en dernier par le capteur, toujours en °C — un modèle qui la signale en °F est converti. 0 jusqu'au premier rapport. Écrit uniquement lorsqu'il change : l'horodatage indique donc le dernier changement, pas le dernier rapport.",
-        "it": "La temperatura segnalata per ultima dal sensore, sempre in °C — un modello che la segnala in °F viene convertito. 0 fino alla prima segnalazione. Viene scritto solo quando cambia, quindi il timestamp mostra l'ultima modifica, non l'ultima segnalazione.",
-        "nl": "De temperatuur die de sensor het laatst meldde, altijd in °C — een model dat in °F meldt, wordt omgerekend. 0 tot de eerste melding. Wordt alleen bij een wijziging geschreven, dus de tijdstempel toont de laatste wijziging, niet de laatste melding.",
-        "pl": "Temperatura ostatnio zgłoszona przez czujnik, zawsze w °C — model zgłaszający w °F jest przeliczany. 0 do pierwszego zgłoszenia. Zapisywany tylko przy zmianie, więc znacznik czasu pokazuje ostatnią zmianę, a nie ostatnie zgłoszenie.",
-        "pt": "A temperatura que o sensor comunicou por último, sempre em °C — um modelo que comunica em °F é convertido. 0 até ao primeiro relato. Só é escrito quando muda, por isso o carimbo de data/hora mostra a última alteração, não o último relato.",
-        "ru": "Температура, которую датчик сообщил последней, всегда в °C — модель, сообщающая в °F, пересчитывается. 0 до первого сообщения. Записывается только при изменении, поэтому метка времени показывает последнее изменение, а не последнее сообщение.",
-        "uk": "Температура, яку датчик повідомив останньою, завжди в °C — модель, що повідомляє в °F, перераховується. 0 до першого повідомлення. Записується лише під час зміни, тому мітка часу показує останню зміну, а не останнє повідомлення.",
-        "zh-cn": "传感器最近一次报告的温度，始终以 °C 表示——以 °F 报告的型号会被换算。首次报告前为 0。仅在数值变化时写入，因此时间戳显示的是最后一次变化，而非最后一次报告。"
-      }
+      "def": 0
     },
-    "native": {
-      "capabilityType": "devices.capabilities.property",
-      "capabilityInstance": "sensorTemperature"
-    },
+    "native": {},
     "_id": "govee-smart.0.devices.h5109-0005.sensor.temperature"
   },
   "govee-smart.0.devices.h5140-0016": {
@@ -4516,30 +4513,27 @@
         "uk": "Температура",
         "zh-cn": "温度"
       },
+      "desc": {
+        "de": "Die Temperatur, die das Gerät zuletzt gemeldet hat, in der Einheit, die dafür in der Govee-App eingestellt ist (°C, solange sie nicht bekannt ist). Sie kommt nur mit einem Govee-Account.",
+        "en": "The temperature the device last reported, in the unit set for it in the Govee app (°C while that is not known). It comes only with a Govee account.",
+        "es": "La temperatura que el aparato informó por última vez, en la unidad configurada para él en la aplicación Govee (°C mientras no se conozca). Solo llega con una cuenta Govee.",
+        "fr": "La température signalée en dernier par l'appareil, dans l'unité réglée pour lui dans l'application Govee (°C tant qu'elle n'est pas connue). Elle n'arrive qu'avec un compte Govee.",
+        "it": "La temperatura segnalata per ultima dall'apparecchio, nell'unità impostata per esso nell'app Govee (°C finché non è nota). Arriva solo con un account Govee.",
+        "nl": "De temperatuur die het apparaat het laatst meldde, in de eenheid die ervoor is ingesteld in de Govee-app (°C zolang die niet bekend is). Ze komt alleen met een Govee-account.",
+        "pl": "Temperatura ostatnio zgłoszona przez urządzenie, w jednostce ustawionej dla niego w aplikacji Govee (°C, dopóki nie jest znana). Przychodzi tylko z kontem Govee.",
+        "pt": "A temperatura que o aparelho comunicou por último, na unidade definida para ele na aplicação Govee (°C enquanto não for conhecida). Só chega com uma conta Govee.",
+        "ru": "Температура, которую прибор сообщил последней, в единице, заданной для него в приложении Govee (°C, пока она неизвестна). Поступает только при наличии учётной записи Govee.",
+        "uk": "Температура, яку прилад повідомив останньою, в одиниці, заданій для нього в застосунку Govee (°C, доки вона невідома). Надходить лише з обліковим записом Govee.",
+        "zh-cn": "设备最近一次报告的温度，采用 Govee 应用中为该设备设置的单位（未知时为 °C）。仅在使用 Govee 账户时提供。"
+      },
       "type": "number",
       "role": "value.temperature",
       "read": true,
       "write": false,
       "unit": "°C",
-      "def": 0,
-      "desc": {
-        "de": "Die Temperatur, die der Sensor zuletzt gemeldet hat, immer in °C — ein Modell, das in °F meldet, wird umgerechnet. 0 bis zur ersten Meldung. Geschrieben wird nur bei einer Änderung, daher zeigt der Zeitstempel die letzte Änderung, nicht die letzte Meldung.",
-        "en": "The temperature the sensor last reported, always in °C — a model that reports in °F is converted. 0 until its first report. Written only when it changes, so the timestamp shows the last change, not the last report.",
-        "es": "La temperatura que el sensor informó por última vez, siempre en °C: un modelo que informa en °F se convierte. 0 hasta el primer informe. Solo se escribe cuando cambia, así que la marca de tiempo muestra el último cambio, no el último informe.",
-        "fr": "La température signalée en dernier par le capteur, toujours en °C — un modèle qui la signale en °F est converti. 0 jusqu'au premier rapport. Écrit uniquement lorsqu'il change : l'horodatage indique donc le dernier changement, pas le dernier rapport.",
-        "it": "La temperatura segnalata per ultima dal sensore, sempre in °C — un modello che la segnala in °F viene convertito. 0 fino alla prima segnalazione. Viene scritto solo quando cambia, quindi il timestamp mostra l'ultima modifica, non l'ultima segnalazione.",
-        "nl": "De temperatuur die de sensor het laatst meldde, altijd in °C — een model dat in °F meldt, wordt omgerekend. 0 tot de eerste melding. Wordt alleen bij een wijziging geschreven, dus de tijdstempel toont de laatste wijziging, niet de laatste melding.",
-        "pl": "Temperatura ostatnio zgłoszona przez czujnik, zawsze w °C — model zgłaszający w °F jest przeliczany. 0 do pierwszego zgłoszenia. Zapisywany tylko przy zmianie, więc znacznik czasu pokazuje ostatnią zmianę, a nie ostatnie zgłoszenie.",
-        "pt": "A temperatura que o sensor comunicou por último, sempre em °C — um modelo que comunica em °F é convertido. 0 até ao primeiro relato. Só é escrito quando muda, por isso o carimbo de data/hora mostra a última alteração, não o último relato.",
-        "ru": "Температура, которую датчик сообщил последней, всегда в °C — модель, сообщающая в °F, пересчитывается. 0 до первого сообщения. Записывается только при изменении, поэтому метка времени показывает последнее изменение, а не последнее сообщение.",
-        "uk": "Температура, яку датчик повідомив останньою, завжди в °C — модель, що повідомляє в °F, перераховується. 0 до першого повідомлення. Записується лише під час зміни, тому мітка часу показує останню зміну, а не останнє повідомлення.",
-        "zh-cn": "传感器最近一次报告的温度，始终以 °C 表示——以 °F 报告的型号会被换算。首次报告前为 0。仅在数值变化时写入，因此时间戳显示的是最后一次变化，而非最后一次报告。"
-      }
+      "def": 0
     },
-    "native": {
-      "capabilityType": "devices.capabilities.property",
-      "capabilityInstance": "sensorTemperature"
-    },
+    "native": {},
     "_id": "govee-smart.0.devices.h5140-0016.sensor.temperature"
   },
   "govee-smart.0.devices.h5179-0003": {
@@ -4946,30 +4940,27 @@
         "uk": "Температура",
         "zh-cn": "温度"
       },
+      "desc": {
+        "de": "Die Temperatur, die das Gerät zuletzt gemeldet hat, in der Einheit, die dafür in der Govee-App eingestellt ist (°C, solange sie nicht bekannt ist). Sie kommt nur mit einem Govee-Account.",
+        "en": "The temperature the device last reported, in the unit set for it in the Govee app (°C while that is not known). It comes only with a Govee account.",
+        "es": "La temperatura que el aparato informó por última vez, en la unidad configurada para él en la aplicación Govee (°C mientras no se conozca). Solo llega con una cuenta Govee.",
+        "fr": "La température signalée en dernier par l'appareil, dans l'unité réglée pour lui dans l'application Govee (°C tant qu'elle n'est pas connue). Elle n'arrive qu'avec un compte Govee.",
+        "it": "La temperatura segnalata per ultima dall'apparecchio, nell'unità impostata per esso nell'app Govee (°C finché non è nota). Arriva solo con un account Govee.",
+        "nl": "De temperatuur die het apparaat het laatst meldde, in de eenheid die ervoor is ingesteld in de Govee-app (°C zolang die niet bekend is). Ze komt alleen met een Govee-account.",
+        "pl": "Temperatura ostatnio zgłoszona przez urządzenie, w jednostce ustawionej dla niego w aplikacji Govee (°C, dopóki nie jest znana). Przychodzi tylko z kontem Govee.",
+        "pt": "A temperatura que o aparelho comunicou por último, na unidade definida para ele na aplicação Govee (°C enquanto não for conhecida). Só chega com uma conta Govee.",
+        "ru": "Температура, которую прибор сообщил последней, в единице, заданной для него в приложении Govee (°C, пока она неизвестна). Поступает только при наличии учётной записи Govee.",
+        "uk": "Температура, яку прилад повідомив останньою, в одиниці, заданій для нього в застосунку Govee (°C, доки вона невідома). Надходить лише з обліковим записом Govee.",
+        "zh-cn": "设备最近一次报告的温度，采用 Govee 应用中为该设备设置的单位（未知时为 °C）。仅在使用 Govee 账户时提供。"
+      },
       "type": "number",
       "role": "value.temperature",
       "read": true,
       "write": false,
-      "unit": "°C",
-      "def": 0,
-      "desc": {
-        "de": "Die Temperatur, die der Sensor zuletzt gemeldet hat, immer in °C — ein Modell, das in °F meldet, wird umgerechnet. 0 bis zur ersten Meldung. Geschrieben wird nur bei einer Änderung, daher zeigt der Zeitstempel die letzte Änderung, nicht die letzte Meldung.",
-        "en": "The temperature the sensor last reported, always in °C — a model that reports in °F is converted. 0 until its first report. Written only when it changes, so the timestamp shows the last change, not the last report.",
-        "es": "La temperatura que el sensor informó por última vez, siempre en °C: un modelo que informa en °F se convierte. 0 hasta el primer informe. Solo se escribe cuando cambia, así que la marca de tiempo muestra el último cambio, no el último informe.",
-        "fr": "La température signalée en dernier par le capteur, toujours en °C — un modèle qui la signale en °F est converti. 0 jusqu'au premier rapport. Écrit uniquement lorsqu'il change : l'horodatage indique donc le dernier changement, pas le dernier rapport.",
-        "it": "La temperatura segnalata per ultima dal sensore, sempre in °C — un modello che la segnala in °F viene convertito. 0 fino alla prima segnalazione. Viene scritto solo quando cambia, quindi il timestamp mostra l'ultima modifica, non l'ultima segnalazione.",
-        "nl": "De temperatuur die de sensor het laatst meldde, altijd in °C — een model dat in °F meldt, wordt omgerekend. 0 tot de eerste melding. Wordt alleen bij een wijziging geschreven, dus de tijdstempel toont de laatste wijziging, niet de laatste melding.",
-        "pl": "Temperatura ostatnio zgłoszona przez czujnik, zawsze w °C — model zgłaszający w °F jest przeliczany. 0 do pierwszego zgłoszenia. Zapisywany tylko przy zmianie, więc znacznik czasu pokazuje ostatnią zmianę, a nie ostatnie zgłoszenie.",
-        "pt": "A temperatura que o sensor comunicou por último, sempre em °C — um modelo que comunica em °F é convertido. 0 até ao primeiro relato. Só é escrito quando muda, por isso o carimbo de data/hora mostra a última alteração, não o último relato.",
-        "ru": "Температура, которую датчик сообщил последней, всегда в °C — модель, сообщающая в °F, пересчитывается. 0 до первого сообщения. Записывается только при изменении, поэтому метка времени показывает последнее изменение, а не последнее сообщение.",
-        "uk": "Температура, яку датчик повідомив останньою, завжди в °C — модель, що повідомляє в °F, перераховується. 0 до першого повідомлення. Записується лише під час зміни, тому мітка часу показує останню зміну, а не останнє повідомлення.",
-        "zh-cn": "传感器最近一次报告的温度，始终以 °C 表示——以 °F 报告的型号会被换算。首次报告前为 0。仅在数值变化时写入，因此时间戳显示的是最后一次变化，而非最后一次报告。"
-      }
+      "unit": "°F",
+      "def": 0
     },
-    "native": {
-      "capabilityType": "devices.capabilities.property",
-      "capabilityInstance": "sensorTemperature"
-    },
+    "native": {},
     "_id": "govee-smart.0.devices.h5179-0003.sensor.temperature"
   },
   "govee-smart.0.devices.h607c-0015": {
@@ -8190,6 +8181,47 @@
     "native": {},
     "_id": "govee-smart.0.devices.h6172-0001.music"
   },
+  "govee-smart.0.devices.h6172-0001.music.music_auto_color": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Musik Auto-Farbe",
+        "en": "Music Auto Color",
+        "es": "Color automático de música",
+        "fr": "Couleur auto musique",
+        "it": "Colore automatico musica",
+        "nl": "Muziek auto-kleur",
+        "pl": "Auto-kolor muzyki",
+        "pt": "Cor automática da música",
+        "ru": "Автоцвет музыки",
+        "uk": "Авто-колір музики",
+        "zh-cn": "音乐自动颜色"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": true,
+      "desc": {
+        "de": "Ob die Lampe im Musikmodus ihre Farben selbst wählt, statt bei einer festen Farbe zu bleiben.",
+        "en": "Whether the light picks its own colours in music mode instead of keeping one fixed colour.",
+        "es": "Si la luz elige sus propios colores en el modo música en lugar de mantener un color fijo.",
+        "fr": "Si la lampe choisit elle-même ses couleurs en mode musique au lieu de garder une couleur fixe.",
+        "it": "Se la luce sceglie da sola i colori in modalità musica invece di mantenere un colore fisso.",
+        "nl": "Of de lamp in de muziekmodus zelf kleuren kiest in plaats van één vaste kleur te houden.",
+        "pl": "Czy lampa w trybie muzycznym sama dobiera kolory, zamiast trzymać jeden stały kolor.",
+        "pt": "Se a luz escolhe as suas próprias cores no modo música em vez de manter uma cor fixa.",
+        "ru": "Выбирает ли лампа цвета сама в музыкальном режиме вместо одного постоянного цвета.",
+        "uk": "Чи лампа сама обирає кольори в музичному режимі замість одного сталого кольору.",
+        "zh-cn": "灯在音乐模式下是否自行选择颜色，而不是保持一种固定颜色。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.music_setting",
+      "capabilityInstance": "musicMode"
+    },
+    "_id": "govee-smart.0.devices.h6172-0001.music.music_auto_color"
+  },
   "govee-smart.0.devices.h6172-0001.music.music_mode": {
     "type": "state",
     "common": {
@@ -8213,7 +8245,16 @@
       "states": {
         "0": "---",
         "1": "Energic",
-        "2": "Rhythm"
+        "2": "Rhythm",
+        "3": "Spectrum",
+        "4": "Rolling",
+        "5": "Separation",
+        "6": "Hopping",
+        "7": "PianoKeys",
+        "8": "Fountain",
+        "9": "DayAndNight",
+        "10": "Sprouting",
+        "11": "Shiny"
       },
       "def": "0",
       "desc": {
@@ -18230,6 +18271,1559 @@
     },
     "_id": "govee-smart.0.devices.h66a1-0014.snapshots.snapshot_save"
   },
+  "govee-smart.0.devices.h7073-0091": {
+    "type": "device",
+    "common": {
+      "name": "Star Projector Nursery",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iY3VycmVudENvbG9yIj48cGF0aCBkPSJNOSAyMWMwIC41NS40NSAxIDEgMWg0Yy41NSAwIDEtLjQ1IDEtMXYtMUg5djF6bTMtMTlDOC4xNCAyIDUgNS4xNCA1IDljMCAyLjM4IDEuMTkgNC40NyAzIDUuNzRWMTdjMCAuNTUuNDUgMSAxIDFoNmMuNTUgMCAxLS40NSAxLTF2LTIuMjZjMS44MS0xLjI3IDMtMy4zNiAzLTUuNzQgMC0zLjg2LTMuMTQtNy03LTd6Ii8+PC9zdmc+",
+      "statusStates": {
+        "onlineId": "govee-smart.0.devices.h7073-0091.info.online"
+      }
+    },
+    "native": {
+      "sku": "H7073",
+      "deviceId": "AA:BB:CC:DD:EE:FF:00:91",
+      "idScheme": 3
+    },
+    "_id": "govee-smart.0.devices.h7073-0091"
+  },
+  "govee-smart.0.devices.h7073-0091.aurora": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Aurora",
+        "en": "Aurora",
+        "es": "Aurora",
+        "fr": "Aurore",
+        "it": "Aurora",
+        "nl": "Aurora",
+        "pl": "Zorza",
+        "pt": "Aurora",
+        "ru": "Северное сияние",
+        "uk": "Полярне сяйво",
+        "zh-cn": "极光"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.aurora"
+  },
+  "govee-smart.0.devices.h7073-0091.aurora.brightness": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aurora-Helligkeit",
+        "en": "Aurora Brightness",
+        "es": "Brillo de la aurora",
+        "fr": "Luminosité de l'aurore",
+        "it": "Luminosità dell'aurora",
+        "nl": "Helderheid aurora",
+        "pl": "Jasność zorzy",
+        "pt": "Brilho da aurora",
+        "ru": "Яркость северного сияния",
+        "uk": "Яскравість полярного сяйва",
+        "zh-cn": "极光亮度"
+      },
+      "type": "number",
+      "role": "level.dimmer",
+      "read": true,
+      "write": true,
+      "unit": "%",
+      "min": 1,
+      "max": 100,
+      "def": 1,
+      "desc": {
+        "de": "Helligkeit des Polarlichts allein.",
+        "en": "Brightness of the aurora alone.",
+        "es": "Solo el brillo de la aurora, sin el láser.",
+        "fr": "Luminosité de l'aurore seule, sans le laser.",
+        "it": "Solo la luminosità dell'aurora, senza il laser.",
+        "nl": "Alleen de helderheid van de aurora, zonder de laser.",
+        "pl": "Jasność samej zorzy, bez lasera.",
+        "pt": "Apenas o brilho da aurora, sem o laser.",
+        "ru": "Яркость только северного сияния, без лазера.",
+        "uk": "Яскравість лише полярного сяйва, без лазера.",
+        "zh-cn": "仅极光的亮度，不含激光。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.aurora.brightness"
+  },
+  "govee-smart.0.devices.h7073-0091.aurora.color_change": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aurora-Farbwechsel",
+        "en": "Aurora Color Change",
+        "es": "Cambio de color de la aurora",
+        "fr": "Changement de couleur de l'aurore",
+        "it": "Cambio colore dell'aurora",
+        "nl": "Kleurwissel aurora",
+        "pl": "Zmiana kolorów zorzy",
+        "pt": "Mudança de cor da aurora",
+        "ru": "Смена цветов северного сияния",
+        "uk": "Зміна кольорів полярного сяйва",
+        "zh-cn": "极光变色方式"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "1": "Fade",
+        "2": "Breathe",
+        "3": "Blink",
+        "4": "Stream"
+      },
+      "def": "1",
+      "desc": {
+        "de": "Wie das Polarlicht von einer Farbe zur nächsten wechselt.",
+        "en": "How the aurora changes from one colour to the next.",
+        "es": "Cómo pasa la aurora de un color al siguiente.",
+        "fr": "Comment l'aurore passe d'une couleur à la suivante.",
+        "it": "Come l'aurora passa da un colore al successivo.",
+        "nl": "Hoe de aurora van de ene kleur naar de volgende gaat.",
+        "pl": "Jak zorza przechodzi z jednego koloru do następnego.",
+        "pt": "Como a aurora passa de uma cor para a seguinte.",
+        "ru": "Как сияние переходит от одного цвета к следующему.",
+        "uk": "Як сяйво переходить від одного кольору до наступного.",
+        "zh-cn": "极光从一种颜色过渡到下一种颜色的方式。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.aurora.color_change"
+  },
+  "govee-smart.0.devices.h7073-0091.aurora.color_change_speed": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aurora-Farbwechseltempo",
+        "en": "Aurora Color Change Speed",
+        "es": "Velocidad del cambio de color de la aurora",
+        "fr": "Vitesse du changement de couleur de l'aurore",
+        "it": "Velocità del cambio colore dell'aurora",
+        "nl": "Snelheid kleurwissel aurora",
+        "pl": "Prędkość zmiany kolorów zorzy",
+        "pt": "Velocidade da mudança de cor da aurora",
+        "ru": "Скорость смены цветов северного сияния",
+        "uk": "Швидкість зміни кольорів полярного сяйва",
+        "zh-cn": "极光变色速度"
+      },
+      "type": "number",
+      "role": "level.speed",
+      "read": true,
+      "write": true,
+      "min": 1,
+      "max": 100,
+      "def": 1,
+      "desc": {
+        "de": "Wie schnell die Farben wechseln.",
+        "en": "How fast the colours change.",
+        "es": "Con qué rapidez cambian los colores.",
+        "fr": "À quelle vitesse les couleurs changent.",
+        "it": "Quanto velocemente cambiano i colori.",
+        "nl": "Hoe snel de kleuren wisselen.",
+        "pl": "Jak szybko zmieniają się kolory.",
+        "pt": "Com que rapidez as cores mudam.",
+        "ru": "Как быстро сменяются цвета.",
+        "uk": "Як швидко змінюються кольори.",
+        "zh-cn": "颜色变换的快慢。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.aurora.color_change_speed"
+  },
+  "govee-smart.0.devices.h7073-0091.aurora.colors": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aurora-Farben",
+        "en": "Aurora Colors",
+        "es": "Colores de la aurora",
+        "fr": "Couleurs de l'aurore",
+        "it": "Colori dell'aurora",
+        "nl": "Kleuren aurora",
+        "pl": "Kolory zorzy",
+        "pt": "Cores da aurora",
+        "ru": "Цвета северного сияния",
+        "uk": "Кольори полярного сяйва",
+        "zh-cn": "极光颜色"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "def": "",
+      "desc": {
+        "de": "Eine bis acht Farben als #rrggbb, mit Komma getrennt.",
+        "en": "One to eight colours as #rrggbb, separated by commas.",
+        "es": "De uno a ocho colores como #rrggbb, separados por comas.",
+        "fr": "Une à huit couleurs au format #rrggbb, séparées par des virgules.",
+        "it": "Da uno a otto colori come #rrggbb, separati da virgole.",
+        "nl": "Eén tot acht kleuren als #rrggbb, gescheiden door komma's.",
+        "pl": "Od jednego do ośmiu kolorów jako #rrggbb, oddzielonych przecinkami.",
+        "pt": "De uma a oito cores como #rrggbb, separadas por vírgulas.",
+        "ru": "От одного до восьми цветов в виде #rrggbb через запятую.",
+        "uk": "Від одного до восьми кольорів у вигляді #rrggbb через кому.",
+        "zh-cn": "一到八种颜色，格式为 #rrggbb，用逗号分隔。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.aurora.colors"
+  },
+  "govee-smart.0.devices.h7073-0091.aurora.flow_speed": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aurora-Fließtempo",
+        "en": "Aurora Flow Speed",
+        "es": "Velocidad de flujo de la aurora",
+        "fr": "Vitesse d'écoulement de l'aurore",
+        "it": "Velocità di flusso dell'aurora",
+        "nl": "Stroomsnelheid aurora",
+        "pl": "Prędkość przepływu zorzy",
+        "pt": "Velocidade do fluxo da aurora",
+        "ru": "Скорость движения северного сияния",
+        "uk": "Швидкість руху полярного сяйва",
+        "zh-cn": "极光流动速度"
+      },
+      "type": "number",
+      "role": "level.speed",
+      "read": true,
+      "write": true,
+      "min": 0,
+      "max": 100,
+      "def": 0,
+      "desc": {
+        "de": "Wie schnell sich das Polarlicht bewegt.",
+        "en": "How fast the aurora moves.",
+        "es": "Con qué rapidez se mueve la aurora.",
+        "fr": "À quelle vitesse l'aurore se déplace.",
+        "it": "Quanto velocemente si muove l'aurora.",
+        "nl": "Hoe snel de aurora beweegt.",
+        "pl": "Jak szybko porusza się zorza.",
+        "pt": "Com que rapidez a aurora se move.",
+        "ru": "Как быстро движется северное сияние.",
+        "uk": "Як швидко рухається полярне сяйво.",
+        "zh-cn": "极光移动的快慢。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.aurora.flow_speed"
+  },
+  "govee-smart.0.devices.h7073-0091.aurora.power": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Aurora ein/aus",
+        "en": "Aurora On/Off",
+        "es": "Aurora encendida/apagada",
+        "fr": "Aurore marche/arrêt",
+        "it": "Aurora accesa/spenta",
+        "nl": "Aurora aan/uit",
+        "pl": "Zorza wł./wył.",
+        "pt": "Aurora ligada/desligada",
+        "ru": "Северное сияние вкл/выкл",
+        "uk": "Полярне сяйво увімк./вимк.",
+        "zh-cn": "极光开关"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false,
+      "desc": {
+        "de": "Schaltet das Polarlicht, der Laser bleibt, wie er ist.",
+        "en": "Switches the aurora; the laser stays as it is.",
+        "es": "Enciende o apaga la aurora; el láser queda como está.",
+        "fr": "Allume ou éteint l'aurore ; le laser reste tel quel.",
+        "it": "Accende o spegne l'aurora; il laser resta com'è.",
+        "nl": "Schakelt de aurora; de laser blijft zoals hij is.",
+        "pl": "Włącza lub wyłącza zorzę; laser pozostaje bez zmian.",
+        "pt": "Liga ou desliga a aurora; o laser fica como está.",
+        "ru": "Включает и выключает северное сияние; лазер не меняется.",
+        "uk": "Вмикає та вимикає полярне сяйво; лазер не змінюється.",
+        "zh-cn": "只开关极光，激光保持不变。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.aurora.power"
+  },
+  "govee-smart.0.devices.h7073-0091.control": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Steuerung",
+        "en": "Controls",
+        "es": "Controles",
+        "fr": "Commandes",
+        "it": "Controlli",
+        "nl": "Bediening",
+        "pl": "Sterowanie",
+        "pt": "Controlos",
+        "ru": "Управление",
+        "uk": "Керування",
+        "zh-cn": "控制"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.control"
+  },
+  "govee-smart.0.devices.h7073-0091.control.brightness": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Helligkeit",
+        "en": "Brightness",
+        "es": "Brillo",
+        "fr": "Luminosité",
+        "it": "Luminosità",
+        "nl": "Helderheid",
+        "pl": "Jasność",
+        "pt": "Brilho",
+        "ru": "Яркость",
+        "uk": "Яскравість",
+        "zh-cn": "亮度"
+      },
+      "type": "number",
+      "role": "level.dimmer",
+      "read": true,
+      "write": true,
+      "unit": "%",
+      "min": 1,
+      "max": 100,
+      "def": 1,
+      "desc": {
+        "de": "Helligkeit in Prozent. Bestätigt wird, sobald das Gerät den neuen Wert meldet — oder, wo das Gerät nichts meldet, sobald der Befehl ohne Fehler hinausging.",
+        "en": "Brightness in percent. It is confirmed once the device reports the new value — or, where the device sends no report, once the command went out without error.",
+        "es": "Brillo en porcentaje. Se confirma en cuanto el dispositivo informa del nuevo valor o, si el dispositivo no envía informes, en cuanto la orden salió sin error.",
+        "fr": "Luminosité en pourcentage. Confirmée dès que l'appareil signale la nouvelle valeur — ou, si l'appareil n'envoie aucun rapport, dès que la commande est partie sans erreur.",
+        "it": "Luminosità in percentuale. Viene confermata appena il dispositivo segnala il nuovo valore — oppure, dove il dispositivo non invia segnalazioni, appena il comando è partito senza errori.",
+        "nl": "Helderheid in procent. Bevestigd zodra het apparaat de nieuwe waarde meldt — of, waar het apparaat niets meldt, zodra de opdracht zonder fout is verzonden.",
+        "pl": "Jasność w procentach. Potwierdzana, gdy urządzenie zgłosi nową wartość — a tam, gdzie urządzenie niczego nie zgłasza, gdy polecenie zostało wysłane bez błędu.",
+        "pt": "Brilho em percentagem. É confirmado assim que o dispositivo comunica o novo valor — ou, onde o dispositivo não envia relato, assim que o comando saiu sem erro.",
+        "ru": "Яркость в процентах. Подтверждается, как только устройство сообщит новое значение, — а там, где устройство ничего не сообщает, как только команда ушла без ошибки.",
+        "uk": "Яскравість у відсотках. Підтверджується, щойно пристрій повідомить нове значення, — а там, де пристрій нічого не повідомляє, щойно команда пішла без помилки.",
+        "zh-cn": "亮度（百分比）。设备报告新值后即确认；设备不发送报告时，命令无误发出后即确认。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.range",
+      "capabilityInstance": "brightness"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.control.brightness"
+  },
+  "govee-smart.0.devices.h7073-0091.control.power": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Ein/Aus",
+        "en": "Power",
+        "es": "Encendido",
+        "fr": "Marche/Arrêt",
+        "it": "Accensione",
+        "nl": "Aan/Uit",
+        "pl": "Zasilanie",
+        "pt": "Ligar/Desligar",
+        "ru": "Питание",
+        "uk": "Живлення",
+        "zh-cn": "电源"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false,
+      "desc": {
+        "de": "Schaltet das Gerät ein oder aus. Bestätigt wird, sobald das Gerät den neuen Zustand meldet — oder, wo das Gerät nichts meldet, sobald der Befehl ohne Fehler hinausging.",
+        "en": "Switches the device on or off. It is confirmed once the device reports the new state — or, where the device sends no report, once the command went out without error.",
+        "es": "Enciende o apaga el dispositivo. Se confirma en cuanto el dispositivo informa del nuevo estado o, si el dispositivo no envía informes, en cuanto la orden salió sin error.",
+        "fr": "Allume ou éteint l'appareil. Confirmé dès que l'appareil signale le nouvel état — ou, si l'appareil n'envoie aucun rapport, dès que la commande est partie sans erreur.",
+        "it": "Accende o spegne il dispositivo. Viene confermato appena il dispositivo segnala il nuovo stato — oppure, dove il dispositivo non invia segnalazioni, appena il comando è partito senza errori.",
+        "nl": "Schakelt het apparaat in of uit. Bevestigd zodra het apparaat de nieuwe toestand meldt — of, waar het apparaat niets meldt, zodra de opdracht zonder fout is verzonden.",
+        "pl": "Włącza lub wyłącza urządzenie. Potwierdzane, gdy urządzenie zgłosi nowy stan — a tam, gdzie urządzenie niczego nie zgłasza, gdy polecenie zostało wysłane bez błędu.",
+        "pt": "Liga ou desliga o dispositivo. É confirmado assim que o dispositivo comunica o novo estado — ou, onde o dispositivo não envia relato, assim que o comando saiu sem erro.",
+        "ru": "Включает или выключает устройство. Подтверждается, как только устройство сообщит новое состояние, — а там, где устройство ничего не сообщает, как только команда ушла без ошибки.",
+        "uk": "Вмикає або вимикає пристрій. Підтверджується, щойно пристрій повідомить новий стан, — а там, де пристрій нічого не повідомляє, щойно команда пішла без помилки.",
+        "zh-cn": "打开或关闭设备。设备报告新状态后即确认；设备不发送报告时，命令无误发出后即确认。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.on_off",
+      "capabilityInstance": "powerSwitch"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.control.power"
+  },
+  "govee-smart.0.devices.h7073-0091.info": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Geräte-Informationen",
+        "en": "Device Information",
+        "es": "Información del dispositivo",
+        "fr": "Informations sur l'appareil",
+        "it": "Informazioni dispositivo",
+        "nl": "Apparaatgegevens",
+        "pl": "Informacje o urządzeniu",
+        "pt": "Informações do dispositivo",
+        "ru": "Информация об устройстве",
+        "uk": "Інформація про пристрій",
+        "zh-cn": "设备信息"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.info"
+  },
+  "govee-smart.0.devices.h7073-0091.info.ip": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "IP-Adresse",
+        "en": "IP Address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP",
+        "it": "Indirizzo IP",
+        "nl": "IP-adres",
+        "pl": "Adres IP",
+        "pt": "Endereço IP",
+        "ru": "IP-адрес",
+        "uk": "IP-адреса",
+        "zh-cn": "IP地址"
+      },
+      "type": "string",
+      "role": "info.ip",
+      "desc": {
+        "de": "Die Adresse des Geräts im lokalen Netz; leer, wenn seine lokale Schnittstelle aus ist und es über die Cloud läuft.",
+        "en": "The device's address on the local network; empty when its local interface is off and it is driven through the cloud.",
+        "es": "La dirección del dispositivo en la red local; vacía si su interfaz local está desactivada y funciona por la nube.",
+        "fr": "L'adresse de l'appareil sur le réseau local ; vide si son interface locale est désactivée et qu'il passe par le cloud.",
+        "it": "L'indirizzo del dispositivo nella rete locale; vuoto se la sua interfaccia locale è disattivata e passa dal cloud.",
+        "nl": "Het adres van het apparaat in het lokale netwerk; leeg als de lokale interface uit staat en het via de cloud loopt.",
+        "pl": "Adres urządzenia w sieci lokalnej; puste, gdy jego interfejs lokalny jest wyłączony i działa przez chmurę.",
+        "pt": "O endereço do dispositivo na rede local; vazio quando a interface local está desligada e ele funciona pela nuvem.",
+        "ru": "Адрес устройства в локальной сети; пусто, если локальный интерфейс выключен и оно работает через облако.",
+        "uk": "Адреса пристрою в локальній мережі; порожньо, якщо локальний інтерфейс вимкнено і він працює через хмару.",
+        "zh-cn": "设备在本地网络中的地址；本地接口关闭、改由云端驱动时为空。"
+      },
+      "read": true,
+      "write": false,
+      "def": ""
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.info.ip"
+  },
+  "govee-smart.0.devices.h7073-0091.info.model": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Modell",
+        "en": "Model",
+        "es": "Modelo",
+        "fr": "Modèle",
+        "it": "Modello",
+        "nl": "Model",
+        "pl": "Model",
+        "pt": "Modelo",
+        "ru": "Модель",
+        "uk": "Модель",
+        "zh-cn": "型号"
+      },
+      "type": "string",
+      "role": "info.model",
+      "desc": {
+        "de": "Govees Modellnummer (SKU) — unter ihr führt der Gerätekatalog des Adapters, was er über dieses Modell weiß.",
+        "en": "Govee's model number (SKU) — the key under which the adapter's device catalogue keeps what it knows about this model.",
+        "es": "El número de modelo de Govee (SKU): la clave con la que el catálogo de dispositivos del adaptador guarda lo que sabe de este modelo.",
+        "fr": "Le numéro de modèle Govee (SKU) — la clé sous laquelle le catalogue d'appareils de l'adaptateur conserve ce qu'il sait de ce modèle.",
+        "it": "Il numero di modello Govee (SKU) — la chiave con cui il catalogo dei dispositivi dell'adattatore conserva ciò che sa di questo modello.",
+        "nl": "Het modelnummer van Govee (SKU) — de sleutel waaronder de apparaatcatalogus van de adapter bijhoudt wat hij over dit model weet.",
+        "pl": "Numer modelu Govee (SKU) — klucz, pod którym katalog urządzeń adaptera przechowuje to, co wie o tym modelu.",
+        "pt": "O número de modelo da Govee (SKU) — a chave sob a qual o catálogo de dispositivos do adaptador guarda o que sabe sobre este modelo.",
+        "ru": "Номер модели Govee (SKU) — под ним каталог устройств адаптера хранит всё, что известно об этой модели.",
+        "uk": "Номер моделі Govee (SKU) — ключ, під яким каталог пристроїв адаптера зберігає все, що відомо про цю модель.",
+        "zh-cn": "Govee 的型号（SKU）——适配器的设备目录以此为键记录它对该型号的了解。"
+      },
+      "read": true,
+      "write": false,
+      "def": ""
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.info.model"
+  },
+  "govee-smart.0.devices.h7073-0091.info.name": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Name",
+        "en": "Name",
+        "es": "Nombre",
+        "fr": "Nom",
+        "it": "Nome",
+        "nl": "Naam",
+        "pl": "Nazwa",
+        "pt": "Nome",
+        "ru": "Имя",
+        "uk": "Ім'я",
+        "zh-cn": "名称"
+      },
+      "type": "string",
+      "role": "info.name",
+      "desc": {
+        "de": "Der Name des Geräts in der Govee-App; eine Leuchte, die der Adapter nur aus dem lokalen Netz kennt, heißt nach ihrem Modell und den letzten vier Zeichen ihrer Geräte-ID.",
+        "en": "The device's name in the Govee app; a light the adapter knows only from the local network is named after its model and the last four characters of its device ID.",
+        "es": "El nombre del dispositivo en la app de Govee; una luz que el adaptador solo conoce por la red local se llama según su modelo y los cuatro últimos caracteres de su ID.",
+        "fr": "Le nom de l'appareil dans l'application Govee ; une lampe que l'adaptateur ne connaît que par le réseau local porte le nom de son modèle et les quatre derniers caractères de son identifiant.",
+        "it": "Il nome del dispositivo nell'app Govee; una luce che l'adattatore conosce solo dalla rete locale prende il nome dal modello e dagli ultimi quattro caratteri del suo ID.",
+        "nl": "De naam van het apparaat in de Govee-app; een lamp die de adapter alleen via het lokale netwerk kent, heet naar zijn model en de laatste vier tekens van zijn apparaat-ID.",
+        "pl": "Nazwa urządzenia w aplikacji Govee; lampa, którą adapter zna tylko z sieci lokalnej, nosi nazwę modelu i czterech ostatnich znaków swojego ID.",
+        "pt": "O nome do dispositivo na app Govee; uma luz que o adaptador conhece apenas pela rede local recebe o nome do modelo e dos últimos quatro caracteres do ID do dispositivo.",
+        "ru": "Имя устройства в приложении Govee; светильник, который адаптер знает только по локальной сети, называется по модели и последним четырём символам ID устройства.",
+        "uk": "Назва пристрою в застосунку Govee; світильник, який адаптер знає лише з локальної мережі, називається за моделлю та останніми чотирма символами ID пристрою.",
+        "zh-cn": "设备在 Govee App 中的名称；适配器仅通过本地网络得知的灯具，以其型号加设备 ID 的最后四个字符命名。"
+      },
+      "read": true,
+      "write": false
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.info.name"
+  },
+  "govee-smart.0.devices.h7073-0091.info.online": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Online",
+        "en": "Online",
+        "es": "Conectado",
+        "fr": "En ligne",
+        "it": "Online",
+        "nl": "Online",
+        "pl": "Online",
+        "pt": "Online",
+        "ru": "Онлайн",
+        "uk": "Онлайн",
+        "zh-cn": "在线"
+      },
+      "type": "boolean",
+      "role": "indicator.reachable",
+      "desc": {
+        "de": "Ob das Gerät selbst erreichbar ist — belegt durch eine lokale Antwort oder eine Meldung von Govee, nie geraten.",
+        "en": "Whether the device itself is reachable — proven by a local reply or by Govee reporting it, never guessed.",
+        "es": "Si el propio dispositivo es accesible — probado por una respuesta local o por un informe de Govee, nunca supuesto.",
+        "fr": "Si l'appareil lui-même est joignable — prouvé par une réponse locale ou un rapport de Govee, jamais deviné.",
+        "it": "Se il dispositivo stesso è raggiungibile — provato da una risposta locale o da una segnalazione di Govee, mai supposto.",
+        "nl": "Of het apparaat zelf bereikbaar is — bewezen door een lokaal antwoord of een melding van Govee, nooit geraden.",
+        "pl": "Czy samo urządzenie jest osiągalne — potwierdzone lokalną odpowiedzią lub zgłoszeniem Govee, nigdy zgadywane.",
+        "pt": "Se o próprio dispositivo está acessível — provado por uma resposta local ou por um relato da Govee, nunca adivinhado.",
+        "ru": "Доступно ли само устройство — подтверждено локальным ответом или сообщением Govee, никогда не угадано.",
+        "uk": "Чи доступний сам пристрій — підтверджено локальною відповіддю або повідомленням Govee, ніколи не вгадано.",
+        "zh-cn": "设备本身是否可达 —— 由本地应答或 Govee 的报告证实，绝不猜测。"
+      },
+      "read": true,
+      "write": false,
+      "def": false
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.info.online"
+  },
+  "govee-smart.0.devices.h7073-0091.info.serial": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Seriennummer",
+        "en": "Serial Number",
+        "es": "Número de serie",
+        "fr": "Numéro de série",
+        "it": "Numero di serie",
+        "nl": "Serienummer",
+        "pl": "Numer seryjny",
+        "pt": "Número de série",
+        "ru": "Серийный номер",
+        "uk": "Серійний номер",
+        "zh-cn": "序列号"
+      },
+      "type": "string",
+      "role": "info.serial",
+      "desc": {
+        "de": "Die Geräte-ID von Govee; ihre letzten vier Zeichen benennen normalerweise auch den Ordner des Geräts im Objektbaum.",
+        "en": "Govee's device ID; its last four characters normally also name the device's folder in the object tree.",
+        "es": "El ID de dispositivo de Govee; sus cuatro últimos caracteres suelen dar nombre también a la carpeta del dispositivo en el árbol de objetos.",
+        "fr": "L'identifiant d'appareil Govee ; ses quatre derniers caractères nomment normalement aussi le dossier de l'appareil dans l'arbre d'objets.",
+        "it": "L'ID dispositivo di Govee; i suoi ultimi quattro caratteri danno normalmente il nome anche alla cartella del dispositivo nell'albero degli oggetti.",
+        "nl": "De apparaat-ID van Govee; de laatste vier tekens ervan staan normaal ook in de naam van de map van het apparaat in de objectboom.",
+        "pl": "ID urządzenia Govee; jego cztery ostatnie znaki zwykle nazywają też folder urządzenia w drzewie obiektów.",
+        "pt": "O ID do dispositivo da Govee; os seus últimos quatro caracteres normalmente também dão nome à pasta do dispositivo na árvore de objetos.",
+        "ru": "ID устройства Govee; его последние четыре символа обычно входят и в имя папки устройства в дереве объектов.",
+        "uk": "ID пристрою Govee; його останні чотири символи зазвичай входять і в назву теки пристрою в дереві об'єктів.",
+        "zh-cn": "Govee 的设备 ID；其最后四个字符通常也用于命名对象树中该设备的文件夹。"
+      },
+      "read": true,
+      "write": false,
+      "def": ""
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.info.serial"
+  },
+  "govee-smart.0.devices.h7073-0091.info.tier": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Geräte-Stufe",
+        "en": "Device Tier",
+        "es": "Nivel del dispositivo",
+        "fr": "Niveau de l'appareil",
+        "it": "Livello del dispositivo",
+        "nl": "Apparaatniveau",
+        "pl": "Poziom urządzenia",
+        "pt": "Nível do dispositivo",
+        "ru": "Уровень устройства",
+        "uk": "Рівень пристрою",
+        "zh-cn": "设备等级"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "verified": "Verified — confirmed by a tester",
+        "reported": "Reported — community-reported, treated as verified",
+        "seed": "Seed — untested, create a report under Expert → Diagnostics and post it in a GitHub issue",
+        "unknown": "Unknown SKU — create a report under Expert → Diagnostics and post it in a GitHub issue"
+      },
+      "def": "unknown",
+      "desc": {
+        "de": "Wie gut dieses Modell im Katalog des Adapters bekannt ist — geprüft, gemeldet, importiert oder gar nicht gelistet.",
+        "en": "How well this model is known to the adapter's catalogue — verified, reported, seed, or not listed at all.",
+        "es": "Cuánto conoce el catálogo del adaptador este modelo — verificado, reportado, importado o no listado.",
+        "fr": "À quel point ce modèle est connu du catalogue de l'adaptateur — vérifié, signalé, importé ou absent.",
+        "it": "Quanto questo modello è noto al catalogo dell'adattatore — verificato, segnalato, importato o assente.",
+        "nl": "Hoe goed dit model in de catalogus van de adapter bekend is — geverifieerd, gemeld, geïmporteerd of afwezig.",
+        "pl": "Jak dobrze ten model jest znany katalogowi adaptera — zweryfikowany, zgłoszony, zaimportowany lub nieobecny.",
+        "pt": "Quão bem este modelo é conhecido no catálogo do adaptador — verificado, reportado, importado ou ausente.",
+        "ru": "Насколько модель известна каталогу адаптера — проверена, сообщена, импортирована или отсутствует.",
+        "uk": "Наскільки модель відома каталогу адаптера — перевірена, повідомлена, імпортована чи відсутня.",
+        "zh-cn": "该型号在适配器目录中的确认程度 —— 已验证、已上报、已导入或完全未收录。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "diagnosticsTier"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.info.tier"
+  },
+  "govee-smart.0.devices.h7073-0091.info.type": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Gerätetyp",
+        "en": "Device Type",
+        "es": "Tipo de dispositivo",
+        "fr": "Type d'appareil",
+        "it": "Tipo di dispositivo",
+        "nl": "Apparaattype",
+        "pl": "Typ urządzenia",
+        "pt": "Tipo de dispositivo",
+        "ru": "Тип устройства",
+        "uk": "Тип пристрою",
+        "zh-cn": "设备类型"
+      },
+      "desc": {
+        "de": "Kurze Geräteart wie light oder thermometer, damit ein Skript filtern kann, ohne das Modell zu zerlegen.",
+        "en": "Short device kind such as light or thermometer, so a script can filter without parsing the model.",
+        "es": "Tipo breve de dispositivo, como light o thermometer, para que un script filtre sin analizar el modelo.",
+        "fr": "Type d'appareil abrégé comme light ou thermometer, pour qu'un script filtre sans analyser le modèle.",
+        "it": "Tipo di dispositivo abbreviato come light o thermometer, così uno script filtra senza analizzare il modello.",
+        "nl": "Korte apparaatsoort zoals light of thermometer, zodat een script kan filteren zonder het model te ontleden.",
+        "pl": "Krótki rodzaj urządzenia, np. light lub thermometer, aby skrypt mógł filtrować bez analizy modelu.",
+        "pt": "Tipo breve de dispositivo, como light ou thermometer, para um script filtrar sem analisar o modelo.",
+        "ru": "Краткий вид устройства, например light или thermometer, чтобы скрипт фильтровал без разбора модели.",
+        "uk": "Короткий вид пристрою, наприклад light або thermometer, щоб скрипт фільтрував без розбору моделі.",
+        "zh-cn": "简短的设备种类（如 light、thermometer），脚本无需解析型号即可筛选。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "def": "unknown",
+      "states": {
+        "light": "Light",
+        "thermometer": "Thermometer",
+        "sensor": "Sensor",
+        "heater": "Heater",
+        "humidifier": "Humidifier",
+        "dehumidifier": "Dehumidifier",
+        "fan": "Fan",
+        "air_purifier": "Air purifier",
+        "socket": "Smart plug",
+        "kettle": "Kettle",
+        "ice_maker": "Ice maker",
+        "aroma_diffuser": "Aroma diffuser",
+        "button": "Button",
+        "unknown": "Unknown"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.info.type"
+  },
+  "govee-smart.0.devices.h7073-0091.laser": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Laser",
+        "en": "Laser",
+        "es": "Láser",
+        "fr": "Laser",
+        "it": "Laser",
+        "nl": "Laser",
+        "pl": "Laser",
+        "pt": "Laser",
+        "ru": "Лазер",
+        "uk": "Лазер",
+        "zh-cn": "激光"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.laser"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.breathing": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser atmet",
+        "en": "Laser Breathing",
+        "es": "Respiración del láser",
+        "fr": "Respiration du laser",
+        "it": "Respiro del laser",
+        "nl": "Laser ademt",
+        "pl": "Pulsowanie lasera",
+        "pt": "Respiração do laser",
+        "ru": "Пульсация лазера",
+        "uk": "Пульсація лазера",
+        "zh-cn": "激光呼吸"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false,
+      "desc": {
+        "de": "Der Laser wird langsam heller und dunkler.",
+        "en": "The laser slowly grows brighter and darker.",
+        "es": "El láser se aclara y se oscurece lentamente.",
+        "fr": "Le laser s'éclaircit et s'assombrit lentement.",
+        "it": "Il laser diventa lentamente più chiaro e più scuro.",
+        "nl": "De laser wordt langzaam lichter en donkerder.",
+        "pl": "Laser powoli jaśnieje i ciemnieje.",
+        "pt": "O laser fica lentamente mais claro e mais escuro.",
+        "ru": "Лазер медленно становится ярче и темнее.",
+        "uk": "Лазер повільно стає яскравішим і темнішим.",
+        "zh-cn": "激光缓慢地变亮和变暗。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.breathing"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.breathing_speed": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser-Atemtempo",
+        "en": "Laser Breathing Speed",
+        "es": "Velocidad de respiración del láser",
+        "fr": "Vitesse de respiration du laser",
+        "it": "Velocità del respiro del laser",
+        "nl": "Ademsnelheid laser",
+        "pl": "Prędkość pulsowania lasera",
+        "pt": "Velocidade da respiração do laser",
+        "ru": "Скорость пульсации лазера",
+        "uk": "Швидкість пульсації лазера",
+        "zh-cn": "激光呼吸速度"
+      },
+      "type": "number",
+      "role": "level.speed",
+      "read": true,
+      "write": true,
+      "min": 1,
+      "max": 100,
+      "def": 1,
+      "desc": {
+        "de": "Wie schnell der Laser heller und dunkler wird.",
+        "en": "How fast the laser grows brighter and darker.",
+        "es": "Con qué rapidez se aclara y se oscurece el láser.",
+        "fr": "À quelle vitesse le laser s'éclaircit et s'assombrit.",
+        "it": "Quanto velocemente il laser diventa più chiaro e più scuro.",
+        "nl": "Hoe snel de laser lichter en donkerder wordt.",
+        "pl": "Jak szybko laser jaśnieje i ciemnieje.",
+        "pt": "Com que rapidez o laser fica mais claro e mais escuro.",
+        "ru": "Как быстро лазер становится ярче и темнее.",
+        "uk": "Як швидко лазер стає яскравішим і темнішим.",
+        "zh-cn": "激光变亮和变暗的快慢。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.breathing_speed"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.brightness": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser-Helligkeit",
+        "en": "Laser Brightness",
+        "es": "Brillo del láser",
+        "fr": "Luminosité du laser",
+        "it": "Luminosità del laser",
+        "nl": "Helderheid laser",
+        "pl": "Jasność lasera",
+        "pt": "Brilho do laser",
+        "ru": "Яркость лазера",
+        "uk": "Яскравість лазера",
+        "zh-cn": "激光亮度"
+      },
+      "type": "number",
+      "role": "level.dimmer",
+      "read": true,
+      "write": true,
+      "unit": "%",
+      "min": 1,
+      "max": 100,
+      "def": 1,
+      "desc": {
+        "de": "Helligkeit des Lasers allein.",
+        "en": "Brightness of the laser alone.",
+        "es": "Solo el brillo del láser, sin la aurora.",
+        "fr": "Luminosité du laser seul, sans l'aurore.",
+        "it": "Solo la luminosità del laser, senza l'aurora.",
+        "nl": "Alleen de helderheid van de laser, zonder de aurora.",
+        "pl": "Jasność samego lasera, bez zorzy.",
+        "pt": "Apenas o brilho do laser, sem a aurora.",
+        "ru": "Яркость только лазера, без северного сияния.",
+        "uk": "Яскравість лише лазера, без полярного сяйва.",
+        "zh-cn": "仅激光的亮度，不含极光。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.brightness"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.orbit": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser kreist",
+        "en": "Laser Orbit",
+        "es": "Giro del láser",
+        "fr": "Rotation du laser",
+        "it": "Rotazione del laser",
+        "nl": "Laser draait",
+        "pl": "Obrót lasera",
+        "pt": "Rotação do laser",
+        "ru": "Вращение лазера",
+        "uk": "Обертання лазера",
+        "zh-cn": "激光旋转"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false,
+      "desc": {
+        "de": "Das Laserbild dreht sich.",
+        "en": "The laser picture turns.",
+        "es": "La figura del láser gira.",
+        "fr": "L'image du laser tourne.",
+        "it": "La figura del laser gira.",
+        "nl": "De laserafbeelding draait rond.",
+        "pl": "Obraz lasera się obraca.",
+        "pt": "A figura do laser gira.",
+        "ru": "Рисунок лазера вращается.",
+        "uk": "Малюнок лазера обертається.",
+        "zh-cn": "激光图形会旋转。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.orbit"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.orbit_speed": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser-Kreistempo",
+        "en": "Laser Orbit Speed",
+        "es": "Velocidad de giro del láser",
+        "fr": "Vitesse de rotation du laser",
+        "it": "Velocità di rotazione del laser",
+        "nl": "Draaisnelheid laser",
+        "pl": "Prędkość obrotu lasera",
+        "pt": "Velocidade de rotação do laser",
+        "ru": "Скорость вращения лазера",
+        "uk": "Швидкість обертання лазера",
+        "zh-cn": "激光旋转速度"
+      },
+      "type": "number",
+      "role": "level.speed",
+      "read": true,
+      "write": true,
+      "min": 1,
+      "max": 100,
+      "def": 1,
+      "desc": {
+        "de": "Wie schnell sich das Laserbild dreht.",
+        "en": "How fast the laser picture turns.",
+        "es": "Con qué rapidez gira la figura del láser.",
+        "fr": "À quelle vitesse l'image du laser tourne.",
+        "it": "Quanto velocemente gira la figura del laser.",
+        "nl": "Hoe snel de laserafbeelding draait.",
+        "pl": "Jak szybko obraca się obraz lasera.",
+        "pt": "Com que rapidez a figura do laser gira.",
+        "ru": "Как быстро вращается рисунок лазера.",
+        "uk": "Як швидко обертається малюнок лазера.",
+        "zh-cn": "激光图形旋转的快慢。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.orbit_speed"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.pattern_blue": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser-Muster Blau",
+        "en": "Laser Pattern Blue",
+        "es": "Motivo azul del láser",
+        "fr": "Motif bleu du laser",
+        "it": "Motivo blu del laser",
+        "nl": "Laserpatroon blauw",
+        "pl": "Wzór lasera niebieski",
+        "pt": "Padrão azul do laser",
+        "ru": "Синий узор лазера",
+        "uk": "Синій візерунок лазера",
+        "zh-cn": "激光蓝色图案"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "0": "None",
+        "1": "Starry Sky",
+        "2": "Cross Star",
+        "3": "Star Ring",
+        "4": "Maple Leaf",
+        "5": "Cake",
+        "6": "Heart",
+        "7": "Snowflake",
+        "8": "Stars",
+        "9": "Gift",
+        "10": "Reindeer",
+        "11": "Christmas Tree",
+        "12": "Candy Cane",
+        "13": "Spider Web",
+        "14": "Ghost",
+        "15": "Bat",
+        "16": "Spiral"
+      },
+      "def": "0",
+      "desc": {
+        "de": "Das Bild, das der Laser in dieser Farbe zeichnet.",
+        "en": "The picture the laser draws in this colour.",
+        "es": "La figura que el láser dibuja en este color.",
+        "fr": "L'image que le laser dessine dans cette couleur.",
+        "it": "La figura che il laser disegna in questo colore.",
+        "nl": "De afbeelding die de laser in deze kleur tekent.",
+        "pl": "Obraz, który laser rysuje w tym kolorze.",
+        "pt": "A figura que o laser desenha nesta cor.",
+        "ru": "Рисунок, который лазер выводит этим цветом.",
+        "uk": "Малюнок, який лазер виводить цим кольором.",
+        "zh-cn": "激光以此颜色绘制的图形。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.pattern_blue"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.pattern_green": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser-Muster Grün",
+        "en": "Laser Pattern Green",
+        "es": "Motivo verde del láser",
+        "fr": "Motif vert du laser",
+        "it": "Motivo verde del laser",
+        "nl": "Laserpatroon groen",
+        "pl": "Wzór lasera zielony",
+        "pt": "Padrão verde do laser",
+        "ru": "Зелёный узор лазера",
+        "uk": "Зелений візерунок лазера",
+        "zh-cn": "激光绿色图案"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "0": "None",
+        "1": "Starry Sky",
+        "2": "Cross Star",
+        "3": "Star Ring",
+        "4": "Maple Leaf",
+        "5": "Cake",
+        "6": "Stars",
+        "7": "Snowflake",
+        "8": "Bell",
+        "9": "Gift",
+        "10": "Christmas Sock",
+        "11": "Reindeer",
+        "12": "Christmas Tree",
+        "13": "Candy Cane",
+        "14": "Pumpkin",
+        "15": "Spider",
+        "16": "Spiral"
+      },
+      "def": "0",
+      "desc": {
+        "de": "Das Bild, das der Laser in dieser Farbe zeichnet.",
+        "en": "The picture the laser draws in this colour.",
+        "es": "La figura que el láser dibuja en este color.",
+        "fr": "L'image que le laser dessine dans cette couleur.",
+        "it": "La figura che il laser disegna in questo colore.",
+        "nl": "De afbeelding die de laser in deze kleur tekent.",
+        "pl": "Obraz, który laser rysuje w tym kolorze.",
+        "pt": "A figura que o laser desenha nesta cor.",
+        "ru": "Рисунок, который лазер выводит этим цветом.",
+        "uk": "Малюнок, який лазер виводить цим кольором.",
+        "zh-cn": "激光以此颜色绘制的图形。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.pattern_green"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.pattern_red": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser-Muster Rot",
+        "en": "Laser Pattern Red",
+        "es": "Motivo rojo del láser",
+        "fr": "Motif rouge du laser",
+        "it": "Motivo rosso del laser",
+        "nl": "Laserpatroon rood",
+        "pl": "Wzór lasera czerwony",
+        "pt": "Padrão vermelho do laser",
+        "ru": "Красный узор лазера",
+        "uk": "Червоний візерунок лазера",
+        "zh-cn": "激光红色图案"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "0": "None",
+        "1": "Starry Sky",
+        "2": "Cross Star",
+        "3": "Star Ring",
+        "4": "Maple Leaf",
+        "5": "Cake",
+        "6": "Stars",
+        "7": "Snowflake",
+        "8": "Bell",
+        "9": "Trick or Treat",
+        "10": "Christmas Sock",
+        "11": "Ghost",
+        "12": "Spider Web",
+        "13": "Skull",
+        "14": "Pumpkin",
+        "15": "Bat",
+        "16": "Spiral"
+      },
+      "def": "0",
+      "desc": {
+        "de": "Das Bild, das der Laser in dieser Farbe zeichnet.",
+        "en": "The picture the laser draws in this colour.",
+        "es": "La figura que el láser dibuja en este color.",
+        "fr": "L'image que le laser dessine dans cette couleur.",
+        "it": "La figura che il laser disegna in questo colore.",
+        "nl": "De afbeelding die de laser in deze kleur tekent.",
+        "pl": "Obraz, który laser rysuje w tym kolorze.",
+        "pt": "A figura que o laser desenha nesta cor.",
+        "ru": "Рисунок, который лазер выводит этим цветом.",
+        "uk": "Малюнок, який лазер виводить цим кольором.",
+        "zh-cn": "激光以此颜色绘制的图形。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.pattern_red"
+  },
+  "govee-smart.0.devices.h7073-0091.laser.power": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Laser ein/aus",
+        "en": "Laser On/Off",
+        "es": "Láser encendido/apagado",
+        "fr": "Laser marche/arrêt",
+        "it": "Laser acceso/spento",
+        "nl": "Laser aan/uit",
+        "pl": "Laser wł./wył.",
+        "pt": "Laser ligado/desligado",
+        "ru": "Лазер вкл/выкл",
+        "uk": "Лазер увімк./вимк.",
+        "zh-cn": "激光开关"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false,
+      "desc": {
+        "de": "Schaltet den Laser, die Aurora bleibt, wie sie ist.",
+        "en": "Switches the laser; the aurora stays as it is.",
+        "es": "Enciende o apaga el láser; la aurora queda como está.",
+        "fr": "Allume ou éteint le laser ; l'aurore reste telle quelle.",
+        "it": "Accende o spegne il laser; l'aurora resta com'è.",
+        "nl": "Schakelt de laser; de aurora blijft zoals hij is.",
+        "pl": "Włącza lub wyłącza laser; zorza pozostaje bez zmian.",
+        "pt": "Liga ou desliga o laser; a aurora fica como está.",
+        "ru": "Включает и выключает лазер; северное сияние не меняется.",
+        "uk": "Вмикає та вимикає лазер; полярне сяйво не змінюється.",
+        "zh-cn": "只开关激光，极光保持不变。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "projector"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.laser.power"
+  },
+  "govee-smart.0.devices.h7073-0091.scenes": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Szenen",
+        "en": "Scenes",
+        "es": "Escenas",
+        "fr": "Scènes",
+        "it": "Scene",
+        "nl": "Scènes",
+        "pl": "Sceny",
+        "pt": "Cenas",
+        "ru": "Сцены",
+        "uk": "Сцени",
+        "zh-cn": "场景"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.scenes"
+  },
+  "govee-smart.0.devices.h7073-0091.scenes.diy_scene": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "DIY-Szene",
+        "en": "DIY Scene",
+        "es": "Escena DIY",
+        "fr": "Scène DIY",
+        "it": "Scena DIY",
+        "nl": "DIY-scène",
+        "pl": "Scena DIY",
+        "pt": "Cena DIY",
+        "ru": "DIY-сцена",
+        "uk": "DIY-сцена",
+        "zh-cn": "DIY 场景"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "0": "---"
+      },
+      "def": "0",
+      "desc": {
+        "de": "Eine der Szenen, die du selbst im DIY-Editor der Govee-App gebaut hast — leer, bis du eine angelegt hast.",
+        "en": "One of the scenes you built yourself in the DIY editor of the Govee app — empty until you have made one.",
+        "es": "Una de las escenas que creaste tú mismo en el editor DIY de la app Govee — vacío hasta que crees una.",
+        "fr": "Une des scènes que vous avez créées vous-même dans l'éditeur DIY de l'application Govee — vide tant que vous n'en avez pas créé.",
+        "it": "Una delle scene create da te nell'editor DIY dell'app Govee — vuoto finché non ne crei una.",
+        "nl": "Een van de scènes die je zelf in de DIY-editor van de Govee-app hebt gemaakt — leeg tot je er een hebt gemaakt.",
+        "pl": "Jedna ze scen, które sam zbudowałeś w edytorze DIY aplikacji Govee — puste, dopóki nie utworzysz żadnej.",
+        "pt": "Uma das cenas que criou no editor DIY da app Govee — vazio até criar uma.",
+        "ru": "Одна из сцен, созданных вами в DIY-редакторе приложения Govee — пусто, пока вы не создали ни одной.",
+        "uk": "Одна зі сцен, які ви самі створили в DIY-редакторі застосунку Govee — порожньо, поки ви не створили жодної.",
+        "zh-cn": "你在 Govee 应用的 DIY 编辑器中自建的场景之一——在你创建之前为空。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.dynamic_scene",
+      "capabilityInstance": "diyScene"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.scenes.diy_scene"
+  },
+  "govee-smart.0.devices.h7073-0091.scenes.light_scene": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Lichtszene",
+        "en": "Light Scene",
+        "es": "Escena de luz",
+        "fr": "Scène lumineuse",
+        "it": "Scena luce",
+        "nl": "Lichtscène",
+        "pl": "Scena świetlna",
+        "pt": "Cena de luz",
+        "ru": "Световая сцена",
+        "uk": "Світлова сцена",
+        "zh-cn": "灯光场景"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "0": "---",
+        "1": "Wheatgrass Green",
+        "2": "Lotus Leaf Green",
+        "3": "Bamboo Green",
+        "4": "Mint Green",
+        "5": "Water Green",
+        "6": "Jewel Green",
+        "7": "Scallion Green",
+        "8": "Starry Sky Blue",
+        "9": "Cloisonne Blue",
+        "10": "Gemstone Blue",
+        "11": "Cobalt Blue",
+        "12": "Pale Blue",
+        "13": "Peacock Blue",
+        "14": "Saffron Red",
+        "15": "Begonia Red",
+        "16": "Maple Leaf  Red",
+        "17": "Scented Leaf  Red",
+        "18": "Amaranth Red",
+        "19": "Jujube Red",
+        "20": "Snow flake",
+        "21": "Moonlight",
+        "22": "Forest Mist",
+        "23": "Starry Sky",
+        "24": "Star",
+        "25": "White Light",
+        "26": "Morning",
+        "27": "Forest",
+        "28": "Rainbow",
+        "29": "Sunrise",
+        "30": "Sunset",
+        "31": "Tree shadow",
+        "32": "Firefly",
+        "33": "Stream",
+        "34": "Spring Wind",
+        "35": "Ocean",
+        "36": "Helix",
+        "37": "Christmas",
+        "38": "Elk",
+        "39": "Bloom",
+        "40": "Christmas Tree",
+        "41": "Bell",
+        "42": "Candy Cane",
+        "43": "Christmas Stocking",
+        "44": "Birthday",
+        "45": "Halloween",
+        "46": "TRick TReat",
+        "47": "Ghost",
+        "48": "Spider",
+        "49": "Jack-o'-lantern",
+        "50": "Skeleton",
+        "51": "Bat"
+      },
+      "def": "0",
+      "desc": {
+        "de": "Spielt eine der fertigen Govee-Szenen für dieses Modell ab; eine Farbe, eine DIY-Szene, Musik, ein Snapshot oder das Ausschalten setzt sie auf --- zurück.",
+        "en": "Plays one of Govee's ready-made scenes for this model; a colour, a DIY scene, music, a snapshot or switching off sets it back to ---.",
+        "es": "Reproduce una de las escenas predefinidas de Govee para este modelo; un color, una escena DIY, la música, un snapshot o apagar la devuelven a ---.",
+        "fr": "Joue l'une des scènes prêtes à l'emploi de Govee pour ce modèle ; une couleur, une scène DIY, la musique, un snapshot ou l'extinction la remettent sur ---.",
+        "it": "Riproduce una delle scene predefinite di Govee per questo modello; un colore, una scena DIY, la musica, uno snapshot o lo spegnimento la riportano a ---.",
+        "nl": "Speelt een van de kant-en-klare Govee-scènes voor dit model af; een kleur, een DIY-scène, muziek, een snapshot of uitschakelen zet hem terug op ---.",
+        "pl": "Odtwarza jedną z gotowych scen Govee dla tego modelu; kolor, scena DIY, muzyka, snapshot lub wyłączenie przywracają ---.",
+        "pt": "Reproduz uma das cenas prontas da Govee para este modelo; uma cor, uma cena DIY, música, um snapshot ou desligar repõe-na em ---.",
+        "ru": "Воспроизводит одну из готовых сцен Govee для этой модели; цвет, DIY-сцена, музыка, снапшот или выключение сбрасывают её на ---.",
+        "uk": "Відтворює одну з готових сцен Govee для цієї моделі; колір, DIY-сцена, музика, знімок або вимкнення скидають її на ---.",
+        "zh-cn": "播放 Govee 为该型号提供的现成场景之一；选择颜色、DIY 场景、音乐、快照或关灯都会将其重置为 ---。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.dynamic_scene",
+      "capabilityInstance": "lightScene"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.scenes.light_scene"
+  },
+  "govee-smart.0.devices.h7073-0091.snapshots": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Snapshots",
+        "en": "Snapshots",
+        "es": "Instantáneas",
+        "fr": "Instantanés",
+        "it": "Istantanee",
+        "nl": "Snapshots",
+        "pl": "Migawki",
+        "pt": "Instantâneos",
+        "ru": "Снимки",
+        "uk": "Знімки",
+        "zh-cn": "快照"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7073-0091.snapshots"
+  },
+  "govee-smart.0.devices.h7073-0091.snapshots.refresh_cloud": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Cloud-Daten aktualisieren",
+        "en": "Refresh Cloud Data",
+        "es": "Actualizar datos Cloud",
+        "fr": "Actualiser données Cloud",
+        "it": "Aggiorna dati Cloud",
+        "nl": "Cloudgegevens vernieuwen",
+        "pl": "Odśwież dane Cloud",
+        "pt": "Atualizar dados da Cloud",
+        "ru": "Обновить данные Cloud",
+        "uk": "Оновити дані Cloud",
+        "zh-cn": "刷新云数据"
+      },
+      "type": "boolean",
+      "role": "button",
+      "read": false,
+      "write": true,
+      "def": false,
+      "desc": {
+        "de": "true schreiben, um Szenen, Snapshots und Capabilities für dieses Gerät neu aus der Govee-Cloud zu laden. Nach Erstellen eines neuen Snapshots in der Govee-Home-App nutzen.",
+        "en": "Write true to re-fetch scenes, snapshots and capabilities for this device from the Govee Cloud. Use after creating a new snapshot in the Govee Home app.",
+        "es": "Escribe true para volver a cargar escenas, snapshots y capacidades de este dispositivo desde la Govee Cloud. Úsalo tras crear un snapshot en la app Govee Home.",
+        "fr": "Écrivez true pour récupérer à nouveau les scènes, snapshots et capabilities de cet appareil depuis le Cloud Govee. À utiliser après création d'un snapshot dans l'app Govee Home.",
+        "it": "Scrivi true per ricaricare scene, snapshot e capacità di questo dispositivo dal Cloud Govee. Usa dopo aver creato uno snapshot nell'app Govee Home.",
+        "nl": "Schrijf true om scènes, snapshots en capabilities voor dit apparaat opnieuw uit de Govee-cloud te halen. Gebruik dit na het aanmaken van een nieuwe snapshot in de Govee Home-app.",
+        "pl": "Wpisz true, aby ponownie pobrać sceny, snapshoty i capabilities tego urządzenia z Govee Cloud. Użyj po utworzeniu nowego snapshotu w aplikacji Govee Home.",
+        "pt": "Escreve true para recarregar cenas, snapshots e capacidades deste dispositivo a partir da Govee Cloud. Usa após criar um novo snapshot na app Govee Home.",
+        "ru": "Запиши true, чтобы заново загрузить сцены, снапшоты и возможности этого устройства из Govee Cloud. Использовать после создания нового снапшота в приложении Govee Home.",
+        "uk": "Запиши true, щоб знову завантажити сцени, знімки та можливості цього пристрою з Govee Cloud. Використовуй після створення нового знімка в додатку Govee Home.",
+        "zh-cn": "写入 true 以从 Govee 云重新拉取本设备的场景、快照和功能。在 Govee Home 应用中新建快照后使用。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "refreshCloud"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.snapshots.refresh_cloud"
+  },
+  "govee-smart.0.devices.h7073-0091.snapshots.snapshot_cloud": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Cloud-Snapshot",
+        "en": "Cloud Snapshot",
+        "es": "Cloud snapshot",
+        "fr": "Cloud snapshot",
+        "it": "Cloud snapshot",
+        "nl": "Cloud-snapshot",
+        "pl": "Cloud snapshot",
+        "pt": "Cloud Snapshot",
+        "ru": "Cloud-снапшот",
+        "uk": "Cloud-знімок",
+        "zh-cn": "Cloud 快照"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "0": "---"
+      },
+      "def": "0",
+      "desc": {
+        "de": "Snapshots, die du in der Govee-Home-App gespeichert hast. Bei Auswahl wird der Zustand auf dem Gerät wiederhergestellt.",
+        "en": "Snapshots you saved in the Govee Home app. Selecting one replays that state on the device.",
+        "es": "Snapshots guardados en la app Govee Home. Al seleccionar uno se reproduce el estado en el dispositivo.",
+        "fr": "Snapshots enregistrés dans l'app Govee Home. Sélectionner un snapshot rejoue l'état sur l'appareil.",
+        "it": "Snapshot salvati nell'app Govee Home. Selezionandone uno si ripristina lo stato sul dispositivo.",
+        "nl": "Snapshots die je in de Govee Home-app hebt opgeslagen. Bij keuze wordt de toestand op het apparaat hersteld.",
+        "pl": "Snapshoty zapisane w aplikacji Govee Home. Wybór jednego odtwarza stan na urządzeniu.",
+        "pt": "Snapshots guardados na app Govee Home. Selecionar um repõe o estado no dispositivo.",
+        "ru": "Снапшоты, сохранённые в приложении Govee Home. Выбор воспроизводит состояние на устройстве.",
+        "uk": "Знімки, збережені в додатку Govee Home. Вибір відтворює стан на пристрої.",
+        "zh-cn": "在 Govee Home 应用中保存的快照。选择后会在设备上恢复该状态。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.dynamic_scene",
+      "capabilityInstance": "snapshot"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.snapshots.snapshot_cloud"
+  },
+  "govee-smart.0.devices.h7073-0091.snapshots.snapshot_delete": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Lokalen Snapshot löschen",
+        "en": "Delete Local Snapshot",
+        "es": "Eliminar snapshot local",
+        "fr": "Supprimer snapshot local",
+        "it": "Elimina snapshot locale",
+        "nl": "Lokale snapshot verwijderen",
+        "pl": "Usuń lokalny snapshot",
+        "pt": "Apagar snapshot local",
+        "ru": "Удалить локальный снапшот",
+        "uk": "Видалити локальний знімок",
+        "zh-cn": "删除本地快照"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "def": "",
+      "desc": {
+        "de": "Namen eines lokalen Snapshots schreiben, um ihn zu löschen. Govee-Home-App-Snapshots werden nicht berührt.",
+        "en": "Write a local snapshot name to delete it. Does not affect Govee Home app snapshots.",
+        "es": "Escribe el nombre de un snapshot local para borrarlo. No afecta los snapshots de la app Govee Home.",
+        "fr": "Écrivez le nom d'un snapshot local pour le supprimer. N'affecte pas les snapshots Govee Home.",
+        "it": "Scrivi il nome di uno snapshot locale per eliminarlo. Non tocca gli snapshot dell'app Govee Home.",
+        "nl": "Schrijf de naam van een lokale snapshot om hem te verwijderen. Geen effect op Govee Home-snapshots.",
+        "pl": "Wpisz nazwę lokalnego snapshotu, aby go usunąć. Nie wpływa na snapshoty Govee Home.",
+        "pt": "Escreve o nome de um snapshot local para o apagar. Não afeta os snapshots da app Govee Home.",
+        "ru": "Запиши имя локального снапшота, чтобы удалить его. Снапшоты Govee Home не затрагиваются.",
+        "uk": "Введи назву локального знімка, щоб його видалити. Знімки Govee Home не зачіпаються.",
+        "zh-cn": "输入本地快照名称以删除该快照。不会影响 Govee Home 应用的快照。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "snapshotDelete"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.snapshots.snapshot_delete"
+  },
+  "govee-smart.0.devices.h7073-0091.snapshots.snapshot_local": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Lokaler Snapshot",
+        "en": "Local Snapshot",
+        "es": "Snapshot local",
+        "fr": "Snapshot local",
+        "it": "Snapshot locale",
+        "nl": "Lokale snapshot",
+        "pl": "Lokalny snapshot",
+        "pt": "Snapshot local",
+        "ru": "Локальный снапшот",
+        "uk": "Локальний знімок",
+        "zh-cn": "本地快照"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "0": "---"
+      },
+      "def": "0",
+      "desc": {
+        "de": "Snapshots, die dieser Adapter lokal auf dem ioBroker-Server gespeichert hat. Unabhängig von der Govee-Home-App.",
+        "en": "Snapshots saved by this adapter on the ioBroker server. Independent of the Govee Home app.",
+        "es": "Snapshots guardados por este adaptador en el servidor ioBroker. Independiente de la app Govee Home.",
+        "fr": "Snapshots enregistrés par cet adaptateur sur le serveur ioBroker. Indépendants de l'app Govee Home.",
+        "it": "Snapshot salvati da questo adattatore sul server ioBroker. Indipendenti dall'app Govee Home.",
+        "nl": "Snapshots die deze adapter op de ioBroker-server opslaat. Onafhankelijk van de Govee Home-app.",
+        "pl": "Snapshoty zapisane przez ten adapter na serwerze ioBroker. Niezależne od aplikacji Govee Home.",
+        "pt": "Snapshots guardados por este adaptador no servidor ioBroker. Independente da app Govee Home.",
+        "ru": "Снапшоты, сохранённые этим адаптером на сервере ioBroker. Независимо от приложения Govee Home.",
+        "uk": "Знімки, збережені цим адаптером на сервері ioBroker. Незалежно від додатка Govee Home.",
+        "zh-cn": "由本适配器保存在 ioBroker 服务器上的快照。与 Govee Home 应用无关。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "snapshotLocal"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.snapshots.snapshot_local"
+  },
+  "govee-smart.0.devices.h7073-0091.snapshots.snapshot_save": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Lokalen Snapshot speichern",
+        "en": "Save Local Snapshot",
+        "es": "Guardar snapshot local",
+        "fr": "Sauvegarder snapshot local",
+        "it": "Salva snapshot locale",
+        "nl": "Lokale snapshot opslaan",
+        "pl": "Zapisz lokalny snapshot",
+        "pt": "Guardar snapshot local",
+        "ru": "Сохранить локальный снапшот",
+        "uk": "Зберегти локальний знімок",
+        "zh-cn": "保存本地快照"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "def": "",
+      "desc": {
+        "de": "Namen schreiben, um den aktuellen Gerätezustand (Power, Helligkeit, Farbe, Segment-Farben) als neuen lokalen Snapshot zu speichern.",
+        "en": "Write a name to save the current device state (power, brightness, colour, per-segment colours) as a new local snapshot.",
+        "es": "Escribe un nombre para guardar el estado actual (encendido, brillo, color, colores por segmento) como nuevo snapshot local.",
+        "fr": "Écrivez un nom pour enregistrer l'état actuel (marche, luminosité, couleur, couleurs par segment) comme nouveau snapshot local.",
+        "it": "Scrivi un nome per salvare lo stato attuale (accensione, luminosità, colore, colori per segmento) come nuovo snapshot locale.",
+        "nl": "Schrijf een naam om de huidige toestand (aan, helderheid, kleur, segmentkleuren) als nieuwe lokale snapshot op te slaan.",
+        "pl": "Wpisz nazwę, aby zapisać bieżący stan urządzenia (zasilanie, jasność, kolor, kolory segmentów) jako nowy lokalny snapshot.",
+        "pt": "Escreve um nome para guardar o estado atual do dispositivo (ligação, brilho, cor, cores por segmento) como novo snapshot local.",
+        "ru": "Запиши имя, чтобы сохранить текущее состояние устройства (питание, яркость, цвет, цвета сегментов) как новый локальный снапшот.",
+        "uk": "Введи назву, щоб зберегти поточний стан пристрою (живлення, яскравість, колір, кольори сегментів) як новий локальний знімок.",
+        "zh-cn": "输入名称以将当前设备状态（电源、亮度、颜色、各分段颜色）保存为新的本地快照。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "snapshotSave"
+    },
+    "_id": "govee-smart.0.devices.h7073-0091.snapshots.snapshot_save"
+  },
   "govee-smart.0.devices.h7102-0008": {
     "type": "device",
     "common": {
@@ -19969,17 +21563,17 @@
       "max": 30,
       "def": 5,
       "desc": {
-        "de": "Die Temperatur, auf die das Gerät hinarbeitet, immer in °C im Bereich, den das Modell angibt. Ein Modell, das in °F arbeitet, bekommt sie in ganzen °F, und der Datenpunkt bestätigt den °C-Wert, der gesendet wurde.",
-        "en": "The temperature the appliance works towards, always in °C within the range the model declares. A model that works in °F receives it in whole °F, and the datapoint confirms the °C value that was sent.",
-        "es": "La temperatura hacia la que trabaja el aparato, siempre en °C dentro del rango que declara el modelo. Un modelo que trabaja en °F la recibe en °F enteros, y el punto de datos confirma el valor en °C que se envió.",
-        "fr": "La température visée par l'appareil, toujours en °C dans la plage déclarée par le modèle. Un modèle qui fonctionne en °F la reçoit en °F entiers, et le point de données confirme la valeur en °C envoyée.",
-        "it": "La temperatura verso cui lavora l'apparecchio, sempre in °C nell'intervallo dichiarato dal modello. Un modello che lavora in °F la riceve in °F interi, e il datapoint conferma il valore in °C inviato.",
-        "nl": "De temperatuur waar het apparaat naartoe werkt, altijd in °C binnen het bereik dat het model opgeeft. Een model dat in °F werkt, krijgt hem in hele °F, en het datapunt bevestigt de verzonden waarde in °C.",
-        "pl": "Temperatura, do której dąży urządzenie, zawsze w °C w zakresie deklarowanym przez model. Model pracujący w °F otrzymuje ją w pełnych °F, a punkt danych potwierdza wysłaną wartość w °C.",
-        "pt": "A temperatura para a qual o aparelho trabalha, sempre em °C dentro do intervalo que o modelo declara. Um modelo que trabalha em °F recebe-a em °F inteiros, e o ponto de dados confirma o valor em °C que foi enviado.",
-        "ru": "Температура, к которой стремится прибор, всегда в °C в диапазоне, заявленном моделью. Модель, работающая в °F, получает её в целых °F, а точка данных подтверждает отправленное значение в °C.",
-        "uk": "Температура, до якої прагне прилад, завжди в °C у діапазоні, заявленому моделлю. Модель, що працює в °F, отримує її в цілих °F, а точка даних підтверджує надіслане значення в °C.",
-        "zh-cn": "设备努力达到的温度，始终以 °C 表示，在型号声明的范围内。以 °F 工作的型号会收到整数 °F，数据点确认的是已发送的 °C 值。"
+        "de": "Die Temperatur, auf die das Gerät hinarbeitet, in der Einheit, die dafür in der Govee-App eingestellt ist (°C, solange sie nicht bekannt ist), im Bereich, den das Modell angibt. Der Datenpunkt bestätigt den Wert, der gesendet wurde.",
+        "en": "The temperature the appliance works towards, in the unit set for it in the Govee app (°C while that is not known), within the range the model declares. The datapoint confirms the value that was sent.",
+        "es": "La temperatura hacia la que trabaja el aparato, en la unidad configurada para él en la aplicación Govee (°C mientras no se conozca), dentro del rango que declara el modelo. El punto de datos confirma el valor que se envió.",
+        "fr": "La température visée par l'appareil, dans l'unité réglée pour lui dans l'application Govee (°C tant qu'elle n'est pas connue), dans la plage déclarée par le modèle. Le point de données confirme la valeur envoyée.",
+        "it": "La temperatura verso cui lavora l'apparecchio, nell'unità impostata per esso nell'app Govee (°C finché non è nota), nell'intervallo dichiarato dal modello. Il datapoint conferma il valore inviato.",
+        "nl": "De temperatuur waar het apparaat naartoe werkt, in de eenheid die ervoor is ingesteld in de Govee-app (°C zolang die niet bekend is), binnen het bereik dat het model opgeeft. Het datapunt bevestigt de verzonden waarde.",
+        "pl": "Temperatura, do której dąży urządzenie, w jednostce ustawionej dla niego w aplikacji Govee (°C, dopóki nie jest znana), w zakresie deklarowanym przez model. Punkt danych potwierdza wysłaną wartość.",
+        "pt": "A temperatura para a qual o aparelho trabalha, na unidade definida para ele na aplicação Govee (°C enquanto não for conhecida), dentro do intervalo que o modelo declara. O ponto de dados confirma o valor que foi enviado.",
+        "ru": "Температура, к которой стремится прибор, в единице, заданной для него в приложении Govee (°C, пока она неизвестна), в диапазоне, заявленном моделью. Точка данных подтверждает отправленное значение.",
+        "uk": "Температура, до якої прагне прилад, в одиниці, заданій для нього в застосунку Govee (°C, доки вона невідома), у діапазоні, заявленому моделлю. Точка даних підтверджує надіслане значення.",
+        "zh-cn": "设备努力达到的温度，采用 Govee 应用中为该设备设置的单位（未知时为 °C），在型号声明的范围内。数据点确认的是已发送的值。"
       }
     },
     "native": {
@@ -20747,22 +22341,22 @@
       "role": "level.temperature",
       "read": true,
       "write": true,
-      "unit": "°C",
-      "min": 5,
-      "max": 30,
-      "def": 5,
+      "unit": "°F",
+      "min": 41,
+      "max": 86,
+      "def": 41,
       "desc": {
-        "de": "Die Temperatur, auf die das Gerät hinarbeitet, immer in °C im Bereich, den das Modell angibt. Ein Modell, das in °F arbeitet, bekommt sie in ganzen °F, und der Datenpunkt bestätigt den °C-Wert, der gesendet wurde.",
-        "en": "The temperature the appliance works towards, always in °C within the range the model declares. A model that works in °F receives it in whole °F, and the datapoint confirms the °C value that was sent.",
-        "es": "La temperatura hacia la que trabaja el aparato, siempre en °C dentro del rango que declara el modelo. Un modelo que trabaja en °F la recibe en °F enteros, y el punto de datos confirma el valor en °C que se envió.",
-        "fr": "La température visée par l'appareil, toujours en °C dans la plage déclarée par le modèle. Un modèle qui fonctionne en °F la reçoit en °F entiers, et le point de données confirme la valeur en °C envoyée.",
-        "it": "La temperatura verso cui lavora l'apparecchio, sempre in °C nell'intervallo dichiarato dal modello. Un modello che lavora in °F la riceve in °F interi, e il datapoint conferma il valore in °C inviato.",
-        "nl": "De temperatuur waar het apparaat naartoe werkt, altijd in °C binnen het bereik dat het model opgeeft. Een model dat in °F werkt, krijgt hem in hele °F, en het datapunt bevestigt de verzonden waarde in °C.",
-        "pl": "Temperatura, do której dąży urządzenie, zawsze w °C w zakresie deklarowanym przez model. Model pracujący w °F otrzymuje ją w pełnych °F, a punkt danych potwierdza wysłaną wartość w °C.",
-        "pt": "A temperatura para a qual o aparelho trabalha, sempre em °C dentro do intervalo que o modelo declara. Um modelo que trabalha em °F recebe-a em °F inteiros, e o ponto de dados confirma o valor em °C que foi enviado.",
-        "ru": "Температура, к которой стремится прибор, всегда в °C в диапазоне, заявленном моделью. Модель, работающая в °F, получает её в целых °F, а точка данных подтверждает отправленное значение в °C.",
-        "uk": "Температура, до якої прагне прилад, завжди в °C у діапазоні, заявленому моделлю. Модель, що працює в °F, отримує її в цілих °F, а точка даних підтверджує надіслане значення в °C.",
-        "zh-cn": "设备努力达到的温度，始终以 °C 表示，在型号声明的范围内。以 °F 工作的型号会收到整数 °F，数据点确认的是已发送的 °C 值。"
+        "de": "Die Temperatur, auf die das Gerät hinarbeitet, in der Einheit, die dafür in der Govee-App eingestellt ist (°C, solange sie nicht bekannt ist), im Bereich, den das Modell angibt. Der Datenpunkt bestätigt den Wert, der gesendet wurde.",
+        "en": "The temperature the appliance works towards, in the unit set for it in the Govee app (°C while that is not known), within the range the model declares. The datapoint confirms the value that was sent.",
+        "es": "La temperatura hacia la que trabaja el aparato, en la unidad configurada para él en la aplicación Govee (°C mientras no se conozca), dentro del rango que declara el modelo. El punto de datos confirma el valor que se envió.",
+        "fr": "La température visée par l'appareil, dans l'unité réglée pour lui dans l'application Govee (°C tant qu'elle n'est pas connue), dans la plage déclarée par le modèle. Le point de données confirme la valeur envoyée.",
+        "it": "La temperatura verso cui lavora l'apparecchio, nell'unità impostata per esso nell'app Govee (°C finché non è nota), nell'intervallo dichiarato dal modello. Il datapoint conferma il valore inviato.",
+        "nl": "De temperatuur waar het apparaat naartoe werkt, in de eenheid die ervoor is ingesteld in de Govee-app (°C zolang die niet bekend is), binnen het bereik dat het model opgeeft. Het datapunt bevestigt de verzonden waarde.",
+        "pl": "Temperatura, do której dąży urządzenie, w jednostce ustawionej dla niego w aplikacji Govee (°C, dopóki nie jest znana), w zakresie deklarowanym przez model. Punkt danych potwierdza wysłaną wartość.",
+        "pt": "A temperatura para a qual o aparelho trabalha, na unidade definida para ele na aplicação Govee (°C enquanto não for conhecida), dentro do intervalo que o modelo declara. O ponto de dados confirma o valor que foi enviado.",
+        "ru": "Температура, к которой стремится прибор, в единице, заданной для него в приложении Govee (°C, пока она неизвестна), в диапазоне, заявленном моделью. Точка данных подтверждает отправленное значение.",
+        "uk": "Температура, до якої прагне прилад, в одиниці, заданій для нього в застосунку Govee (°C, доки вона невідома), у діапазоні, заявленому моделлю. Точка даних підтверджує надіслане значення.",
+        "zh-cn": "设备努力达到的温度，采用 Govee 应用中为该设备设置的单位（未知时为 °C），在型号声明的范围内。数据点确认的是已发送的值。"
       }
     },
     "native": {
@@ -21163,30 +22757,27 @@
         "uk": "Температура",
         "zh-cn": "温度"
       },
+      "desc": {
+        "de": "Die Temperatur, die das Gerät zuletzt gemeldet hat, in der Einheit, die dafür in der Govee-App eingestellt ist (°C, solange sie nicht bekannt ist). Sie kommt nur mit einem Govee-Account.",
+        "en": "The temperature the device last reported, in the unit set for it in the Govee app (°C while that is not known). It comes only with a Govee account.",
+        "es": "La temperatura que el aparato informó por última vez, en la unidad configurada para él en la aplicación Govee (°C mientras no se conozca). Solo llega con una cuenta Govee.",
+        "fr": "La température signalée en dernier par l'appareil, dans l'unité réglée pour lui dans l'application Govee (°C tant qu'elle n'est pas connue). Elle n'arrive qu'avec un compte Govee.",
+        "it": "La temperatura segnalata per ultima dall'apparecchio, nell'unità impostata per esso nell'app Govee (°C finché non è nota). Arriva solo con un account Govee.",
+        "nl": "De temperatuur die het apparaat het laatst meldde, in de eenheid die ervoor is ingesteld in de Govee-app (°C zolang die niet bekend is). Ze komt alleen met een Govee-account.",
+        "pl": "Temperatura ostatnio zgłoszona przez urządzenie, w jednostce ustawionej dla niego w aplikacji Govee (°C, dopóki nie jest znana). Przychodzi tylko z kontem Govee.",
+        "pt": "A temperatura que o aparelho comunicou por último, na unidade definida para ele na aplicação Govee (°C enquanto não for conhecida). Só chega com uma conta Govee.",
+        "ru": "Температура, которую прибор сообщил последней, в единице, заданной для него в приложении Govee (°C, пока она неизвестна). Поступает только при наличии учётной записи Govee.",
+        "uk": "Температура, яку прилад повідомив останньою, в одиниці, заданій для нього в застосунку Govee (°C, доки вона невідома). Надходить лише з обліковим записом Govee.",
+        "zh-cn": "设备最近一次报告的温度，采用 Govee 应用中为该设备设置的单位（未知时为 °C）。仅在使用 Govee 账户时提供。"
+      },
       "type": "number",
       "role": "value.temperature",
       "read": true,
       "write": false,
-      "unit": "°C",
-      "def": 0,
-      "desc": {
-        "de": "Die Temperatur, die der Sensor zuletzt gemeldet hat, immer in °C — ein Modell, das in °F meldet, wird umgerechnet. 0 bis zur ersten Meldung. Geschrieben wird nur bei einer Änderung, daher zeigt der Zeitstempel die letzte Änderung, nicht die letzte Meldung.",
-        "en": "The temperature the sensor last reported, always in °C — a model that reports in °F is converted. 0 until its first report. Written only when it changes, so the timestamp shows the last change, not the last report.",
-        "es": "La temperatura que el sensor informó por última vez, siempre en °C: un modelo que informa en °F se convierte. 0 hasta el primer informe. Solo se escribe cuando cambia, así que la marca de tiempo muestra el último cambio, no el último informe.",
-        "fr": "La température signalée en dernier par le capteur, toujours en °C — un modèle qui la signale en °F est converti. 0 jusqu'au premier rapport. Écrit uniquement lorsqu'il change : l'horodatage indique donc le dernier changement, pas le dernier rapport.",
-        "it": "La temperatura segnalata per ultima dal sensore, sempre in °C — un modello che la segnala in °F viene convertito. 0 fino alla prima segnalazione. Viene scritto solo quando cambia, quindi il timestamp mostra l'ultima modifica, non l'ultima segnalazione.",
-        "nl": "De temperatuur die de sensor het laatst meldde, altijd in °C — een model dat in °F meldt, wordt omgerekend. 0 tot de eerste melding. Wordt alleen bij een wijziging geschreven, dus de tijdstempel toont de laatste wijziging, niet de laatste melding.",
-        "pl": "Temperatura ostatnio zgłoszona przez czujnik, zawsze w °C — model zgłaszający w °F jest przeliczany. 0 do pierwszego zgłoszenia. Zapisywany tylko przy zmianie, więc znacznik czasu pokazuje ostatnią zmianę, a nie ostatnie zgłoszenie.",
-        "pt": "A temperatura que o sensor comunicou por último, sempre em °C — um modelo que comunica em °F é convertido. 0 até ao primeiro relato. Só é escrito quando muda, por isso o carimbo de data/hora mostra a última alteração, não o último relato.",
-        "ru": "Температура, которую датчик сообщил последней, всегда в °C — модель, сообщающая в °F, пересчитывается. 0 до первого сообщения. Записывается только при изменении, поэтому метка времени показывает последнее изменение, а не последнее сообщение.",
-        "uk": "Температура, яку датчик повідомив останньою, завжди в °C — модель, що повідомляє в °F, перераховується. 0 до першого повідомлення. Записується лише під час зміни, тому мітка часу показує останню зміну, а не останнє повідомлення.",
-        "zh-cn": "传感器最近一次报告的温度，始终以 °C 表示——以 °F 报告的型号会被换算。首次报告前为 0。仅在数值变化时写入，因此时间戳显示的是最后一次变化，而非最后一次报告。"
-      }
+      "unit": "°F",
+      "def": 0
     },
-    "native": {
-      "capabilityType": "devices.capabilities.property",
-      "capabilityInstance": "sensorTemperature"
-    },
+    "native": {},
     "_id": "govee-smart.0.devices.h7131-0012.sensor.temperature"
   },
   "govee-smart.0.devices.h7141-0007": {
@@ -22774,17 +24365,17 @@
       "max": 100,
       "def": 40,
       "desc": {
-        "de": "Die Temperatur, auf die das Gerät hinarbeitet, immer in °C im Bereich, den das Modell angibt. Ein Modell, das in °F arbeitet, bekommt sie in ganzen °F, und der Datenpunkt bestätigt den °C-Wert, der gesendet wurde.",
-        "en": "The temperature the appliance works towards, always in °C within the range the model declares. A model that works in °F receives it in whole °F, and the datapoint confirms the °C value that was sent.",
-        "es": "La temperatura hacia la que trabaja el aparato, siempre en °C dentro del rango que declara el modelo. Un modelo que trabaja en °F la recibe en °F enteros, y el punto de datos confirma el valor en °C que se envió.",
-        "fr": "La température visée par l'appareil, toujours en °C dans la plage déclarée par le modèle. Un modèle qui fonctionne en °F la reçoit en °F entiers, et le point de données confirme la valeur en °C envoyée.",
-        "it": "La temperatura verso cui lavora l'apparecchio, sempre in °C nell'intervallo dichiarato dal modello. Un modello che lavora in °F la riceve in °F interi, e il datapoint conferma il valore in °C inviato.",
-        "nl": "De temperatuur waar het apparaat naartoe werkt, altijd in °C binnen het bereik dat het model opgeeft. Een model dat in °F werkt, krijgt hem in hele °F, en het datapunt bevestigt de verzonden waarde in °C.",
-        "pl": "Temperatura, do której dąży urządzenie, zawsze w °C w zakresie deklarowanym przez model. Model pracujący w °F otrzymuje ją w pełnych °F, a punkt danych potwierdza wysłaną wartość w °C.",
-        "pt": "A temperatura para a qual o aparelho trabalha, sempre em °C dentro do intervalo que o modelo declara. Um modelo que trabalha em °F recebe-a em °F inteiros, e o ponto de dados confirma o valor em °C que foi enviado.",
-        "ru": "Температура, к которой стремится прибор, всегда в °C в диапазоне, заявленном моделью. Модель, работающая в °F, получает её в целых °F, а точка данных подтверждает отправленное значение в °C.",
-        "uk": "Температура, до якої прагне прилад, завжди в °C у діапазоні, заявленому моделлю. Модель, що працює в °F, отримує її в цілих °F, а точка даних підтверджує надіслане значення в °C.",
-        "zh-cn": "设备努力达到的温度，始终以 °C 表示，在型号声明的范围内。以 °F 工作的型号会收到整数 °F，数据点确认的是已发送的 °C 值。"
+        "de": "Die Temperatur, auf die das Gerät hinarbeitet, in der Einheit, die dafür in der Govee-App eingestellt ist (°C, solange sie nicht bekannt ist), im Bereich, den das Modell angibt. Der Datenpunkt bestätigt den Wert, der gesendet wurde.",
+        "en": "The temperature the appliance works towards, in the unit set for it in the Govee app (°C while that is not known), within the range the model declares. The datapoint confirms the value that was sent.",
+        "es": "La temperatura hacia la que trabaja el aparato, en la unidad configurada para él en la aplicación Govee (°C mientras no se conozca), dentro del rango que declara el modelo. El punto de datos confirma el valor que se envió.",
+        "fr": "La température visée par l'appareil, dans l'unité réglée pour lui dans l'application Govee (°C tant qu'elle n'est pas connue), dans la plage déclarée par le modèle. Le point de données confirme la valeur envoyée.",
+        "it": "La temperatura verso cui lavora l'apparecchio, nell'unità impostata per esso nell'app Govee (°C finché non è nota), nell'intervallo dichiarato dal modello. Il datapoint conferma il valore inviato.",
+        "nl": "De temperatuur waar het apparaat naartoe werkt, in de eenheid die ervoor is ingesteld in de Govee-app (°C zolang die niet bekend is), binnen het bereik dat het model opgeeft. Het datapunt bevestigt de verzonden waarde.",
+        "pl": "Temperatura, do której dąży urządzenie, w jednostce ustawionej dla niego w aplikacji Govee (°C, dopóki nie jest znana), w zakresie deklarowanym przez model. Punkt danych potwierdza wysłaną wartość.",
+        "pt": "A temperatura para a qual o aparelho trabalha, na unidade definida para ele na aplicação Govee (°C enquanto não for conhecida), dentro do intervalo que o modelo declara. O ponto de dados confirma o valor que foi enviado.",
+        "ru": "Температура, к которой стремится прибор, в единице, заданной для него в приложении Govee (°C, пока она неизвестна), в диапазоне, заявленном моделью. Точка данных подтверждает отправленное значение.",
+        "uk": "Температура, до якої прагне прилад, в одиниці, заданій для нього в застосунку Govee (°C, доки вона невідома), у діапазоні, заявленому моделлю. Точка даних підтверджує надіслане значення.",
+        "zh-cn": "设备努力达到的温度，采用 Govee 应用中为该设备设置的单位（未知时为 °C），在型号声明的范围内。数据点确认的是已发送的值。"
       }
     },
     "native": {
@@ -24036,7 +25627,9 @@
       "states": {
         "0": "---",
         "1": "Energic",
-        "2": "Rhythm"
+        "2": "Rhythm",
+        "3": "Spectrum",
+        "4": "Rolling"
       },
       "def": "0",
       "desc": {

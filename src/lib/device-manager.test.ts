@@ -3711,6 +3711,24 @@ describe("DeviceManager — loadFromCache merge", () => {
         expect(builds).toEqual(["°F"]);
       });
 
+      it("takes the calibration from the account's settings — for the listed reading and the device's own reports", async () => {
+        const { dm: dm2, dev, poll } = rig("H5140");
+        const shown: unknown[] = [];
+        dm2.setOnCloudCapabilities((_device, caps) => {
+          shown.push(...caps.filter(c => c.instance === "sensorTemperature").map(c => c.state?.value));
+        });
+        await poll({ temCali: 50 }, 2620);
+        await poll({}, undefined);
+        expect(dev.temperatureCalibration, "an entry without the setting changes nothing").toBe(0.5);
+        dm2.handleMqttStatus({
+          sku: "H5140",
+          device: "AABBCCDDEEFF110B",
+          op: { command: ["qgpSCJoQOwPkhwEAAAAAAAAAACo="] },
+        });
+        dm2.releaseHeldPushes();
+        expect(shown).toEqual([26.7, 21.8]);
+      });
+
       it("the account's settings say nothing about a kettle, which reports its own", async () => {
         const { dev, poll } = rig("H7175");
         await poll({ fahOpen: true });

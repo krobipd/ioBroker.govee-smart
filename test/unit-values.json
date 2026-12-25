@@ -47,6 +47,19 @@
     "unit": "%",
     "file": "test/fixtures/inventory/govee-h5140-state.json"
   },
+  "devices.h5140-0016.sensor.temperature": {
+    "id": "devices.h5140-0016.sensor.temperature",
+    "recorded": 2130,
+    "unit": "%°C",
+    "file": "test/fixtures/inventory/govee-h5140-status.json",
+    "encoded": {
+      "field": ["op", "command", 0],
+      "encoding": "base64",
+      "offset": 2,
+      "bytes": 2,
+      "order": "little"
+    }
+  },
   "devices.h5179-0003.sensor.humidity": {
     "id": "devices.h5179-0003.sensor.humidity",
     "recorded": 7910,
@@ -262,6 +275,19 @@
     "recorded": 79,
     "unit": "°F",
     "file": "test/fixtures/inventory/govee-h7131-state.json"
+  },
+  "devices.h7131-0012.sensor.temperature": {
+    "id": "devices.h7131-0012.sensor.temperature",
+    "recorded": 720000,
+    "unit": "‱°F",
+    "file": "test/fixtures/inventory/govee-h7131-status.json",
+    "encoded": {
+      "field": ["op", "command", 6],
+      "encoding": "base64",
+      "offset": 7,
+      "bytes": 3,
+      "order": "big"
+    }
   },
   "devices.h7141-0007.control.humidity": {
     "id": "devices.h7141-0007.control.humidity",

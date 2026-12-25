@@ -133,6 +133,7 @@ export function cachedToGoveeDevice(cached: CachedDeviceData): GoveeDevice {
         : undefined,
     manualSegments: plausibleSegmentIndices(rest.manualSegments),
     temperatureUnit: temperatureUnitOf(rest.temperatureUnit),
+    temperatureCalibration: Number.isFinite(rest.temperatureCalibration) ? rest.temperatureCalibration : undefined,
     temperatureReported: rest.temperatureReported === true ? true : undefined,
     snapshotBleCmds: snapshotPacketsFromCache(rest.snapshotBleCmds),
     pushReports: Array.isArray(rest.pushReports)

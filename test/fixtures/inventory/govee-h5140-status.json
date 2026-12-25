@@ -1,0 +1,8 @@
+{
+  "sku": "H5140",
+  "device": "AA:BB:CC:DD:EE:FF:00:16",
+  "cmd": "status",
+  "op": {
+    "command": ["qgpSCJoQOwPkhwEAAAAAAAAAACo="]
+  }
+}
