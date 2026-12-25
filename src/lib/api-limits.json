@@ -84,6 +84,24 @@
       ]
     },
     {
+      "name": "Govee account login",
+      "match": {
+        "host": "app2.govee.com",
+        "kind": "http",
+        "method": "POST",
+        "pathPattern": "^/account/rest/account/v2/login$",
+        "bodyPattern": "\"client\":\"(?<account>[0-9a-f]{32})\""
+      },
+      "limits": [
+        {
+          "max": 3,
+          "seconds": 3600,
+          "per": "account",
+          "source": "own cap of the adapter — Govee documents none: about six logins an hour over eight hours locked an account for 24 hours (wez/govee2mqtt #702); the account client asks the call gate (call-gate.ts) before a login and pauses while the window is full, the window outlives a restart (limit-memory.ts)"
+        }
+      ]
+    },
+    {
       "name": "Govee App API libraries",
       "match": {
         "host": "app2.govee.com",

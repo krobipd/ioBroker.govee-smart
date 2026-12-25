@@ -1,11 +1,10 @@
 import * as crypto from "node:crypto";
 import * as mqtt from "mqtt";
+import { counterpartNamed } from "./api-limits";
 import { httpsRequest, type HttpsRequestFn } from "./http-client";
 import { GOVEE_APP_BASE_URL, buildGoveeAppHeaders, deriveGoveeClientId } from "./govee-constants";
 import {
-  MQTT_LOGIN_WINDOW_MS,
   MQTT_MAX_AUTH_FAILURES,
-  MQTT_MAX_LOGINS_PER_WINDOW,
   MQTT_REFRESH_RETRY_MS,
   VERIFICATION_REQUEST_THROTTLE_MS,
   clampTimerMs,
@@ -136,37 +135,16 @@ export class LoginRejectedError extends Error {
 }
 
 /**
- * The account's login window — every login that reached Govee inside the last
- * {@link MQTT_LOGIN_WINDOW_MS}, successful or not (govee2mqtt #702: ~6
- * successful logins an hour led to a 24 h lock). ONE per account: the live
- * client and the admin "Test login" probe count into the same window, so a
- * user testing repeatedly cannot log in more often than the adapter itself.
+ * The declared window of the account login (api-limits.json). The #39 cap counts only REJECTED logins; a broker that
+ * keeps dropping the connection after a good login (port 8883 blocked, CONNACK "not authorized") turned every reconnect
+ * into another successful one, which is how govee2mqtt #702 got its account locked. The call gate counts every login it
+ * lets out, the live client's and the admin probe's alike, per account and over a restart.
  */
-export class LoginWindow {
-  private times: number[] = [];
+export const ACCOUNT_LOGIN = counterpartNamed("Govee account login");
+const LOGIN_LIMIT = ACCOUNT_LOGIN.limits[0];
 
-  /**
-   * Milliseconds until the next login is allowed — 0 while the window has room.
-   *
-   * @param now Current time in ms
-   */
-  waitMs(now: number): number {
-    this.times = this.times.filter(t => now - t < MQTT_LOGIN_WINDOW_MS);
-    if (this.times.length < MQTT_MAX_LOGINS_PER_WINDOW) {
-      return 0;
-    }
-    return this.times[0] + MQTT_LOGIN_WINDOW_MS - now;
-  }
-
-  /**
-   * Count a login Govee answered.
-   *
-   * @param now Current time in ms
-   */
-  note(now: number): void {
-    this.times.push(now);
-  }
-}
+/** How long until the next login of the account with this derived client id is allowed — 0 while there is room. */
+export type LoginWait = (account: string) => number;
 
 /** Callback for MQTT status updates */
 export type MqttStatusCallback = (update: MqttStatusUpdate) => void;
@@ -273,8 +251,8 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
    * against Govee marking the account as suspicious from rapid-fire user clicks.
    */
   private lastVerificationRequestMs = 0;
-  /** The account's login window — shared with the admin probe via {@link useLoginWindow}. */
-  private loginWindow = new LoginWindow();
+  /** Asked before every login — the call gate's answer, handed in via {@link setLoginWait}. */
+  private loginWait: LoginWait = () => 0;
   /** Sub-case of the last rejected login, for the connection card. */
   private lastErrorReason: LoginVerdict["reason"] = undefined;
   /** When the login window has room again (ms) — set with `loginWindowFull`, for the connection card. */
@@ -562,13 +540,13 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
   }
 
   /**
-   * Count logins into the account's shared window instead of a private one —
-   * the live client and every admin probe of the same account use one.
+   * Ask here before every login. The request itself would wait at the call
+   * gate until the window has room, up to an hour and without a word.
    *
-   * @param window The account's login window
+   * @param wait The call gate's answer for an account
    */
-  useLoginWindow(window: LoginWindow): void {
-    this.loginWindow = window;
+  setLoginWait(wait: LoginWait): void {
+    this.loginWait = wait;
   }
 
   /**
@@ -620,18 +598,15 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
         return;
       }
 
-      // Step 1: Login — at most MQTT_MAX_LOGINS_PER_WINDOW per window, a
+      // Step 1: Login — only while the declared window has room; a
       // successful one counts as much as a rejected one (issue #39 class).
-      const waitMs = this.loginWaitMs(Date.now());
+      const waitMs = this.loginWait(this.clientId);
       if (waitMs > 0) {
         this.pauseLogins(waitMs);
         return;
       }
       const codeWasSent = (this.verificationCode ?? "").trim().length > 0;
       const loginResp = await this.login();
-      // Counted once Govee ANSWERED — a POST that failed on the network never
-      // reached the account and must not use up the window.
-      this.noteLogin(Date.now());
       if (!loginResp.client) {
         // Dump the full response body (capped) so a bug report with
         // debug log shows exactly what Govee returned — useful when
@@ -1137,7 +1112,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
       this.armRefresh(MQTT_REFRESH_RETRY_MS);
       return;
     }
-    const waitMs = this.loginWaitMs(Date.now());
+    const waitMs = this.loginWait(this.clientId);
     if (waitMs > 0) {
       this.armRefresh(waitMs);
       return;
@@ -1147,7 +1122,6 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
     try {
       const codeWasSent = (this.verificationCode ?? "").trim().length > 0;
       const loginResp = await this.login();
-      this.noteLogin(Date.now());
       if (!loginResp.client) {
         // Rejected — counted exactly like a rejected connect-login (the live
         // session itself keeps running on its certificate). Verification or a
@@ -1236,24 +1210,6 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
   }
 
   /**
-   * Milliseconds until the next login is allowed — 0 while the window has room.
-   *
-   * @param now Current time in ms
-   */
-  private loginWaitMs(now: number): number {
-    return this.loginWindow.waitMs(now);
-  }
-
-  /**
-   * Count a login against the window.
-   *
-   * @param now Current time in ms
-   */
-  private noteLogin(now: number): void {
-    this.loginWindow.note(now);
-  }
-
-  /**
    * The login window is full: no login now, one retry when it has room again.
    * A probe does not wait — it reports the pause as its result.
    *
@@ -1271,7 +1227,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
     }
     if (this.loginPausedUntil <= Date.now()) {
       this.log.warn(
-        `MQTT: ${MQTT_MAX_LOGINS_PER_WINDOW} Govee logins within an hour — pausing logins until ${new Date(until).toLocaleTimeString()} to protect the account from a lock`,
+        `MQTT: ${LOGIN_LIMIT.max} Govee logins within an hour — pausing logins until ${new Date(until).toLocaleTimeString()} to protect the account from a lock`,
       );
     }
     this.loginPausedUntil = until;
@@ -1285,7 +1241,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
           this.reconnect();
         }
       },
-      clampTimerMs(waitMs, MQTT_LOGIN_WINDOW_MS),
+      clampTimerMs(waitMs, LOGIN_LIMIT.seconds * 1000),
     );
   }
 

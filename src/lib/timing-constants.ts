@@ -20,20 +20,6 @@ import { counterpartNamed, type Counterpart } from "./api-limits";
 export const MQTT_MAX_AUTH_FAILURES = 3;
 
 /**
- * Successful account logins allowed inside {@link MQTT_LOGIN_WINDOW_MS}. The
- * #39 cap above counts only REJECTED logins; a broker that keeps dropping the
- * connection after a good login (port 8883 blocked, CONNACK "not authorized")
- * turned every reconnect into another successful login — govee2mqtt #702 got
- * its account locked for 24 h exactly that way (~6 logins/h for 8 h). Since
- * 2.40.0 a reconnect reuses the last bundle, so a fresh login only follows an
- * expired token or a rejected certificate; this window is the backstop.
- */
-export const MQTT_MAX_LOGINS_PER_WINDOW = 3;
-
-/** Window for {@link MQTT_MAX_LOGINS_PER_WINDOW} (1 h). */
-export const MQTT_LOGIN_WINDOW_MS = 60 * 60 * 1000;
-
-/**
  * Token lifetime used when Govee's `token_expire_cycle` is missing or not a
  * finite number (1 h). Measured value 2026-09: ~57 600 s.
  */

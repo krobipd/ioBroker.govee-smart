@@ -165,6 +165,28 @@ describe("CallGate — requests: every counterpart they belong to, held until th
     expect(waited).toEqual([3000]);
   });
 
+  // while Govee is unreachable the rate limiter gives a never-sent command back (GV-15) and lets the next one go: without
+  // the short window at the gate the waiting commands would all go out at once, and the fleet counts each of them
+  it("a command that never reached Govee keeps its slot in the short window — an outage is no reason to rush", async () => {
+    const { gate, waited } = waitingGate();
+    const request = vi.mocked(httpsRequest);
+    request.mockReset();
+    request.mockRejectedValue(
+      Object.assign(new Error("getaddrinfo ENOTFOUND"), { code: "ENOTFOUND", neverSent: true }),
+    );
+    const control = (): Promise<unknown> =>
+      gate.https()({
+        method: "POST",
+        url: "https://openapi.api.govee.com/router/api/v1/device/control",
+        headers: {},
+        body: { requestId: "ctrl-1", payload: { sku: "H6199", device: "AA:BB:CC:DD:EE:FF:00:01" } },
+      });
+    for (let i = 0; i < 7; i++) {
+      await expect(control()).rejects.toThrow("ENOTFOUND");
+    }
+    expect(waited).toEqual([3000]);
+  });
+
   it("the host's window and the endpoint's both count: an App API library call fills the libraries lane only", async () => {
     const { gate, waited } = waitingGate();
     const request = vi.mocked(httpsRequest);

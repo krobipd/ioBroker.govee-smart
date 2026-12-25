@@ -6,10 +6,10 @@ import {
   counterpartFor,
   counterpartNamed,
   counterpartsFor,
-  deviceOf,
   fits,
   isPrivateHost,
   limitOf,
+  namedIn,
   type LimitedCall,
 } from "./api-limits";
 import { GoveeCloudClient } from "./govee-cloud-client";
@@ -135,8 +135,8 @@ describe("api-limits.json — every counterpart the adapter calls, once (GV-08)"
       body: JSON.stringify({ requestId: "state-7", payload: { sku: "H6199", device: "AA:BB:CC:DD:EE:FF:00:11" } }),
     };
     expect(fits(call, reads.match)).toBe(true);
-    expect(deviceOf(call, reads.match)).toBe("AA:BB:CC:DD:EE:FF:00:11");
-    expect(deviceOf({ ...call, body: "{}" }, reads.match)).toBeUndefined();
+    expect(namedIn(call, reads.match, "device")).toBe("AA:BB:CC:DD:EE:FF:00:11");
+    expect(namedIn({ ...call, body: "{}" }, reads.match, "device")).toBeUndefined();
   });
 
   it("every OpenAPI call the cloud client makes falls in its endpoint's window under its own device", async () => {
@@ -177,7 +177,7 @@ describe("api-limits.json — every counterpart the adapter calls, once (GV-08)"
     ]);
     for (const call of sent.slice(1)) {
       const c = counterpartsFor(call).find(d => d.name !== "Govee OpenAPI (REST)")!;
-      expect(deviceOf(call, c.match), call.path).toBe(device);
+      expect(namedIn(call, c.match, "device"), call.path).toBe(device);
     }
   });
 

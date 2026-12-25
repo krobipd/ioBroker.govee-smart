@@ -1,6 +1,6 @@
 // The gate that keeps the short windows of api-limits.json (GV-08) for every request — per adapter instance.
-import { counterpartsFor, deviceOf, type Counterpart, type LimitedCall } from "./api-limits";
-import { SlotLanes, type LaneMemory } from "./call-window";
+import { counterpartsFor, namedIn, type Counterpart, type LimitedCall } from "./api-limits";
+import { SlotLanes, type LaneMemory, type Slot } from "./call-window";
 import { HttpError, httpsRequest, type HttpsRequestFn } from "./http-client";
 import { MAX_RATE_LIMIT_RETRY_MS, MIN_RATE_LIMIT_RETRY_MS } from "./timing-constants";
 
@@ -14,6 +14,13 @@ const DEFAULT_RETRY_AFTER_MS = 60_000;
 export const GATE_MAX_WINDOW_SECONDS = 3600;
 
 /**
+ * Up to this length a window paces the sending itself and counts every request, also one that never left this host:
+ * while Govee is unreachable the waiting commands would otherwise all go out at once. A longer window would lock the
+ * adapter out for calls the counterpart never saw — there such a call gives its slot back (GV-15).
+ */
+const PACING_WINDOW_SECONDS = 60;
+
+/**
  * How soon a sent-and-done call looks again when the slot it needs is still open — never the case while every caller
  * ends its call right after the transport call, as {@link CallGate.tryAdmit} asks.
  */
@@ -21,7 +28,7 @@ const OPEN_SLOT_RECHECK_MS = 100;
 
 /** One short window a call counts in: its lane and its limit. */
 interface GateWindow {
-  /** Counterpart, limit and lane (account, host or device). */
+  /** Counterpart, limit and lane (account, one named account, host or device). */
   key: string;
   /** Calls the window allows. */
   max: number;
@@ -58,12 +65,12 @@ export class CallGate {
    *
    * @param counterparts The counterparts the call belongs to
    * @param host The host called (for `per: "host"`)
-   * @param device The device it is for (for `per: "device"`), when the call names one
+   * @param named The device or account the call names for a counterpart, when it names one
    */
   private windowsOf(
     counterparts: readonly Counterpart[],
     host: string,
-    device?: (c: Counterpart) => string | undefined,
+    named?: (c: Counterpart, group: "device" | "account") => string | undefined,
   ): GateWindow[] {
     const windows: GateWindow[] = [];
     for (const c of counterparts) {
@@ -71,11 +78,12 @@ export class CallGate {
         if (limit.seconds > GATE_MAX_WINDOW_SECONDS) {
           continue;
         }
-        let lane = "account";
-        if (limit.per === "host") {
-          lane = host;
-        } else if (limit.per === "device") {
-          lane = `device ${device?.(c) ?? "unknown"}`;
+        let lane = host;
+        if (limit.per === "device") {
+          lane = `device ${named?.(c, "device") ?? "unknown"}`;
+        } else if (limit.per === "account") {
+          const account = named?.(c, "account");
+          lane = account === undefined ? "account" : `account ${account}`;
         }
         windows.push({ key: `${c.name}|${i}|${lane}`, max: limit.max, seconds: limit.seconds });
       }
@@ -104,19 +112,24 @@ export class CallGate {
 
   /**
    * Take a slot in every window when the call fits now; undefined (nothing taken) when it would go over. The returned
-   * function ends the call: from then on its slots count down their window.
+   * function ends the call: from then on its slots count down their window — a call that never reached the counterpart
+   * gives those of the long windows back ({@link PACING_WINDOW_SECONDS}).
    *
    * @param windows The windows the call counts in
    */
-  private take(windows: readonly GateWindow[]): (() => void) | undefined {
+  private take(windows: readonly GateWindow[]): ((neverSent?: boolean) => void) | undefined {
     if (this.waitIn(windows) !== 0) {
       return undefined;
     }
-    const slots = windows.map(w => this.lanes.take(w.key, w.seconds));
-    return () => {
+    const slots = windows.map((w): [GateWindow, Slot] => [w, this.lanes.take(w.key, w.seconds)]);
+    return neverSent => {
       const end = this.now();
-      for (const slot of slots) {
-        slot.end = end;
+      for (const [w, slot] of slots) {
+        if (neverSent && w.seconds > PACING_WINDOW_SECONDS) {
+          this.lanes.give(w.key, slot);
+        } else {
+          slot.end = end;
+        }
       }
       const waiting = this.waiting;
       this.waiting = [];
@@ -127,14 +140,16 @@ export class CallGate {
   }
 
   /**
-   * How long until one more sent-and-done call (a datagram, a write on an open connection) to this counterpart fits —
-   * 0 when it fits now.
+   * How long until one more call to this counterpart fits — 0 when it fits now. For a sent-and-done call (a datagram, a
+   * write on an open connection), and for a request that must not wait at the gate: an account login asks first.
    *
    * @param c The counterpart
    * @param host The host called (for `per: "host"`)
+   * @param account The account the call names, where the counterpart keeps each account on its own
    */
-  waitMs(c: Counterpart, host: string): number {
-    return this.waitIn(this.windowsOf([c], host)) ?? OPEN_SLOT_RECHECK_MS;
+  waitMs(c: Counterpart, host: string, account?: string): number {
+    const windows = this.windowsOf([c], host, (_c, group) => (group === "account" ? account : undefined));
+    return this.waitIn(windows) ?? OPEN_SLOT_RECHECK_MS;
   }
 
   /**
@@ -169,10 +184,10 @@ export class CallGate {
    * slots.
    *
    * @param call The request
-   * @returns The function that ends the request
+   * @returns The function that ends the request — told whether it never reached the counterpart
    */
-  async admit(call: LimitedCall): Promise<() => void> {
-    const windows = this.windowsOf(counterpartsFor(call), call.host, c => deviceOf(call, c.match));
+  async admit(call: LimitedCall): Promise<(neverSent?: boolean) => void> {
+    const windows = this.windowsOf(counterpartsFor(call), call.host, (c, group) => namedIn(call, c.match, group));
     for (;;) {
       if (this.closed) {
         throw new Error("Call gate closed — the instance is stopping");
@@ -210,15 +225,17 @@ export class CallGate {
         throw new HttpError("HTTP 429", 429, { "retry-after": String(Math.ceil(held / 1000)) });
       }
       const end = await this.admit(call);
+      let neverSent = false;
       try {
         return await httpsRequest(options);
       } catch (err) {
+        neverSent = (err as { neverSent?: unknown } | null)?.neverSent === true;
         if (err instanceof HttpError && err.statusCode === 429) {
           this.hold(call.host, err.headers["retry-after"]);
         }
         throw err;
       } finally {
-        end();
+        end(neverSent);
       }
     };
   }

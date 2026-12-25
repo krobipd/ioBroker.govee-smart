@@ -15,7 +15,7 @@ import type { HttpsRequestFn } from "./lib/http-client";
 import { carriesAddress, chosenAddress } from "./lib/network-address";
 import { GoveeCloudClient } from "./lib/govee-cloud-client";
 import { GoveeLanClient, discoveryModeOf, unknownDiscoveryMode } from "./lib/govee-lan-client";
-import { GoveeMqttClient, LoginWindow } from "./lib/govee-mqtt-client";
+import { ACCOUNT_LOGIN, GoveeMqttClient, type LoginWait } from "./lib/govee-mqtt-client";
 import { GoveeOpenapiMqttClient } from "./lib/govee-openapi-mqtt-client";
 import { LocalSnapshotStore } from "./lib/local-snapshots";
 import { migrateNativeKeys, type NativeKeyMigration } from "./lib/native-key-migration";
@@ -67,7 +67,7 @@ import {
   READY_SAFETY_TIMEOUT_MS,
   STALE_DEVICE_CLEANUP_DELAY_MS,
 } from "./lib/timing-constants";
-import { deriveGoveeClientId, isAppGroup } from "./lib/govee-constants";
+import { isAppGroup } from "./lib/govee-constants";
 import { coveredBy } from "./lib/known-objects";
 import { ObjectWrites } from "./lib/object-write";
 
@@ -173,6 +173,13 @@ class GoveeAdapter extends utils.Adapter {
   /** The short windows of api-limits.json for this instance — every HTTP client waits at it (GV-08). */
   private readonly callGate = new CallGate(ms => this.delay(ms));
   /**
+   * The login window of an account at that gate — one question for the live client and every "Test login" probe.
+   *
+   * @param account The account's derived client id
+   */
+  private readonly loginWait: LoginWait = account =>
+    this.callGate.waitMs(ACCOUNT_LOGIN, ACCOUNT_LOGIN.match.host ?? "", account);
+  /**
    * The chosen network address every outgoing connection leaves from (`native.bind`, fleet master network-address.ts:
    * the only address the adapter listens, sends and connects on); undefined for every address, or when no interface of
    * this host carries it (the LAN client warns about that once). Set in prepareInstance.
@@ -245,13 +252,6 @@ class GoveeAdapter extends utils.Adapter {
   private stateManager: StateManager | null = null;
   private lanClient: GoveeLanClient | null = null;
   private mqttClient: GoveeMqttClient | null = null;
-  /**
-   * One login window per Govee account (keyed by its derived client id): the
-   * live client and every "Test login" probe count into the same one, so a
-   * user testing repeatedly cannot log in more often than the adapter itself
-   * (the probe used to be a fresh client with an empty window each click).
-   */
-  private readonly loginWindows = new Map<string, LoginWindow>();
   private openapiMqttClient: GoveeOpenapiMqttClient | null = null;
   /** Registry surfacing user-actionable problems (verification, credentials). */
   private actionableProblems!: ActionableProblems;
@@ -361,21 +361,6 @@ class GoveeAdapter extends utils.Adapter {
     // govee-smart and suppress Node's default crash-exit. The structural
     // protection is the boundary try/catch in every async entry point
     // (onReady/onStateChange/onMessage) plus `.catch()` on all callbacks.
-  }
-
-  /**
-   * The login window of a Govee account — created on first use.
-   *
-   * @param email Account e-mail (trimmed like the login does)
-   */
-  private loginWindowFor(email: string): LoginWindow {
-    const key = deriveGoveeClientId(email.trim());
-    let window = this.loginWindows.get(key);
-    if (!window) {
-      window = new LoginWindow();
-      this.loginWindows.set(key, window);
-    }
-    return window;
   }
 
   /**
@@ -1025,7 +1010,7 @@ class GoveeAdapter extends utils.Adapter {
     this.mqttClient.localAddress = this.localAddress;
     this.mqttClient.onUnreadable = (from, raw, reason) =>
       this.deviceManager?.getDiagnostics().recordUnreadable("account-broker", from, raw, reason);
-    this.mqttClient.useLoginWindow(this.loginWindowFor(accountEmail));
+    this.mqttClient.setLoginWait(this.loginWait);
     // The status request over the account broker — the DeviceManager
     // decides WHOM to ask, the client only publishes.
     this.deviceManager!.setStatusRequester(brokerStatusRequester(() => this.mqttClient));
@@ -1672,7 +1657,7 @@ class GoveeAdapter extends utils.Adapter {
         // One-shot probe: a failed login must not arm the reconnect backoff —
         // it could fire a second login against Govee inside the probe window.
         probe.enableProbeMode();
-        probe.useLoginWindow(this.loginWindowFor(email));
+        probe.setLoginWait(this.loginWait);
         return probe;
       },
       getDeviceList: () => {

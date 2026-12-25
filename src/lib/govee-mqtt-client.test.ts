@@ -1,4 +1,4 @@
-import { GoveeMqttClient, LoginWindow, classifyLoginResponse } from "./govee-mqtt-client";
+import { GoveeMqttClient, classifyLoginResponse } from "./govee-mqtt-client";
 import { brokerLimitsOf } from "./reconnecting-mqtt-client";
 import { type HttpRequestOptions, type HttpResult, type HttpsRequestFn } from "./http-client";
 import { mockLog, mockTimers } from "../../test/test-helpers";
@@ -1583,6 +1583,7 @@ describe("GoveeMqttClient", () => {
         () => {},
       );
       const logins = (): number => h.fake.calls.filter(c => c.url.includes("/login")).length;
+      h.client.setLoginWait(() => (logins() < 3 ? 0 : 60 * 60 * 1000));
       for (let i = 0; i < 12; i++) {
         h.emit("error", Object.assign(new Error("Connection refused: Not authorized"), { code: 5 }));
         h.emit("close");
@@ -1620,8 +1621,6 @@ describe("GoveeMqttClient", () => {
       const warns: string[] = [];
       const log = { ...mockLog, warn: (m: string) => warns.push(m) } as ioBroker.Logger;
       const h = liveClient(log, 3600, "acc", true, { status: 401, message: "wrong password" });
-      // An open window: this test is about the reject cap, not the login window.
-      h.client.useLoginWindow({ waitMs: () => 0, note: () => {} } as unknown as LoginWindow);
       let authFailed = 0;
       h.client.setOnAuthFailed(() => authFailed++);
       await h.client.connect(
@@ -1800,6 +1799,7 @@ describe("GoveeMqttClient", () => {
         () => {},
       );
       const logins = (): number => h.fake.calls.filter(c => c.url.includes("/login")).length;
+      h.client.setLoginWait(() => (logins() < 3 ? 0 : 60 * 60 * 1000));
       h.client.requestBearerRefresh();
       h.client.requestBearerRefresh(); // still running → ignored
       await new Promise(r => setTimeout(r, 10));
@@ -1917,39 +1917,5 @@ describe("classifyLoginResponse — Govee's numeric answer, read in ONE place", 
     expect(classifyLoginResponse({ status: 454, message: "too many requests" }, false).category).toBe(
       "VERIFICATION_PENDING",
     );
-  });
-});
-
-describe("LoginWindow — one per account, shared by the live client and the probe (3.1.0)", () => {
-  it("a probe on a full window sends no login and reports the adapter's own pause with the time", async () => {
-    const window = new LoginWindow();
-    const now = Date.now();
-    window.note(now);
-    window.note(now);
-    window.note(now);
-    const fake = makeFakeHttps(() => ({ client: { accountId: "a", topic: "GA/a", token: "t" } }));
-    const probe = new GoveeMqttClient("u@example.com", "pw", mockLog, noopTimers, fake.fn);
-    probe.enableProbeMode();
-    probe.useLoginWindow(window);
-    await probe.connect(
-      () => {},
-      () => {},
-    );
-    expect(fake.calls).toHaveLength(0);
-    const err = probe.getLastError();
-    expect(err?.category).toBe("RATE_LIMIT");
-    expect(err?.reason).toBe("loginWindowFull");
-    // The time travels as a number — the card formats it for the viewer (audit DRY-13).
-    expect(err?.retryAt).toBeGreaterThan(Date.now());
-    probe.disconnect();
-  });
-
-  it("a window counts logins for an hour and then has room again", () => {
-    const window = new LoginWindow();
-    window.note(0);
-    window.note(1000);
-    window.note(2000);
-    expect(window.waitMs(3000)).toBe(60 * 60 * 1000 - 3000);
-    expect(window.waitMs(60 * 60 * 1000)).toBe(0);
   });
 });

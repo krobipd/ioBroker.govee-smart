@@ -304,6 +304,8 @@ import * as cloudCredsModule from "./lib/handlers/cloud-creds-handler";
 import type { DeviceManager } from "./lib/device-manager";
 import type { GoveeDevice } from "./lib/types";
 import { httpsRequest } from "./lib/http-client";
+import type { CallGate } from "./lib/call-gate";
+import { deriveGoveeClientId } from "./lib/govee-constants";
 
 // main.ts exports nothing by name (compact mode needs a callable module.exports); the class rides on the factory.
 const { GoveeAdapter } = mainModule as unknown as { GoveeAdapter: new () => ioBroker.Adapter };
@@ -515,7 +517,7 @@ function setup(configOverrides: Record<string, unknown> = {}): { adapter: GoveeA
       setOnAuthFailed: vi.fn(),
       setOnLoginBlocked: vi.fn(),
       setPersistedCredentials: vi.fn(),
-      useLoginWindow: vi.fn(),
+      setLoginWait: vi.fn(),
       enableProbeMode: vi.fn(),
       setOnCredentialsRefresh: vi.fn(),
       getFailureReason: vi.fn(() => null),
@@ -3373,16 +3375,20 @@ describe("GoveeAdapter — callback wiring", () => {
 
   it("the admin login test counts into the live client's login window — never a fresh one per click (H2, 3.1.0)", async () => {
     const { adapter, f } = await fullSetup();
-    const live = f.mqtt.useLoginWindow.mock.calls[0]?.[0];
-    expect(live, "the live client must get the account's window").toBeDefined();
+    const live = firstArg<(account: string) => number>(f.mqtt.setLoginWait);
     const host = internalOf(adapter).buildMessageRouterHost();
     const probe = host.createMqttProbeClient as (email: string, password: string) => unknown;
     probe("a@b.c", "pw");
     expect(f.mqtt.enableProbeMode).toHaveBeenCalled();
-    expect(f.mqtt.useLoginWindow.mock.calls.at(-1)?.[0]).toBe(live);
-    // another account has its own window
-    probe("other@b.c", "pw");
-    expect(f.mqtt.useLoginWindow.mock.calls.at(-1)?.[0]).not.toBe(live);
+    expect(f.mqtt.setLoginWait.mock.calls.at(-1)?.[0]).toBe(live);
+    // the answer is the call gate's, for exactly the account asked
+    const account = deriveGoveeClientId("a@b.c");
+    const now = Date.now();
+    (adapter as unknown as { callGate: CallGate }).callGate.remember({
+      [`Govee account login|0|account ${account}`]: { seconds: 3600, ends: [now, now, now] },
+    });
+    expect(live(account)).toBeGreaterThan(3_590_000);
+    expect(live(deriveGoveeClientId("other@b.c"))).toBe(0);
   });
 
   it("MQTT verification: 'pending' opens the code field + nudges, 'consumed' remembers the code outside the settings", async () => {

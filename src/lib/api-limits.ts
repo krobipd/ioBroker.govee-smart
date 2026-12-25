@@ -13,8 +13,9 @@ export interface ApiLimit {
   /** Window length in seconds. */
   seconds: number;
   /**
-   * `account`: every matching call counts together; `host`: each host on its own; `device`: each value of the named
-   * group `device` of the counterpart's `pathPattern` or `bodyPattern`.
+   * `account`: every matching call counts together, or — where the counterpart's `pathPattern` or `bodyPattern` has a
+   * named group `account` — each account on its own; `host`: each host on its own; `device`: each value of the named
+   * group `device` of those patterns.
    */
   per: "account" | "host" | "device";
   /** Where the number comes from. */
@@ -138,20 +139,21 @@ export function counterpartFor(kind: string, host: string, port?: number): Count
 }
 
 /**
- * The device a call is for under a limit `per: "device"`: the named group `device` of the counterpart's path or body
- * pattern, the way the fleet judges it — undefined when neither names one.
+ * The device or account a call is for: the named group of the counterpart's path or body pattern, the way the fleet
+ * judges a limit `per: "device"` — undefined when neither names one.
  *
  * @param call The call
  * @param match The counterpart's `match`
+ * @param group The named group
  */
-export function deviceOf(call: LimitedCall, match: CounterpartMatch): string | undefined {
+export function namedIn(call: LimitedCall, match: CounterpartMatch, group: "device" | "account"): string | undefined {
   for (const [pattern, text] of [
     [match.pathPattern, call.path],
     [match.bodyPattern, call.body],
   ] as const) {
-    const device = pattern && text !== undefined ? new RegExp(pattern).exec(text)?.groups?.device : undefined;
-    if (device !== undefined) {
-      return device;
+    const name = pattern && text !== undefined ? new RegExp(pattern).exec(text)?.groups?.[group] : undefined;
+    if (name !== undefined) {
+      return name;
     }
   }
   return undefined;
