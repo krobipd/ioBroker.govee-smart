@@ -191,9 +191,17 @@ vi.mock("@iobroker/adapter-core", () => {
       }
       return Promise.resolve({ rows });
     });
-    public getForeignObjectAsync = vi.fn((id: string) =>
-      Promise.resolve(id.startsWith("enum.") ? structuredClone(this.enums.get(id) ?? null) : { native: {} }),
-    );
+    /** One object by full id: an enum, an own object, or the bare instance object. */
+    public getForeignObjectAsync = vi.fn((id: string): Promise<unknown> => {
+      if (id.startsWith("enum.")) {
+        return Promise.resolve(structuredClone(this.enums.get(id) ?? null));
+      }
+      return Promise.resolve(
+        id.startsWith(`${this.namespace}.`)
+          ? structuredClone(this.objects.get(id.slice(this.namespace.length + 1)) ?? null)
+          : { native: {} },
+      );
+    });
     /**
      * Own objects of one kind for `<namespace>.*` — like js-controller, a read without a type returns
      * states only (`type || "state"`); the enums come from their own map, no aliases exist here.
@@ -224,7 +232,14 @@ vi.mock("@iobroker/adapter-core", () => {
     });
     // one bulk read of the instance's own states (relative pattern, like the controller)
     public getStatesAsync = vi.fn((pattern: string) => this.getForeignStatesAsync(`${this.namespace}.${pattern}`));
-    public getForeignStatesAsync = vi.fn((pattern: string) => {
+    /** By pattern the states that match, by a list every id asked for — null for one without a value. */
+    public getForeignStatesAsync = vi.fn((pattern: string | string[]) => {
+      if (Array.isArray(pattern)) {
+        const own = (id: string): string => id.slice(this.namespace.length + 1);
+        return Promise.resolve(
+          Object.fromEntries(pattern.map(id => [id, structuredClone(this.states.get(own(id)) ?? null)])),
+        );
+      }
       const prefix = pattern.replace(/\*$/, "").replace(`${this.namespace}.`, "");
       const out: Record<string, unknown> = {};
       for (const [k, v] of this.states) {
@@ -808,7 +823,7 @@ describe("GoveeAdapter onReady — channel wiring", () => {
     i.getForeignObjectAsync.mockImplementation((id: string) =>
       Promise.resolve(
         !id.startsWith("enum.")
-          ? { native: {} }
+          ? structuredClone(i.objects.get(id.replace("govee-smart.0.", "")) ?? null)
           : id === "enum.functions.light"
             ? null
             : structuredClone(i.enums.get(id) ?? null),
@@ -827,6 +842,24 @@ describe("GoveeAdapter onReady — channel wiring", () => {
     // A room that is gone is nothing to report.
     expect(i.log.warn).not.toHaveBeenCalledWith(expect.stringContaining("could not be carried"));
     expect(i.objects.has("devices.h61be_ee11")).toBe(false);
+  });
+
+  it("an update straight from 2.x keeps the trust tier's value through both moves", async () => {
+    // The id move comes before the one bulk read of the start: read earlier, the value stood under the old id only and
+    // the second move (diag.tier → info.tier) found none.
+    const { adapter } = setup();
+    const i = internalOf(adapter);
+    const native = { sku: "H61BE", deviceId: "AA:BB:CC:DD:EE:11" };
+    i.objects.set("devices.h61be_ee11", { type: "device", common: { name: "Strip" }, native });
+    i.objects.set("devices.h61be_ee11.diag", { type: "channel", common: { name: "Diagnostics" }, native: {} });
+    i.objects.set("devices.h61be_ee11.diag.tier", { type: "state", common: { name: "Tier" }, native: {} });
+    i.states.set("devices.h61be_ee11.diag.tier", { val: "verified", ack: true });
+    await i.onReady();
+    await (
+      i.stateManager as unknown as { migrateLegacyDiagnostics(d: unknown): Promise<void> }
+    ).migrateLegacyDiagnostics({ ...native, name: "Strip" });
+    expect(i.states.get("devices.h61be-ee11.info.tier")).toMatchObject({ val: "verified", ack: true });
+    expect([...i.objects.keys()].filter(id => id.includes("diag."))).toEqual([]);
   });
 
   it("the cleanup protects a listed device's tree under the id the state tree gave it", async () => {

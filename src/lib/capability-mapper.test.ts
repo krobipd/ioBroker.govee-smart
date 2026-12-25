@@ -1075,7 +1075,7 @@ describe("CapabilityMapper", () => {
       expect(result[0].desc).toEqual(tDesc("descTargetTemperature"));
     });
 
-    it("the temperature reading explains that it is always °C (GV-11)", () => {
+    it("the temperature reading has its explanation (GV-11)", () => {
       expect(SYNTHETIC_STATE_META.temperature.descKey).toBe("descSensorTemperature");
     });
 

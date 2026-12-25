@@ -17,7 +17,7 @@ import { tDesc, tName, tNameWith } from "./i18n";
 import { shownTemperature, shownTemperatureUnit, temperatureUnitOf, type TemperatureUnit } from "./temperature";
 import { errText, type DeviceState, type GoveeDevice } from "./types";
 import { DeviceIdRegistry, ID_SCHEME } from "./device-id";
-import { idMigrationDepsFor, migrateDeviceIds } from "./device-id-migration";
+import { migrateDeviceIds } from "./device-id-migration";
 import { isLightAddress } from "./ipv4";
 import { PROJECTOR_CHANNELS } from "./projector";
 import { removeObject, type Removal } from "./object-removal";
@@ -182,7 +182,7 @@ export class StateManager {
   /** Whether `primeReadOnly` read the stored values — from then on a state not in memory has no value yet. */
   private readOnlyPrimed = false;
   /**
-   * The whole state of every `diag.tier` from the start's bulk read, by full id — the value {@link moveTierToInfo}
+   * The whole state of every `diag.tier` and `info.tier` from the start's bulk read, by full id — what {@link moveTierToInfo}
    * carries along with its `ack`, `ts`, `lc` and `q`, so the move reads no read-only state one by one.
    */
   private readonly tierMoveStates = new Map<string, ioBroker.State>();
@@ -647,7 +647,7 @@ export class StateManager {
     for (const [fullId, state] of Object.entries(states)) {
       if (state && fullId.startsWith(ns)) {
         this.readOnlyValues.set(fullId.slice(ns.length), state.val);
-        if (fullId.endsWith(".diag.tier")) {
+        if (fullId.endsWith(".diag.tier") || fullId.endsWith(".info.tier")) {
           this.tierMoveStates.set(fullId, state);
         }
       }
@@ -840,7 +840,9 @@ export class StateManager {
     this.stateChannelMap.delete(`${prefix}.lastExport`);
     // 3.3.0: the trust tier lives in `info`, and the `diag` channel goes (krobi 2026-10-27: no folder just for
     // it). The map entry `${prefix}.tier` stays — it names the new datapoint.
-    await this.moveTierToInfo(prefix);
+    if (!(await this.moveTierToInfo(prefix))) {
+      return;
+    }
     await this.safeDeleteState(`${prefix}.diag`);
   }
 
@@ -849,30 +851,34 @@ export class StateManager {
    * so what the user hung on it goes along: the recording (its series stays under the old id), the value, the aliases
    * that point at it, its rooms and functions. The old object is written whole under `info.tier`, then the old
    * datapoint is deleted; the build runs after the move (`onCloudDataReady`) and writes today's definition over it —
-   * the seed label is not the one of 3.2.1. A no-op once moved.
+   * the seed label is not the one of 3.2.1. An `info.tier` the build has made already is filled with what it lacks. A
+   * no-op once moved.
    *
    * @param prefix The device prefix (`devices.<id>`)
+   * @returns whether nothing is left under `diag` — a blocked move leaves the datapoint where it is
    */
-  private async moveTierToInfo(prefix: string): Promise<void> {
+  private async moveTierToInfo(prefix: string): Promise<boolean> {
     const ns = this.adapter.namespace;
-    const move = (): Promise<unknown> =>
-      moveDatapoints(this.movePort(), `${ns}.${prefix}.diag.tier`, `${ns}.${prefix}.info.tier`, errText, async ids => {
-        for (const id of ids) {
-          const local = id.slice(ns.length + 1);
-          this.ensuredStates.delete(local);
-          this.forgetReadOnly(local);
-          this.tierMoveStates.delete(id);
-          await this.adapter.delForeignObjectAsync(id);
-        }
-      });
+    const old = `${prefix}.diag.tier`;
+    const move = async (): Promise<boolean> => {
+      const to = `${ns}.${prefix}.info.tier`;
+      const { blocked } = await moveDatapoints(this.movePort(), `${ns}.${old}`, to, errText, { fill: true });
+      if (blocked) {
+        return false;
+      }
+      this.ensuredStates.delete(old);
+      this.forgetReadOnly(old);
+      this.tierMoveStates.delete(`${ns}.${old}`);
+      return true;
+    };
     // One datapoint, moved whole: a stop waits for it, and the next start takes up a move that never began
-    await this.objectWrites.run(move, undefined);
+    return this.objectWrites.run(move, false);
   }
 
   /**
    * The adapter as the fleet's move master (`datapoint-move.ts`) reads it — each member the adapter's own; `setState`
-   * takes the moved value as the state it writes, the value the old state held. The old value comes from the start's
-   * bulk read ({@link tierMoveStates}); only a start whose bulk read failed asks the database for it.
+   * takes the moved value as the state it writes, the value the old state held. The values of both ids come from the
+   * start's bulk read ({@link tierMoveStates}); only a start whose bulk read failed asks the database for them.
    */
   private movePort(): DatapointMoveAdapter {
     const a = this.adapter;
@@ -881,9 +887,11 @@ export class StateManager {
       log: a.log,
       getObjectListAsync: params => a.getObjectListAsync(params),
       extendForeignObjectAsync: (id, part) => a.extendForeignObjectAsync(id, part),
-      getStateAsync: id =>
-        this.readOnlyPrimed ? Promise.resolve(this.tierMoveStates.get(id) ?? null) : a.getStateAsync(id),
-      setState: (id, state) => a.setState(id, state as ioBroker.SettableState),
+      getForeignStatesAsync: ids =>
+        this.readOnlyPrimed
+          ? Promise.resolve(Object.fromEntries(ids.map(id => [id, this.tierMoveStates.get(id) ?? null])))
+          : a.getForeignStatesAsync(ids),
+      setState: (id, state) => a.setState(id, state),
       delForeignObjectAsync: id => a.delForeignObjectAsync(id),
       getForeignObjectsAsync: (pattern, type) => a.getForeignObjectsAsync(pattern, type),
       getForeignObjectAsync: id => a.getForeignObjectAsync(id),
@@ -1879,7 +1887,8 @@ export class StateManager {
    */
   async cleanupDevices(currentDevices: GoveeDevice[], listedPrefixes?: Set<string>): Promise<string[]> {
     const currentPrefixes = new Set(currentDevices.map(d => this.devicePrefix(d)));
-    for (const prefix of listedPrefixes ?? []) {
+    // A tree of an unfinished move belongs to no device yet: deleting it would lose what only stands there.
+    for (const prefix of [...(listedPrefixes ?? []), ...this.deviceIds.reservedTrees()]) {
       currentPrefixes.add(prefix);
     }
     const removed: string[] = [];
@@ -2080,24 +2089,16 @@ export class StateManager {
   }
 
   /**
-   * Move every tree of an older id rule to its id under the current one and record every tree —
-   * once per start, before anything else touches the trees (`migrateDeviceIds`). Values, recordings
-   * (as `aliasId`), aliases and rooms/functions move along.
+   * Finish every move an earlier start left, move every tree of an older id rule to its id under the
+   * current one and record every tree — once per start, before anything else reads or touches the trees
+   * (`migrateDeviceIds`). Values, recordings (as `aliasId`), aliases and rooms/functions move along.
    *
    * @returns how many trees moved
    */
   async migrateDeviceIds(): Promise<number> {
-    const deps = idMigrationDepsFor(this.adapter);
     // The one read of the device objects at the start also carries the addresses the user entered — no second read.
-    let objects: Record<string, ioBroker.Object | null | undefined> = {};
-    const moved = await migrateDeviceIds(
-      {
-        ...deps,
-        deviceObjects: async () => (objects = await deps.deviceObjects()),
-      },
-      this.deviceIds,
-    );
-    this.enteredAtStart = enteredAddressesIn(objects);
+    const { moved, devices } = await migrateDeviceIds(this.adapter, this.deviceIds);
+    this.enteredAtStart = enteredAddressesIn(devices);
     return moved;
   }
 

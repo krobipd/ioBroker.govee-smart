@@ -431,11 +431,11 @@ function stateFor(device) {
 
 /**
  * What the lights report themselves over the account: `op.command` carries the brightness and colour of every segment
- * (frames `aa a5`). Four are recorded reports of the light itself. The H66A1's frames are those of a H66A0, the model
+ * (frames `aa a5`). Five are recorded reports of the light itself. The H66A1's frames are those of a H66A0, the model
  * Govee's app treats as the same one (goodsType 327, 14 segments): no recording of a H66A1 showing a colour exists.
  * The broker sends only the frames, not `state`: the values under `control` come from the Cloud answer, which was
  * recorded at another moment than the report. Two reports change the tree Govee's device list gives: the H1310 has a
- * ninth segment, the H607C has 13 instead of 15.
+ * ninth segment, the H607C has 13 instead of 15. The H7073 reports no segments but its laser and aurora (frames `ac`).
  *
  * @type {{ cmd: string, sku: string, device: string, state?: object, op: { command: string[] } }[]}
  */
@@ -444,6 +444,7 @@ const REPORTS = [
   require("./fixtures/inventory/govee-h6199-status.json"),
   require("./fixtures/inventory/govee-h61a8-status.json"),
   require("./fixtures/inventory/govee-h607c-status.json"),
+  require("./fixtures/inventory/govee-h7073-status.json"),
   {
     ...require("./fixtures/inventory/govee-h66a0-status.json"),
     sku: "H66A1",
@@ -452,8 +453,8 @@ const REPORTS = [
   },
 ];
 
-/** Segment brightnesses that stand once every report has arrived: the first and the last segment of each light. */
-const REPORTED_SEGMENTS = {
+/** Values that stand once every report has arrived: the first and the last segment of each light, the projector's laser. */
+const REPORTED_VALUES = {
   "devices.h1310-0013.segments.0.brightness": 32,
   "devices.h1310-0013.segments.8.brightness": 100,
   "devices.h6199-0002.segments.0.brightness": 92,
@@ -464,6 +465,7 @@ const REPORTED_SEGMENTS = {
   "devices.h607c-0015.segments.12.brightness": 100,
   "devices.h66a1-0014.segments.0.brightness": 70,
   "devices.h66a1-0014.segments.13.brightness": 100,
+  "devices.h7073-0091.laser.brightness": 57,
 };
 
 /**
@@ -490,6 +492,11 @@ function withReported(answer, state) {
 
 // Every path is written out: scripts/inventory-suites.mjs follows only a require it can name (round 165).
 const CAPTURED_LIGHTS = [
+  {
+    scenes: require("./fixtures/inventory/govee-h7073-scenes.json"),
+    diyScenes: require("./fixtures/inventory/govee-h7073-diy-scenes.json"),
+    state: require("./fixtures/inventory/govee-h7073-state.json"),
+  },
   {
     scenes: require("./fixtures/inventory/govee-h61a8-scenes.json"),
     diyScenes: require("./fixtures/inventory/govee-h61a8-diy-scenes.json"),
@@ -530,12 +537,16 @@ const LAN_DEV_STATUS = require("./fixtures/inventory/govee-h6172-lan-devstatus.j
 const SCENE_LIBRARIES = { H6199: require("./fixtures/inventory/govee-h6199-scene-library.json") };
 
 /**
- * The account-list entry of the gateway-backed H5109, in Govee's wire form
+ * The account list. First the entry of the gateway-backed H5109, in Govee's wire form
  * (settings and last data as JSON strings, as every raw capture since 2.39.1
  * shows them). Values from issue #31 (the export's list entry of 2026-07-05),
  * every identifying value replaced by a canary: the fixture's device id, the
  * gateway's secret, topic, BLE name and addresses. Its last data report `online: false` from 2026-07-05, so
  * devices.h5109-0005.info.online stays false in every run — no fresh reading, no reachability; intended.
+ *
+ * The H5179 is set to °F in the app and measures (homebridge-govee #1269: `tem: 3050` beside 86.9 °F). The H7131 is
+ * set to °F and has only its settings (`fahOpen`, lasswellt #131): Govee's list also calls every appliance
+ * `online: false` in `lastDeviceData`, which would turn the reachability its state answer gives. That field is left out.
  */
 const APP_LIST = require("./fixtures/inventory/govee-app-list.json");
 
@@ -673,8 +684,8 @@ function startFakeCloud() {
           }),
         );
       } else if (url.includes("/device/rest/devices/v1/list")) {
-        // The App-API device list: the gateway-backed H5109 — its battery and
-        // gateway reach the tree only through this list (audit N15).
+        // The App-API device list: the gateway-backed H5109 — its battery and gateway reach the tree only through
+        // this list (audit N15) —, the H5179's measured temperature and the unit two devices are set to.
         reply(JSON.stringify({ status: 200, message: "ok", devices: APP_LIST }));
       } else if (url.includes("/appsku/v1/light-effect-libraries")) {
         const sku = new URL(url, "http://fixture").searchParams.get("sku") ?? "";
@@ -948,7 +959,7 @@ async function feedFixtures(harness) {
     }
     askForReports();
     missing = [];
-    for (const [id, val] of Object.entries(REPORTED_SEGMENTS)) {
+    for (const [id, val] of Object.entries(REPORTED_VALUES)) {
       const state = await harness.states.getStateAsync(`${NS}${id}`);
       if (state?.val !== val) {
         missing.push(`${id} = ${JSON.stringify(state?.val)}, want ${val}`);
@@ -1166,6 +1177,7 @@ const OUTAGE_SHOWN = {
   "devices.h6199-0002.info.online": false,
   "devices.h61a8-000f.info.online": false,
   "devices.h66a1-0014.info.online": false,
+  "devices.h7073-0091.info.online": false,
   "devices.h7102-0008.info.online": false,
   "devices.h7121-0009.info.online": false,
   "devices.h7127-0010.info.online": false,
@@ -1208,6 +1220,7 @@ const REPORT_PERSONAL = [
   "Socket Balcony",
   "Socket Balcony 2",
   "Space Heater Study",
+  "Star Projector Nursery",
   "Strip Living Room",
   "TV Backlight Living Room",
   "Thermo Bedroom",
@@ -1248,6 +1261,8 @@ const LOCAL_STATES = [
   "devices.h66a1-0014.segments.manual_mode",
   "devices.h66a1-0014.snapshots.snapshot_delete",
   "devices.h66a1-0014.snapshots.snapshot_save",
+  "devices.h7073-0091.snapshots.snapshot_delete",
+  "devices.h7073-0091.snapshots.snapshot_save",
 ];
 /**
  * Round 107 (krobi 2026-10-08 09:31, an exception to the fleet rule for one adapter: "in this particular case a small

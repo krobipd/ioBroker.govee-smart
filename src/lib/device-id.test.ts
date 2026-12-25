@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DeviceIdRegistry, deviceFolder, deviceIdFor, idPiece, modelPart } from "./device-id";
+import { DeviceIdRegistry, deviceFolder, deviceIdFor, followsIdRule, idPiece, modelPart } from "./device-id";
 
 describe("modelPart", () => {
   it("is the SKU in lower case, anything else one hyphen, nothing at the ends", () => {
@@ -65,6 +65,28 @@ describe("deviceFolder", () => {
   it("puts app groups under groups., everything else under devices.", () => {
     expect(deviceFolder("BaseGroup")).toBe("groups");
     expect(deviceFolder("H61BE")).toBe("devices");
+  });
+});
+
+describe("followsIdRule", () => {
+  const rule = (rel: string, deviceId = "AB:CD:EF:12:34:56:52:5F", sku = "H61BE"): boolean =>
+    followsIdRule({ sku, deviceId, rel });
+
+  it("knows the short id, the whole one and either of them counted", () => {
+    for (const id of ["h61be-525f", "h61be-525f-2", "h61be-abcdef123456525f", "h61be-abcdef123456525f-12"]) {
+      expect(rule(`devices.${id}`), id).toBe(true);
+    }
+    expect(rule("groups.basegroup-1311", "9901311", "BaseGroup")).toBe(true);
+    expect(rule("devices.h61be", "")).toBe(true);
+    expect(rule("devices.h61be-2", "")).toBe(true);
+  });
+
+  it("takes no id of 2.x, no other device's and no other folder's", () => {
+    for (const id of ["devices.h61be_525f", "devices.h61be-0011", "devices.h6160-525f", "devices.h61be-525f-x"]) {
+      expect(rule(id), id).toBe(false);
+    }
+    expect(rule("groups.h61be-525f")).toBe(false);
+    expect(rule("devicesxh61be-525f-2")).toBe(false);
   });
 });
 

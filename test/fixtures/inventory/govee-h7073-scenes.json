@@ -1,0 +1,372 @@
+{
+  "sku": "H7073",
+  "device": "AA:BB:CC:DD:EE:FF:00:91",
+  "capabilities": [
+    {
+      "type": "devices.capabilities.dynamic_scene",
+      "instance": "lightScene",
+      "parameters": {
+        "dataType": "ENUM",
+        "options": [
+          {
+            "name": "Wheatgrass Green",
+            "value": {
+              "paramId": 22184,
+              "id": 13537
+            }
+          },
+          {
+            "name": "Lotus Leaf Green",
+            "value": {
+              "paramId": 22185,
+              "id": 13538
+            }
+          },
+          {
+            "name": "Bamboo Green",
+            "value": {
+              "paramId": 22186,
+              "id": 13539
+            }
+          },
+          {
+            "name": "Mint Green",
+            "value": {
+              "paramId": 22187,
+              "id": 13540
+            }
+          },
+          {
+            "name": "Water Green",
+            "value": {
+              "paramId": 22188,
+              "id": 13541
+            }
+          },
+          {
+            "name": "Jewel Green",
+            "value": {
+              "paramId": 22189,
+              "id": 13542
+            }
+          },
+          {
+            "name": "Scallion Green",
+            "value": {
+              "paramId": 22190,
+              "id": 13543
+            }
+          },
+          {
+            "name": "Starry Sky Blue",
+            "value": {
+              "paramId": 22191,
+              "id": 13544
+            }
+          },
+          {
+            "name": "Cloisonne Blue",
+            "value": {
+              "paramId": 22192,
+              "id": 13545
+            }
+          },
+          {
+            "name": "Gemstone Blue",
+            "value": {
+              "paramId": 22193,
+              "id": 13546
+            }
+          },
+          {
+            "name": "Cobalt Blue",
+            "value": {
+              "paramId": 22194,
+              "id": 13547
+            }
+          },
+          {
+            "name": "Pale Blue",
+            "value": {
+              "paramId": 22195,
+              "id": 13548
+            }
+          },
+          {
+            "name": "Peacock Blue",
+            "value": {
+              "paramId": 22196,
+              "id": 13549
+            }
+          },
+          {
+            "name": "Saffron Red",
+            "value": {
+              "paramId": 22197,
+              "id": 13550
+            }
+          },
+          {
+            "name": "Begonia Red",
+            "value": {
+              "paramId": 22198,
+              "id": 13551
+            }
+          },
+          {
+            "name": "Maple Leaf  Red",
+            "value": {
+              "paramId": 22199,
+              "id": 13552
+            }
+          },
+          {
+            "name": "Scented Leaf  Red",
+            "value": {
+              "paramId": 22200,
+              "id": 13553
+            }
+          },
+          {
+            "name": "Amaranth Red",
+            "value": {
+              "paramId": 22201,
+              "id": 13554
+            }
+          },
+          {
+            "name": "Jujube Red",
+            "value": {
+              "paramId": 22202,
+              "id": 13555
+            }
+          },
+          {
+            "name": "Snow flake",
+            "value": {
+              "paramId": 22215,
+              "id": 13568
+            }
+          },
+          {
+            "name": "Moonlight",
+            "value": {
+              "paramId": 22216,
+              "id": 13569
+            }
+          },
+          {
+            "name": "Forest Mist",
+            "value": {
+              "paramId": 22217,
+              "id": 13570
+            }
+          },
+          {
+            "name": "Starry Sky",
+            "value": {
+              "paramId": 22218,
+              "id": 13571
+            }
+          },
+          {
+            "name": "Star",
+            "value": {
+              "paramId": 22219,
+              "id": 13572
+            }
+          },
+          {
+            "name": "White Light",
+            "value": {
+              "paramId": 22203,
+              "id": 13556
+            }
+          },
+          {
+            "name": "Morning",
+            "value": {
+              "paramId": 22204,
+              "id": 13557
+            }
+          },
+          {
+            "name": "Forest",
+            "value": {
+              "paramId": 22205,
+              "id": 13558
+            }
+          },
+          {
+            "name": "Rainbow",
+            "value": {
+              "paramId": 22206,
+              "id": 13559
+            }
+          },
+          {
+            "name": "Sunrise",
+            "value": {
+              "paramId": 22207,
+              "id": 13560
+            }
+          },
+          {
+            "name": "Sunset",
+            "value": {
+              "paramId": 22208,
+              "id": 13561
+            }
+          },
+          {
+            "name": "Tree shadow",
+            "value": {
+              "paramId": 22209,
+              "id": 13562
+            }
+          },
+          {
+            "name": "Firefly",
+            "value": {
+              "paramId": 22210,
+              "id": 13563
+            }
+          },
+          {
+            "name": "Stream",
+            "value": {
+              "paramId": 22211,
+              "id": 13564
+            }
+          },
+          {
+            "name": "Spring Wind",
+            "value": {
+              "paramId": 22212,
+              "id": 13565
+            }
+          },
+          {
+            "name": "Ocean",
+            "value": {
+              "paramId": 22213,
+              "id": 13566
+            }
+          },
+          {
+            "name": "Helix",
+            "value": {
+              "paramId": 22214,
+              "id": 13567
+            }
+          },
+          {
+            "name": "Christmas",
+            "value": {
+              "paramId": 22220,
+              "id": 13573
+            }
+          },
+          {
+            "name": "Elk",
+            "value": {
+              "paramId": 22221,
+              "id": 13574
+            }
+          },
+          {
+            "name": "Bloom",
+            "value": {
+              "paramId": 22222,
+              "id": 13575
+            }
+          },
+          {
+            "name": "Christmas Tree",
+            "value": {
+              "paramId": 22223,
+              "id": 13576
+            }
+          },
+          {
+            "name": "Bell",
+            "value": {
+              "paramId": 22224,
+              "id": 13577
+            }
+          },
+          {
+            "name": "Candy Cane",
+            "value": {
+              "paramId": 22225,
+              "id": 13578
+            }
+          },
+          {
+            "name": "Christmas Stocking",
+            "value": {
+              "paramId": 22226,
+              "id": 13579
+            }
+          },
+          {
+            "name": "Birthday",
+            "value": {
+              "paramId": 22227,
+              "id": 13580
+            }
+          },
+          {
+            "name": "Halloween",
+            "value": {
+              "paramId": 22228,
+              "id": 13581
+            }
+          },
+          {
+            "name": "TRick TReat",
+            "value": {
+              "paramId": 22229,
+              "id": 13582
+            }
+          },
+          {
+            "name": "Ghost",
+            "value": {
+              "paramId": 22230,
+              "id": 13583
+            }
+          },
+          {
+            "name": "Spider",
+            "value": {
+              "paramId": 22231,
+              "id": 13584
+            }
+          },
+          {
+            "name": "Jack-o'-lantern",
+            "value": {
+              "paramId": 22232,
+              "id": 13585
+            }
+          },
+          {
+            "name": "Skeleton",
+            "value": {
+              "paramId": 22233,
+              "id": 13586
+            }
+          },
+          {
+            "name": "Bat",
+            "value": {
+              "paramId": 22234,
+              "id": 13587
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

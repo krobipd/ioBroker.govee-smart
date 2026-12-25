@@ -603,6 +603,12 @@
       "file": "test/fixtures/inventory/govee-cloud.json",
       "min": "/devices/21/capabilities/8/parameters/fields/1/range/min",
       "max": "/devices/21/capabilities/8/parameters/fields/1/range/max"
+    },
+    {
+      "state": "devices.h7073-0091.control.brightness",
+      "file": "test/fixtures/inventory/govee-cloud.json",
+      "min": "/devices/24/capabilities/1/parameters/range/min",
+      "max": "/devices/24/capabilities/1/parameters/range/max"
     }
   ]
 }

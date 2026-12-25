@@ -18,7 +18,9 @@
     "so no gate had ever judged their datapoints.",
     "2.40.0 (audit E13/N37/N15): H5109 and H7127 carry their recorded capability lists, H5140 comes from",
     "Govee's own example answer, and the account list names the H5042 as the H5109's gateway (gatewayInfo) —",
-    "the gateway's own capability set is still hand-picked (no export of a gateway entry exists)."
+    "the gateway's own capability set is still hand-picked (no export of a gateway entry exists).",
+    "3.3.0: H7073 (a projector with laser and aurora, verbatim), and the H6172's music list is the one of a recorded",
+    "strip (H619A, govee2mqtt test-data list_devices_2.json) instead of two invented names."
   ],
   "devices": [
     {
@@ -166,23 +168,86 @@
                 "options": [
                   {
                     "name": "Energic",
-                    "value": 3
+                    "value": 1
                   },
                   {
                     "name": "Rhythm",
+                    "value": 2
+                  },
+                  {
+                    "name": "Spectrum",
+                    "value": 3
+                  },
+                  {
+                    "name": "Rolling",
+                    "value": 4
+                  },
+                  {
+                    "name": "Separation",
                     "value": 5
+                  },
+                  {
+                    "name": "Hopping",
+                    "value": 6
+                  },
+                  {
+                    "name": "PianoKeys",
+                    "value": 7
+                  },
+                  {
+                    "name": "Fountain",
+                    "value": 8
+                  },
+                  {
+                    "name": "DayAndNight",
+                    "value": 9
+                  },
+                  {
+                    "name": "Sprouting",
+                    "value": 10
+                  },
+                  {
+                    "name": "Shiny",
+                    "value": 11
                   }
-                ]
+                ],
+                "required": true
               },
               {
+                "unit": "unit.percent",
                 "fieldName": "sensitivity",
                 "dataType": "INTEGER",
-                "unit": "unit.percent",
                 "range": {
                   "min": 0,
                   "max": 100,
                   "precision": 1
-                }
+                },
+                "required": true
+              },
+              {
+                "fieldName": "autoColor",
+                "dataType": "ENUM",
+                "options": [
+                  {
+                    "name": "on",
+                    "value": 1
+                  },
+                  {
+                    "name": "off",
+                    "value": 0
+                  }
+                ],
+                "required": false
+              },
+              {
+                "fieldName": "rgb",
+                "dataType": "INTEGER",
+                "range": {
+                  "min": 0,
+                  "max": 16777215,
+                  "precision": 1
+                },
+                "required": false
               }
             ]
           }
@@ -2756,6 +2821,69 @@
                 "value": 0
               }
             ]
+          }
+        }
+      ]
+    },
+    {
+      "sku": "H7073",
+      "device": "AA:BB:CC:DD:EE:FF:00:91",
+      "deviceName": "Star Projector Nursery",
+      "type": "devices.types.light",
+      "_source": "GitHub issue export issue-91-govee-smart_h7073-2c0b_v3.2.1_2026-11-26_124221.json apiHistory[/router/api/v1/user/devices][0].body (issue #91, adapter 3.2.1); device id and name are the fixture's",
+      "capabilities": [
+        {
+          "type": "devices.capabilities.on_off",
+          "instance": "powerSwitch",
+          "parameters": {
+            "dataType": "ENUM",
+            "options": [
+              {
+                "name": "on",
+                "value": 1
+              },
+              {
+                "name": "off",
+                "value": 0
+              }
+            ]
+          }
+        },
+        {
+          "type": "devices.capabilities.range",
+          "instance": "brightness",
+          "parameters": {
+            "unit": "unit.percent",
+            "dataType": "INTEGER",
+            "range": {
+              "min": 1,
+              "max": 100,
+              "precision": 1
+            }
+          }
+        },
+        {
+          "type": "devices.capabilities.dynamic_scene",
+          "instance": "lightScene",
+          "parameters": {
+            "dataType": "ENUM",
+            "options": []
+          }
+        },
+        {
+          "type": "devices.capabilities.dynamic_scene",
+          "instance": "diyScene",
+          "parameters": {
+            "dataType": "ENUM",
+            "options": []
+          }
+        },
+        {
+          "type": "devices.capabilities.dynamic_scene",
+          "instance": "snapshot",
+          "parameters": {
+            "dataType": "ENUM",
+            "options": []
           }
         }
       ]

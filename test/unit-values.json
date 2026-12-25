@@ -47,23 +47,17 @@
     "unit": "%",
     "file": "test/fixtures/inventory/govee-h5140-state.json"
   },
-  "devices.h5140-0016.sensor.temperature": {
-    "id": "devices.h5140-0016.sensor.temperature",
-    "recorded": 79.52,
-    "unit": "°F",
-    "file": "test/fixtures/inventory/govee-h5140-state.json"
-  },
   "devices.h5179-0003.sensor.humidity": {
     "id": "devices.h5179-0003.sensor.humidity",
-    "recorded": 79.1,
-    "unit": "%",
-    "file": "test/fixtures/inventory/govee-h5179-state.json"
+    "recorded": 7910,
+    "unit": "‱",
+    "file": "test/fixtures/inventory/govee-app-list.json"
   },
   "devices.h5179-0003.sensor.temperature": {
     "id": "devices.h5179-0003.sensor.temperature",
-    "recorded": 86.9,
-    "unit": "°F",
-    "file": "test/fixtures/inventory/govee-h5179-state.json"
+    "recorded": 3050,
+    "unit": "%°C",
+    "file": "test/fixtures/inventory/govee-app-list.json"
   },
   "devices.h607c-0015.control.brightness": {
     "id": "devices.h607c-0015.control.brightness",
@@ -209,6 +203,36 @@
       "bytes": 1
     }
   },
+  "devices.h7073-0091.aurora.brightness": {
+    "id": "devices.h7073-0091.aurora.brightness",
+    "recorded": 100,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h7073-status.json",
+    "encoded": {
+      "field": ["op", "command", 6],
+      "encoding": "base64",
+      "offset": 18,
+      "bytes": 1
+    }
+  },
+  "devices.h7073-0091.control.brightness": {
+    "id": "devices.h7073-0091.control.brightness",
+    "recorded": 80,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h7073-state.json"
+  },
+  "devices.h7073-0091.laser.brightness": {
+    "id": "devices.h7073-0091.laser.brightness",
+    "recorded": 57,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h7073-status.json",
+    "encoded": {
+      "field": ["op", "command", 6],
+      "encoding": "base64",
+      "offset": 8,
+      "bytes": 1
+    }
+  },
   "devices.h7121-0009.sensor.filter_life_time": {
     "id": "devices.h7121-0009.sensor.filter_life_time",
     "recorded": 71,
@@ -236,12 +260,6 @@
   "devices.h7131-0012.control.target_temperature": {
     "id": "devices.h7131-0012.control.target_temperature",
     "recorded": 79,
-    "unit": "°F",
-    "file": "test/fixtures/inventory/govee-h7131-state.json"
-  },
-  "devices.h7131-0012.sensor.temperature": {
-    "id": "devices.h7131-0012.sensor.temperature",
-    "recorded": 73,
     "unit": "°F",
     "file": "test/fixtures/inventory/govee-h7131-state.json"
   },

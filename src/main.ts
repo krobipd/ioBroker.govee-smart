@@ -425,6 +425,7 @@ class GoveeAdapter extends utils.Adapter {
     method("getStateAsync", (id: string) => this.getStateAsync(id));
     method("getObjectAsync", (id: string) => this.getObjectAsync(id));
     method("getForeignObjectAsync", (id: string) => this.getForeignObjectAsync(id));
+    method("getForeignStateAsync", (id: string) => this.getForeignStateAsync(id));
     method("getObjectViewAsync", (design: "system", search: "state", params: { startkey: string; endkey: string }) =>
       this.getObjectViewAsync(design, search, params),
     );
@@ -736,6 +737,17 @@ class GoveeAdapter extends utils.Adapter {
     this.deviceRegistry = new DeviceRegistry({ log: this.log });
 
     this.stateManager = new StateManager(this, this.deviceRegistry, () => this.unloading, this.objectWrites);
+    // Every move an earlier start left is finished, every tree of an older id rule moves once to
+    // `<sku>-<last 4>` (3.0.0), and every tree is recorded — before anything reads, writes or deletes in the
+    // tree: the bulk read below has to find the values under the ids they keep.
+    // A move that cannot even read the object tree leaves the id map empty — every
+    // device would get an id by arrival order, and two devices ending in the same four
+    // characters could swap trees. Nothing starts on a guess: the start stops here.
+    try {
+      await this.stateManager.migrateDeviceIds();
+    } catch (e) {
+      throw new Error(`Device id migration failed: ${errText(e)}`);
+    }
     // One bulk read of every stored value: read-only states are compared in memory from here on (fleet rule, round 77).
     await this.stateManager.primeReadOnly();
     // info channel + states are declared as instanceObjects in io-package.json, so js-controller materialises them on
@@ -756,18 +768,8 @@ class GoveeAdapter extends utils.Adapter {
     // (SameModeGroup up to v2.21.0, DreamViewScenic up to v2.39.x) into a
     // generic device; intake skips them now, but a tree already created that
     // way never re-enters the device map and so is never reaped. Drop any
-    // leftover on upgraded installs — before the id move, which leaves them alone.
+    // leftover on upgraded installs — the id move leaves them alone.
     await this.stateManager.cleanupPseudoGroupOrphansOnce().catch(() => undefined);
-    // Every tree of an older id rule moves once to `<sku>-<last 4>` (3.0.0), and every tree is
-    // recorded — before anything else reads, writes or deletes a device tree.
-    // A move that cannot even read the object tree leaves the id map empty — every
-    // device would get an id by arrival order, and two devices ending in the same four
-    // characters could swap trees. Nothing starts on a guess: the start stops here.
-    try {
-      await this.stateManager.migrateDeviceIds();
-    } catch (e) {
-      throw new Error(`Device id migration failed: ${errText(e)}`);
-    }
     // Nothing has been asked yet, so nothing may still claim to be reachable from
     // the previous run — least of all after a crash, where no shutdown code ran at
     // all and the old values would stand until the 20-second sync catches up.

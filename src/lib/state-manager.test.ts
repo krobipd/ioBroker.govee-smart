@@ -143,6 +143,12 @@ function createMockAdapter(): {
       calls.push({ method: "getStateAsync", args: [id] });
       return Promise.resolve(structuredClone(states.get(id.replace("govee-smart.0.", "")) ?? null));
     },
+    getForeignStatesAsync: (ids: string[]) => {
+      calls.push({ method: "getForeignStatesAsync", args: [ids] });
+      return Promise.resolve(
+        Object.fromEntries(ids.map(id => [id, structuredClone(states.get(id.replace("govee-smart.0.", "")) ?? null)])),
+      );
+    },
     getObjectAsync: (id: string) => {
       calls.push({ method: "getObjectAsync", args: [id] });
       return Promise.resolve(structuredClone(objects.get(id) ?? null));
@@ -1399,13 +1405,29 @@ describe("StateManager", () => {
     it("leaves a tree a failed move kept under its old id unmarked — the next start moves it (M8, 3.1.0)", async () => {
       const { adapter, objects } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);
-      sm.deviceIds.keepUnmoved("H6160", "AA:BB:CC:DD:EE:FF:52:5F", "devices.h6160_525f");
+      sm.deviceIds.keepUnmoved("H6160", "AA:BB:CC:DD:EE:FF:52:5F", "devices.h6160_525f", "devices.h6160-525f");
       const device = createTestDevice({ deviceId: "AA:BB:CC:DD:EE:FF:52:5F" });
       await sm.createInfoStates(device);
       expect(sm.devicePrefix(device)).toBe("devices.h6160_525f");
       const native = (objects.get("devices.h6160_525f") as { native: Record<string, unknown> }).native;
       expect(native).toMatchObject({ sku: "H6160", deviceId: "AA:BB:CC:DD:EE:FF:52:5F" });
       expect(native).not.toHaveProperty("idScheme");
+    });
+
+    it("the cleanup keeps every tree of a move that is not through, and removes the others", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      const native = { sku: "H6160", deviceId: "AA:BB:CC:DD:EE:FF:52:5F" };
+      for (const id of ["devices.h6160_525f", "devices.h6160-525f", "devices.h61be_0011", "devices.h6199-0022"]) {
+        objects.set(id, { type: "device", common: { name: id }, native });
+      }
+      // one device under its old id with the beginning of its move, one leftover beside a complete tree
+      sm.deviceIds.keepUnmoved("H6160", "AA:BB:CC:DD:EE:FF:52:5F", "devices.h6160_525f", "devices.h6160-525f");
+      sm.deviceIds.reserve("devices.h61be_0011");
+
+      await sm.cleanupDevices([createTestDevice({ deviceId: "AA:BB:CC:DD:EE:FF:52:5F" })]);
+
+      expect([...objects.keys()]).toEqual(["devices.h6160_525f", "devices.h6160-525f", "devices.h61be_0011"]);
     });
 
     it("frees the id of a device whose tree the cleanup removed", async () => {
@@ -3927,17 +3949,14 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
 
       await sm.migrateLegacyDiagnostics(createTestDevice());
 
-      expect(calls.filter(c => c.method === "getStateAsync" && String(c.args[0]).endsWith(".diag.tier"))).toEqual([]);
+      expect(calls.filter(c => c.method === "getStateAsync" || c.method === "getForeignStatesAsync")).toEqual([]);
       // positive control: the value went along with its ack and its times
       expect(states.get("devices.h6160-0011.info.tier")).toMatchObject({ val: "seed", ack: true, ts: 222, lc: 111 });
       expect(states.has("devices.h6160-0011.diag.tier")).toBe(false);
     });
 
-    it("the moved datapoint replaces an info.tier that stands already — the fleet move writes the old object whole", async () => {
-      // datapoint-move.ts writes the old object under the new id as it is; its recording keeps the series under the
-      // old id. The adapter's own move before the master kept a recording set on info.tier instead — that was this
-      // adapter's choice (2026-10-27), not a rule.
-      const { adapter, objects } = createMockAdapter();
+    it("the moved datapoint completes an info.tier that stands already — its own value and recording stay", async () => {
+      const { adapter, objects, states } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);
       objects.set("devices.h6160-0011.diag.tier", {
         type: "state",
@@ -3947,13 +3966,44 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
         type: "state",
         common: { custom: { "history.0": { enabled: true } } },
       });
+      states.set("devices.h6160-0011.diag.tier", { val: "seed", ack: true, ts: 1_700_000_000_000 } as ioBroker.State);
+      states.set("devices.h6160-0011.info.tier", {
+        val: "verified",
+        ack: true,
+        ts: 1_700_000_009_000,
+      } as ioBroker.State);
+      adapter.getStatesAsync = () =>
+        Promise.resolve(Object.fromEntries([...states].map(([id, s]) => [`govee-smart.0.${id}`, s])));
+      await sm.primeReadOnly();
 
       await sm.migrateLegacyDiagnostics(createTestDevice());
 
       expect((objects.get("devices.h6160-0011.info.tier")?.common as { custom?: unknown }).custom).toEqual({
+        "history.0": { enabled: true },
         "influxdb.0": { enabled: true, aliasId: "govee-smart.0.devices.h6160-0011.diag.tier" },
       });
+      expect(states.get("devices.h6160-0011.info.tier")).toMatchObject({ val: "verified" });
       expect(objects.has("devices.h6160-0011.diag.tier")).toBe(false);
+    });
+
+    it("a tier that cannot move stays in its diag channel — the channel is not deleted with it", async () => {
+      const { adapter, objects, states } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      objects.set("devices.h6160-0011.diag", { type: "channel", common: { name: "Diagnostics" } });
+      // the move of an earlier start began under another target, so this one is refused
+      objects.set("devices.h6160-0011.diag.tier", { type: "state", common: { name: "Tier" } });
+      states.set("devices.h6160-0011.diag.tier", { val: "seed", ack: true } as ioBroker.State);
+      objects.set("devices.h6160-0011.old.tier", {
+        type: "state",
+        common: { name: "Tier" },
+        native: { movedCarry: { from: "govee-smart.0.devices.h6160-0011.diag.tier" } },
+      });
+
+      await sm.migrateLegacyDiagnostics(createTestDevice());
+
+      expect(objects.has("devices.h6160-0011.diag")).toBe(true);
+      expect(objects.has("devices.h6160-0011.diag.tier")).toBe(true);
+      expect(states.get("devices.h6160-0011.diag.tier")).toMatchObject({ val: "seed" });
     });
 
     it("is a silent no-op on an install that never had it", async () => {

@@ -49,8 +49,7 @@ it runs over — LAN, Govee account, API.
   network search lists it again, until you tick it under **Excluded devices…** or add its address
   again.
 - When a device or datapoint goes, a datapoint you record (History, InfluxDB, SQL) stays — unless
-  **Delete datapoints with recording** is on. With **Delete the recorded data too** its recorded
-  data goes as well.
+  **Delete datapoints** is on. With **Delete the history data too** its recorded data goes as well.
 
 ## Updating from 2.x
 

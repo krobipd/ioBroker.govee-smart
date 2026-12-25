@@ -1,0 +1,32 @@
+{
+  "sku": "H7073",
+  "device": "AA:BB:CC:DD:EE:FF:00:91",
+  "cmd": "status",
+  "state": {
+    "onOff": 1,
+    "brightness": 80,
+    "color": {
+      "r": 0,
+      "g": 0,
+      "b": 0
+    },
+    "colorTemInKelvin": 2000,
+    "mode": 3,
+    "sta": {
+      "stc": "0_0_44_3084_0_0_0_400004_34"
+    },
+    "result": 1
+  },
+  "op": {
+    "command": [
+      "qgUEZAAAAAAAAAAAAAAAAAAAAM8=",
+      "qhEAHg8PAP8yAAAAAAAAAAAAAGg=",
+      "qhL/ZAAAgAoA/65UAAAAAAAAAKw=",
+      "qiP/AAAAgAAAAIAAAACAAAAAgHY=",
+      "qkECAAAAAAAAAAAAAAAAAAAAAOk=",
+      "qkIAAAAAAAAAAAAAAAAAAAAAAOg=",
+      "rAACAAkDBQE5AQEBATIBCgEKZM8=",
+      "rP8BMgIA/wAAAP8AAAAAAAAAAGI="
+    ]
+  }
+}

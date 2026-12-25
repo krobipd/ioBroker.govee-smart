@@ -277,6 +277,13 @@ describe("GV-11 the unit is the one set in the Govee app, and the datapoint name
     expect(celsius.shown(SENSOR)).toMatchObject({ val: 26.9, unit: "°C" });
   });
 
+  it("a dehumidifier names its setting in another field: 1 is °F", async () => {
+    const h = house("H7150", [MEASURED]);
+    await h.build();
+    await h.account({ thermometerUnit: 1 }, 2220);
+    expect(h.shown(SENSOR)).toMatchObject({ val: 72, unit: "°F" });
+  });
+
   it("when the setting changes in the app, value and unit change together — also without a new reading", async () => {
     const h = house("H5179", [MEASURED]);
     await h.build();

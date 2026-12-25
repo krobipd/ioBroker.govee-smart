@@ -51,8 +51,8 @@ Wege, über die es läuft — LAN, Govee-Account, API.
   oder die Netzwerksuche es wieder meldet, bis du es unter **Ausgeschlossene Geräte…** anhakst oder
   seine Adresse wieder einträgst.
 - Geht ein Gerät oder ein Datenpunkt, bleibt ein Datenpunkt, den du aufzeichnest (History, InfluxDB,
-  SQL) — außer **Datenpunkte mit Aufzeichnung löschen** ist an. Mit **Auch die aufgezeichneten Daten
-  löschen** gehen auch seine aufgezeichneten Daten.
+  SQL) — außer **Datenpunkte löschen** ist an. Mit **Auch die History-Werte löschen** gehen auch seine
+  aufgezeichneten Daten.
 
 ## Umstieg von 2.x
 

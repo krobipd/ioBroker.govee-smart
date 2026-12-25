@@ -12,5 +12,22 @@
       "deviceSettings": "{\"temMin\":1500,\"temMax\":3500,\"temWarning\":true,\"fahOpen\":false,\"temCali\":0,\"humMin\":0,\"humMax\":10000,\"humWarning\":true,\"humCali\":0,\"netWaring\":true,\"uploadRate\":10,\"battery\":100,\"wifiLevel\":0,\"sno\":0,\"powerSaveModeState\":false,\"emailWarningOnOff\":false,\"criticalOnOff\":false,\"normalPushOnOff\":true,\"gatewayId\":1000004,\"gatewayInfo\":{\"device\":\"AA:BB:CC:DD:EE:FF:00:04\",\"sku\":\"H5042\",\"topic\":\"GD/c0dec0dec0dec0dec0dec0dec0dec0\",\"bleName\":\"ihoment_H5042_C0DE\",\"address\":\"AA:BB:CC:DD:EE:04\",\"secretCode\":\"CANARYsecret0=\"},\"wifiFuncList\":\"\",\"sku\":\"H5109\",\"device\":\"AA:BB:CC:DD:EE:FF:00:05\",\"deviceName\":\"Battery Sensor Cellar\",\"versionHard\":\"1.4\",\"versionSoft\":\"1.9\"}",
       "lastDeviceData": "{\"online\":false,\"tem\":2343,\"hum\":0,\"lastTime\":1783279200000}"
     }
+  },
+  {
+    "sku": "H5179",
+    "device": "AA:BB:CC:DD:EE:FF:00:03",
+    "deviceName": "Thermo Bedroom",
+    "deviceExt": {
+      "deviceSettings": "{\"fahOpen\":true}",
+      "lastDeviceData": "{\"online\":true,\"tem\":3050,\"hum\":7910,\"lastTime\":1784648336649,\"avgDayTem\":3050,\"avgDayHum\":7910}"
+    }
+  },
+  {
+    "sku": "H7131",
+    "device": "AA:BB:CC:DD:EE:FF:00:12",
+    "deviceName": "Space Heater Study",
+    "deviceExt": {
+      "deviceSettings": "{\"fahOpen\":true}"
+    }
   }
 ]

@@ -624,7 +624,7 @@ export const EVENT_STATE_ROLES = {
  * Per-stateId metadata of the synthetic datapoints — the readings and events that two paths create
  * (the Cloud capability and the account list / Cloud-events push). ONE table for both: until 3.1.0
  * the Cloud path took names, descriptions and units from its own tables, and a temperature declared
- * in °F got °F from one path and °C from the other (the value is always °C; audit DRY-12). The
+ * in °F got °F from one path and °C from the other (audit DRY-12). The
  * `channel` is the single source of truth for state-manager's `inferChannelFromStateId`,
  * so the routing and the state definition never drift apart.
  */

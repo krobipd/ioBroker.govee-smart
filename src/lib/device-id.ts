@@ -97,6 +97,23 @@ export function deviceFolder(sku: string): "devices" | "groups" {
   return isAppGroup({ sku }) ? "groups" : "devices";
 }
 
+/**
+ * Whether a tree already sits under an id of the current rule — the short form, the long one, or one of them counted.
+ * The ids of 2.x join the model and the four characters with an underscore, so they never do.
+ *
+ * @param tree the tree
+ * @param tree.sku its Govee SKU
+ * @param tree.deviceId Govee's device id
+ * @param tree.rel its namespace-relative id
+ * @returns true when it needs no move
+ */
+export function followsIdRule(tree: { sku: string; deviceId: string; rel: string }): boolean {
+  const model = `${deviceFolder(tree.sku)}.${modelPart(tree.sku)}`;
+  const piece = idPiece(tree.deviceId);
+  const bases = piece.length === 0 ? [model] : [`${model}-${piece.slice(-ID_TAIL)}`, `${model}-${piece}`];
+  return bases.some(base => tree.rel === base || new RegExp(`^${base.replace(".", "\\.")}-\\d+$`).test(tree.rel));
+}
+
 /** One device the registry knows. */
 interface Entry {
   sku: string;
@@ -117,6 +134,8 @@ export class DeviceIdRegistry {
   private readonly byPrefix = new Map<string, Entry>();
   /** Trees a failed move left under their old id for this session — never marked as current. */
   private readonly unmoved = new Set<string>();
+  /** Trees of an unfinished move that belong to no device in this session: nothing is made or deleted there. */
+  private readonly reserved = new Set<string>();
 
   /**
    * Record a tree that already exists under its id.
@@ -168,21 +187,37 @@ export class DeviceIdRegistry {
   }
 
   /**
-   * A move that failed: the device keeps its old tree for this session (the id handed out for the move
-   * is free again), and that tree is not marked as following the current rule, so the next start moves
-   * it.
+   * A move that did not go through: the device keeps its old tree for this session, and that tree is not marked as
+   * following the current rule, so the next start moves it. The target stays reserved — the beginning of the move can
+   * stand there.
    *
    * @param sku the Govee SKU
    * @param deviceId Govee's device id
    * @param prefix the old tree
+   * @param target the tree it was to move to
    */
-  keepUnmoved(sku: string, deviceId: string, prefix: string): void {
+  keepUnmoved(sku: string, deviceId: string, prefix: string, target: string): void {
     const assigned = this.byKey.get(mapKey(sku, deviceId));
     if (assigned) {
       this.release(assigned.prefix);
     }
     this.seed(sku, deviceId, prefix);
     this.unmoved.add(prefix);
+    this.reserve(target);
+  }
+
+  /**
+   * Keep a tree out of everything for this session: no device gets its id, and the cleanup leaves it alone.
+   *
+   * @param prefix the tree
+   */
+  reserve(prefix: string): void {
+    this.reserved.add(prefix);
+  }
+
+  /** The trees kept out of everything ({@link reserve}). */
+  reservedTrees(): ReadonlySet<string> {
+    return this.reserved;
   }
 
   /**
@@ -215,7 +250,7 @@ export class DeviceIdRegistry {
    */
   private idsIn(folder: string): Set<string> {
     const ids = new Set<string>();
-    for (const prefix of this.byPrefix.keys()) {
+    for (const prefix of [...this.byPrefix.keys(), ...this.reserved]) {
       if (prefix.startsWith(`${folder}.`)) {
         ids.add(prefix.slice(folder.length + 1));
       }

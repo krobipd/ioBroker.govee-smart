@@ -1,28 +1,24 @@
-// The one-time move of every 2.x tree (`devices.h61be_525f`) to the id rule of 3.0.0 (`devices.h61be-525f`).
+// The one-time move of every 2.x tree (`devices.h61be_525f`) to the id rule of 3.0.0 (`devices.h61be-525f`). This file
+// decides which tree goes where; the move itself is the fleet master's (`datapoint-move.ts`).
 
-import { copyDeviceTree, movedId, type DeviceMoveDeps } from "./device-move";
-import { ID_SCHEME, idPiece, type DeviceIdRegistry } from "./device-id";
+import { moveDatapoints, resumeMoves, type DatapointMoveAdapter } from "./datapoint-move";
+import { followsIdRule, ID_SCHEME, idPiece, type DeviceIdRegistry } from "./device-id";
 import { isPseudoGroupSku } from "./govee-constants";
 import { errText } from "./err-text";
-import { moveAllWithEnums } from "./enum-carry";
-import type * as utils from "@iobroker/adapter-core";
 
-/** What the migration needs beyond the move itself. */
-export interface IdMigrationDeps extends DeviceMoveDeps {
-  /** The device objects of the instance, keyed by full id — the one read every start needs. */
-  deviceObjects(): Promise<Record<string, ioBroker.Object | null | undefined>>;
-  /**
-   * Delete the given ids one by one, in the given order, and carry their room and function entries to
-   * their successors — the fleet helper `moveAllWithEnums` in its order (read, delete, write). Never a
-   * recursive delete: that removes the root first, and the root holds the move journal (round 72).
-   *
-   * @param ids the full ids that go away, deepest first, the root last
-   * @param successors the new full ids of an id that moves
-   * @returns how many room/function entries now list one of the new ids
-   */
-  removeCarryingEnums(ids: readonly string[], successors: (id: string) => readonly string[]): Promise<number>;
+/** The device objects of the instance, keyed by full id. */
+export type DeviceObjects = Record<string, ioBroker.Object | null | undefined>;
+
+/** What the migration needs — the adapter itself (`this`). */
+export interface IdMigrationAdapter extends DatapointMoveAdapter {
   /** Adapter log. */
   log: { info(msg: string): void; debug(msg: string): void; warn(msg: string): void };
+  /** Reads the device objects of the instance. */
+  getObjectViewAsync(
+    design: "system",
+    search: "device",
+    params: { startkey: string; endkey: string },
+  ): Promise<{ rows: Array<{ id: string; value: ioBroker.Object | null }> } | null | undefined>;
 }
 
 /** A device tree found at start. */
@@ -33,11 +29,12 @@ interface Tree {
   deviceId: string;
   /** The device object carries the mark of the current rule. */
   marked: boolean;
-  /** The move journal of an interrupted move (`native.movingTo`). */
-  movingTo?: string;
   /** The name to show in the log line. */
   label: string;
 }
+
+/** End of a sort-key range in an object view — every id below the prefix sorts before it. */
+const SORT_KEY_END = "\u9999";
 
 /**
  * The display name of a device object — a plain name or the English of a translated one.
@@ -65,15 +62,11 @@ function labelOf(common: unknown, fallback: string): string {
  * `native` names its SKU and Govee's device id (every version since the first writes both).
  *
  * @param namespace the adapter namespace
- * @param all every object of the instance
+ * @param all the device objects of the instance
  * @param log the adapter log
  * @returns the trees
  */
-function findTrees(
-  namespace: string,
-  all: Record<string, ioBroker.Object | null | undefined>,
-  log: IdMigrationDeps["log"],
-): Tree[] {
+function findTrees(namespace: string, all: DeviceObjects, log: IdMigrationAdapter["log"]): Tree[] {
   const trees: Tree[] = [];
   for (const [id, obj] of Object.entries(all)) {
     if (!obj || obj.type !== "device" || !id.startsWith(`${namespace}.`)) {
@@ -96,7 +89,6 @@ function findTrees(
       sku: native.sku,
       deviceId: native.deviceId,
       marked: native.idScheme === ID_SCHEME,
-      movingTo: typeof native.movingTo === "string" && native.movingTo.length > 0 ? native.movingTo : undefined,
       label: labelOf(obj.common, rel),
     });
   }
@@ -104,161 +96,99 @@ function findTrees(
 }
 
 /**
- * Move every device tree that does not carry the mark of the current id rule to its id under that
- * rule, and record every tree in the registry. Runs once per start, before anything else touches the
- * trees; a tree that already carries the mark costs one comparison.
+ * Finish what an earlier start left, move every tree that is not under the current id rule to its id under it, and
+ * record every tree in the registry. Runs once per start, before anything else touches the trees; the build of a device
+ * writes the mark (`native.idScheme`, `createInfoStates`).
  *
- * Order: trees with the mark are recorded first (their ids are taken), the targets of interrupted
- * moves next (the journal decides, the id must not change between two starts), then every other tree
- * gets its id from the registry — sorted by Govee's device id, so which of two devices that end in the
- * same four characters keeps the short id does not depend on the order of the object listing. A second
- * tree of a device whose tree is already in place (a leftover of an interrupted move) only fills in
- * what the kept tree lacks, and goes.
+ * Order: `resumeMoves` first — it also completes a move that 3.0.0 to 3.2.1 began with code of their own. The device of a
+ * move it names as still open stays under the old id for this session, and nothing is made, moved or deleted at the
+ * target; where the move only fills the device's complete tree, the device lives there and the leftover waits. Then the
+ * trees under the current rule are recorded (their ids are taken), then every other tree gets its id from the registry —
+ * sorted by Govee's device id, so which of two devices that end in the same four characters keeps the short id does not
+ * depend on the order of the object listing. A second tree of a device whose tree is already in place only fills in what
+ * the kept tree lacks, and goes.
  *
- * @param deps object and state calls, the enum-carrying delete and the log
+ * @param adapter the adapter (object and state calls, log)
  * @param registry the registry every device's tree is recorded in
- * @returns how many trees moved
+ * @returns how many trees moved, and the device objects as the start read them
  */
-export async function migrateDeviceIds(deps: IdMigrationDeps, registry: DeviceIdRegistry): Promise<number> {
-  const trees = findTrees(deps.namespace, await deps.deviceObjects(), deps.log);
+export async function migrateDeviceIds(
+  adapter: IdMigrationAdapter,
+  registry: DeviceIdRegistry,
+): Promise<{ moved: number; devices: DeviceObjects }> {
+  const ns = adapter.namespace;
+  const resumed = await resumeMoves(adapter, errText, {});
+  const view = await adapter.getObjectViewAsync("system", "device", {
+    startkey: `${ns}.`,
+    endkey: `${ns}.${SORT_KEY_END}`,
+  });
+  const devices: DeviceObjects = Object.fromEntries((view?.rows ?? []).map(row => [row.id, row.value]));
+  const trees = findTrees(ns, devices, adapter.log);
+
+  const settled = new Set<Tree>();
+  for (const move of resumed.values()) {
+    if (!move.open) {
+      continue;
+    }
+    // One tree beside another never steps aside, so an open move always left the device at its old id (`ids[0]`).
+    const [old, ...others] = move.ids.map(id => id.slice(ns.length + 1));
+    const tree = trees.find(({ rel }) => rel === old);
+    const there = trees.filter(other => others.includes(other.rel) && other.deviceId === tree?.deviceId);
+    if (tree) {
+      settled.add(tree);
+    }
+    if (there.some(other => other.marked)) {
+      // the device lives in the complete tree; what is left of the other one waits for the next start
+      registry.reserve(old);
+      continue;
+    }
+    // what stands at the target is the beginning of the same move, no tree of its own
+    there.forEach(other => settled.add(other));
+    others.forEach(rel => registry.reserve(rel));
+    if (tree) {
+      registry.keepUnmoved(tree.sku, tree.deviceId, tree.rel, others[others.length - 1]);
+    } else {
+      registry.reserve(old);
+    }
+  }
+
   const complete = new Set<string>();
-  for (const tree of trees) {
-    if (tree.marked && !tree.movingTo && registry.seed(tree.sku, tree.deviceId, tree.rel)) {
+  const placed = trees.filter(tree => !settled.has(tree) && (tree.marked || followsIdRule(tree)));
+  for (const tree of placed.sort((a, b) => Number(b.marked) - Number(a.marked))) {
+    if (registry.seed(tree.sku, tree.deviceId, tree.rel)) {
       complete.add(tree.rel);
+      settled.add(tree);
     }
   }
-  for (const tree of trees) {
-    if (!tree.marked && tree.movingTo && tree.movingTo !== tree.rel) {
-      registry.seed(tree.sku, tree.deviceId, tree.movingTo);
-    }
-  }
+
   const pending = trees
-    .filter(tree => !complete.has(tree.rel))
+    .filter(tree => !settled.has(tree))
     .sort((a, b) => idPiece(a.deviceId).localeCompare(idPiece(b.deviceId)) || a.rel.localeCompare(b.rel));
   let moved = 0;
   for (const tree of pending) {
     const target = registry.prefixFor(tree.sku, tree.deviceId);
+    const fill = complete.has(target);
+    let stays = false;
     try {
-      if (target === tree.rel) {
-        // Already under its id, only the mark is missing (a tree written between two releases).
-        await deps.extendObject(`${deps.namespace}.${tree.rel}`, { native: { idScheme: ID_SCHEME } });
-        complete.add(target);
-        continue;
-      }
-      await moveTree(deps, tree, target, complete.has(target));
-      complete.add(target);
-      moved++;
+      const result = await moveDatapoints(adapter, `${ns}.${tree.rel}`, `${ns}.${target}`, errText, { fill });
+      // the warning of the move names the reason
+      stays = result.blocked === true;
     } catch (e) {
-      // The device stays where it is for this session, unmarked: its values keep flowing into the tree
-      // its recordings belong to, and the next start tries again. Handing out the new id anyway built a
-      // fresh tree there that the next start took as complete — and only filled around it, without the
-      // recordings of what already stood there.
-      registry.keepUnmoved(tree.sku, tree.deviceId, tree.rel);
-      deps.log.warn(
-        `Device "${tree.label}": could not move ${tree.rel} to ${target} — ${errText(e)}; it stays under its old id and is moved at the next start`,
+      stays = true;
+      adapter.log.warn(
+        `Device "${tree.label}": could not move ${tree.rel} to ${target} — ${errText(e)}; it is moved at the next start`,
       );
     }
+    if (!stays) {
+      complete.add(target);
+      moved++;
+    } else if (fill) {
+      registry.reserve(tree.rel);
+    } else {
+      // Its values keep flowing into the tree its recordings belong to. Handing out the new id anyway built a fresh
+      // tree there that the next start took as complete — without the recordings of what already stood there.
+      registry.keepUnmoved(tree.sku, tree.deviceId, tree.rel, target);
+    }
   }
-  return moved;
-}
-
-/**
- * Move one tree: journal, copy (objects, values, recordings, aliases), delete carrying the rooms and
- * functions, one log line.
- *
- * @param deps the calls
- * @param tree the tree that moves
- * @param target its new id (`devices.h61be-525f`)
- * @param fillOnly the target is already a complete tree — add only what it lacks
- */
-async function moveTree(deps: IdMigrationDeps, tree: Tree, target: string, fillOnly: boolean): Promise<void> {
-  const fromFull = `${deps.namespace}.${tree.rel}`;
-  const toFull = `${deps.namespace}.${target}`;
-  if (!fillOnly && tree.movingTo !== target) {
-    await deps.extendObject(fromFull, { native: { movingTo: target } });
-  }
-  const report = await copyDeviceTree(deps, tree.rel, target, fillOnly);
-  // Deepest first, the root (with its journal) last — an interruption leaves the journal in place.
-  const oldIds = Object.keys(await deps.objects())
-    .filter(id => movedId(id, fromFull, toFull) !== undefined)
-    .sort((a, b) => b.split(".").length - a.split(".").length || b.localeCompare(a));
-  report.enums = await deps.removeCarryingEnums(oldIds, id => {
-    const next = movedId(id, fromFull, toFull);
-    return next ? [next] : [];
-  });
-  if (fillOnly) {
-    deps.log.info(`Device "${tree.label}": finished the interrupted move of ${tree.rel} to ${target}`);
-    return;
-  }
-  const extras = [
-    ...(report.enums > 0 ? [`${report.enums} room/function entr${report.enums === 1 ? "y" : "ies"}`] : []),
-    ...(report.aliases > 0 ? [`${report.aliases} alias(es)`] : []),
-  ];
-  deps.log.info(
-    `Device "${tree.label}": object ID is now ${target} (was ${tree.rel}) — moved ${report.datapoints} datapoint(s)${
-      extras.length > 0 ? ` with ${extras.join(" and ")}` : ""
-    }${report.history > 0 ? `; ${report.history} recording(s) keep their history` : ""}`,
-  );
-}
-
-/** End of a sort-key range in an object view — every id below the prefix sorts before it. */
-const SORT_KEY_END = "\u9999";
-
-/**
- * The move's calls over the running adapter — every object kind, the device objects through the
- * view, the aliases, and the delete that carries rooms and functions.
- *
- * @param adapter The adapter instance
- */
-export function idMigrationDepsFor(adapter: utils.AdapterInstance): IdMigrationDeps {
-  const ns = adapter.namespace;
-  return {
-    namespace: ns,
-    // Every object kind of the instance: a pattern read without a type returns states only.
-    objects: async () => (await adapter.getAdapterObjectsAsync()) ?? {},
-    // Every start reads only the device objects — the whole instance only when a tree moves.
-    deviceObjects: async () => {
-      const view = await adapter.getObjectViewAsync("system", "device", {
-        startkey: `${ns}.`,
-        endkey: `${ns}.${SORT_KEY_END}`,
-      });
-      return Object.fromEntries((view?.rows ?? []).map(row => [row.id, row.value]));
-    },
-    states: async pattern => (await adapter.getForeignStatesAsync(pattern)) ?? {},
-    setObject: (id, obj) => adapter.setForeignObject(id, obj),
-    extendObject: (id, patch) => adapter.extendForeignObjectAsync(id, patch),
-    setState: (id, state) => adapter.setForeignStateAsync(id, state),
-    aliases: async () => (await adapter.getForeignObjectsAsync("alias.*", "state")) ?? {},
-    removeCarryingEnums: (ids, successors) => removeCarryingEnums(adapter, ids, successors),
-    log: adapter.log,
-  };
-}
-
-/**
- * Delete the ids of a moved tree one by one — deepest first, the root last — and carry their room and
- * function entries to the ids that take their place, through the fleet helper in its order: the
- * enums are read once, everything is deleted, every affected enum is written once. Never a recursive
- * delete: that removes the root first, and the root holds the move journal.
- *
- * @param adapter The adapter instance
- * @param ids the full ids that go away, in delete order
- * @param successors the new full ids of an id that moves
- * @returns how many room/function entries now list one of the new ids
- */
-async function removeCarryingEnums(
-  adapter: utils.AdapterInstance,
-  ids: readonly string[],
-  successors: (id: string) => readonly string[],
-): Promise<number> {
-  const carried = await moveAllWithEnums(
-    adapter,
-    successors,
-    async () => {
-      for (const id of ids) {
-        await adapter.delForeignObjectAsync(id);
-      }
-    },
-    errText,
-  );
-  return carried.reduce((n, c) => n + c.newIds.length, 0);
+  return { moved, devices };
 }
