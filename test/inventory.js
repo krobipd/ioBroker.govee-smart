@@ -1019,9 +1019,8 @@ const waitForAdapterWork = workWaitOf(async function (harness) {
   // app group's member list (the account's group list, one round trip after the device list) and the
   // gateway-backed sensor's battery (the App API list, the last source to answer).
   const committed = fs.existsSync(INVENTORY) ? JSON.parse(fs.readFileSync(INVENTORY, "utf8")) : {};
-  const trees = Object.entries(committed).filter(
-    ([id, obj]) => id.startsWith(`${NS}devices.`) && obj.type === "device",
-  ).length;
+  // from the fixture, not from the committed inventory: a device the fixture gained is not in that yet
+  const trees = FIXTURE.devices.filter(d => d.sku !== "BaseGroup").length;
   const wanted = Object.keys(committed).filter(
     id => /\.groups\.[^.]+\.info\.members$/.test(id) || /\.devices\.[^.]+\.sensor\.battery$/.test(id),
   );
