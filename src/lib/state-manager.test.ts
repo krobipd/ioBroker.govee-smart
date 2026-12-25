@@ -1020,6 +1020,22 @@ describe("StateManager", () => {
       expect(states.get("info.devicesAllOnline")?.val).toBe(true);
     });
 
+    it("two values of one moment end with the newer one, also when it equals the stored value", async () => {
+      const { adapter, states } = createMockAdapter();
+      states.set("info.devicesAllOnline", { val: true, ack: true } as ioBroker.State);
+      adapter.getStatesAsync = () =>
+        Promise.resolve({ "govee-smart.0.info.devicesAllOnline": states.get("info.devicesAllOnline")! });
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      expect(sm.holdsReadOnly("info.devicesAllOnline", true)).toBe(true);
+      // held only behind the write, the second value would compare against the stored `true` and stay out
+      await Promise.all([
+        sm.writeReadOnly("info.devicesAllOnline", false),
+        sm.writeReadOnly("info.devicesAllOnline", true),
+      ]);
+      expect(states.get("info.devicesAllOnline")?.val).toBe(true);
+    });
+
     it("the build sets a read-only default from the start's bulk read, never from a single read (round 77)", async () => {
       const { adapter, calls, states } = createMockAdapter();
       states.set("devices.h6160-0011.sensor.air_quality", { val: 3, ack: true } as ioBroker.State);

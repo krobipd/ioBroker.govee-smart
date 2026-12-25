@@ -2202,6 +2202,19 @@ describe("GoveeAdapter — gateway sensors", () => {
     await i.handlerHost.setStateChanged(id, { val: 21.2, ack: true });
     expect(i.states.get(id)?.val).toBe(21.2);
   });
+
+  it("a reading a handler writes is held in memory — the value stored before it goes out again", async () => {
+    const { adapter } = setup();
+    const i = internalOf(adapter);
+    const id = "devices.h5179-0003.sensor.temperature";
+    i.states.set(id, { val: 20, ack: true });
+    await i.onReady();
+    expect((i.stateManager as unknown as StateManager).holdsReadOnly(id, 20)).toBe(true); // the start's bulk read
+    await i.handlerHost.setState(id, { val: 21.2, ack: true, ts: 1_770_838_320_000 });
+    expect(i.states.get(id)?.val).toBe(21.2);
+    await i.handlerHost.setStateChanged(id, { val: 20, ack: true });
+    expect(i.states.get(id)?.val).toBe(20);
+  });
 });
 
 describe("GoveeAdapter — message handling", () => {
