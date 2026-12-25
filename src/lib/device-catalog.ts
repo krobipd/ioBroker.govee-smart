@@ -126,6 +126,13 @@ export interface DeviceQuirks {
    */
   accountOldColor?: true;
   /**
+   * The first hardware generation of the model (`versionHard` 1.x) takes colour and colour temperature over the Govee
+   * account as one colour frame in the command `bulb` (the Govee app's `Comm.makeColorCmd4IotComm` for `pactType` 1,
+   * 6.7.12) instead of `colorwc`, and reports the frame's Kelvin field beside every colour, a plain red included — so
+   * the colour alone names its mode (`modeKelvin`). Reports proven on a H6199 with hardware 1.00.01 (#135).
+   */
+  accountColorFrame?: true;
+  /**
    * The light ignores raw frames (`ptReal`) over the LAN and takes them over the Govee account only. Single segments go
    * that way, every other command made of frames (scene, snapshot, music, gradient, part switch) goes to the API; the
    * plain LAN commands (power, brightness, colour) stay. Proven on a H60A6 with firmware 1.00.49: the datagram goes out

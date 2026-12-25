@@ -1,7 +1,8 @@
 // K18: which command goes over the account broker — LAN first, then the broker, then the Cloud (krobi 2026-10-08 10:02).
 // One rule for the command router (where the command goes) and the confirmation (who acks it, GV-13).
-import { hexToRgb } from "./color";
-import { tableColorOf } from "./color-mode";
+import { buildColorModePacket } from "./ble-frame";
+import { hexToRgb, rgbToHex } from "./color";
+import { isColorPlaceholder, tableColorOf } from "./color-mode";
 import type { DeviceQuirks } from "./device-catalog";
 import { GOVEE_DEVICE_TYPE } from "./govee-constants";
 import type { GoveeDevice } from "./types";
@@ -71,6 +72,8 @@ export interface BrokerForm {
   brightnessMin?: number;
   /** The light takes `color` and `colorTem` instead of `colorwc`. */
   oldColor?: boolean;
+  /** The light takes both as one colour frame in `bulb` instead of `colorwc`. */
+  colorFrame?: boolean;
 }
 
 /** The top of the older lights' brightness scale. */
@@ -101,6 +104,13 @@ const bothNames = ({ r, g, b }: { r: number; g: number; b: number }): Record<str
 });
 
 /**
+ * Whether the account list names this light's first hardware generation.
+ *
+ * @param device The light
+ */
+const isFirstGeneration = (device: GoveeDevice): boolean => device.accountHardware?.startsWith("1.") === true;
+
+/**
  * How this light speaks over the account broker: the catalogue's quirks, for the first hardware generation only.
  * The generation comes with the topic from the same account list, so it is known whenever a command can go out.
  *
@@ -108,10 +118,40 @@ const bothNames = ({ r, g, b }: { r: number; g: number; b: number }): Record<str
  * @param quirks Its catalogue quirks
  */
 export function brokerForm(device: GoveeDevice, quirks: DeviceQuirks | null | undefined): BrokerForm {
-  if (!device.accountHardware?.startsWith("1.")) {
+  if (!isFirstGeneration(device)) {
     return {};
   }
-  return { brightnessMin: quirks?.accountBrightnessMin, oldColor: quirks?.accountOldColor };
+  return {
+    brightnessMin: quirks?.accountBrightnessMin,
+    oldColor: quirks?.accountOldColor,
+    colorFrame: quirks?.accountColorFrame,
+  };
+}
+
+/**
+ * The Kelvin of a colour report that names the colour mode (GV-32). A light that takes its colour as a frame
+ * (`accountColorFrame`) keeps that frame's Kelvin field beside EVERY colour — 2000 beside a plain red — so there the
+ * colour alone decides and its Kelvin counts as 0. Without an account the generation is unknown; then a real colour
+ * tells it, because a later generation puts a Kelvin only beside white.
+ *
+ * @param device The light
+ * @param quirks Its catalogue quirks
+ * @param rgb The reported colour
+ * @param rgb.r Red
+ * @param rgb.g Green
+ * @param rgb.b Blue
+ * @param kelvin The reported Kelvin
+ */
+export function modeKelvin(
+  device: GoveeDevice,
+  quirks: DeviceQuirks | null | undefined,
+  rgb: { r: number; g: number; b: number },
+  kelvin: number,
+): number {
+  if (!quirks?.accountColorFrame) {
+    return kelvin;
+  }
+  return isFirstGeneration(device) || !isColorPlaceholder(rgbToHex(rgb.r, rgb.g, rgb.b)) ? 0 : kelvin;
 }
 
 /**
@@ -128,7 +168,8 @@ export function brokerBrightnessPercent(raw: number, form: BrokerForm): number {
 /**
  * The broker message for a light command, in govee2mqtt's form: `turn` 1/0, `brightness` 0–100, `colorwc` with either
  * the colour (and 0 K) or the colour temperature (and black). An older light differs by its `form`: brightness up to
- * 254, `color` with the channels under both names the app and homebridge-govee use, `colorTem` with the table colour.
+ * 254, `color` with the channels under both names the app and homebridge-govee use, `colorTem` with the table colour —
+ * or both as one colour frame in `bulb`.
  *
  * @param command Command token
  * @param value Written value
@@ -161,6 +202,9 @@ export function brokerMessage(command: string, value: unknown, form: BrokerForm 
       if (form.oldColor) {
         return { cmd: "color", data: bothNames(color), sent: value };
       }
+      if (form.colorFrame) {
+        return { cmd: "bulb", data: { value: [buildColorModePacket(color, 0)] }, sent: value };
+      }
       return { cmd: "colorwc", data: { color, colorTemInKelvin: 0 }, sent: value };
     }
     case "colorTemperature": {
@@ -171,6 +215,10 @@ export function brokerMessage(command: string, value: unknown, form: BrokerForm 
       if (form.oldColor) {
         const color = bothNames(hexToRgb(tableColorOf(kelvin)));
         return { cmd: "colorTem", data: { color, colorTemInKelvin: kelvin }, sent: kelvin };
+      }
+      if (form.colorFrame) {
+        const frame = buildColorModePacket(hexToRgb(tableColorOf(kelvin)), kelvin);
+        return { cmd: "bulb", data: { value: [frame] }, sent: kelvin };
       }
       return { cmd: "colorwc", data: { color: { r: 0, g: 0, b: 0 }, colorTemInKelvin: kelvin }, sent: kelvin };
     }

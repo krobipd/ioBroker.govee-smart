@@ -149,6 +149,10 @@
           "const": true,
           "description": "The model's first hardware generation (versionHard 1.x) takes colour and colour temperature over the Govee account as the commands color and colorTem instead of colorwc."
         },
+        "accountColorFrame": {
+          "const": true,
+          "description": "The model's first hardware generation (versionHard 1.x) takes colour and colour temperature over the Govee account as one colour frame in the command bulb instead of colorwc, and reports a Kelvin beside every colour, so the colour alone names its mode. Proven on a H6199 with hardware 1.00.01 (#135)."
+        },
         "brokenLanFrames": {
           "const": true,
           "description": "The light ignores raw frames (ptReal) over the LAN and takes them over the Govee account only — single segments go that way, scenes, snapshots, music, the gradient and the part switches through the API; power, brightness and colour stay on the LAN. Proven on a H60A6 with firmware 1.00.49 (lasswellt/govee-homeassistant #346)."

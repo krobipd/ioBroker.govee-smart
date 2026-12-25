@@ -650,6 +650,29 @@ describe("the colour mode of a cloud state answer (GV-32)", () => {
   });
 });
 
+describe("the cloud state of the first H6199 generation (#135)", () => {
+  // The report's fresh /device/state: colorRgb 65535 (cyan) with colorTemperatureK 2000.
+  const reading: CloudStateCapability[] = [
+    { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: 65535 } },
+    { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: 2000 } },
+  ];
+  const lamp = (): GoveeDevice =>
+    createTestDevice({ sku: "H6199", lanIp: undefined, channels: { lan: false, mqtt: false, cloud: true } });
+  const colour = (rig: ReturnType<typeof makeRig>): Record<string, unknown> =>
+    Object.fromEntries(
+      rig.writes.filter(w => /color_(rgb|temperature)$/.test(w.id)).map(w => [w.id.split(".").pop(), w.val]),
+    );
+
+  it("shows the colour, not the Kelvin beside it — from the start read and from an event", async () => {
+    const start = makeRig([], new DeviceRegistry());
+    await writeCloudStateValues(start.adapter, lamp(), reading, "set");
+    expect(colour(start)).toEqual({ color_rgb: "#00ffff", color_temperature: null });
+    const event = makeRig([], new DeviceRegistry());
+    await applyCloudCapabilities(event.adapter, lamp(), reading);
+    expect(colour(event)).toEqual({ color_rgb: "#00ffff", color_temperature: null });
+  });
+});
+
 describe("the colour mode of an App-API or event reading (GV-32)", () => {
   it("decides the mode over the whole reading — and never writes a LAN light's colour", async () => {
     const reading: CloudStateCapability[] = [

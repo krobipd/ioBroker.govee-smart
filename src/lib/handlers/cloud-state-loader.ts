@@ -4,6 +4,7 @@ import {
   planCloudCapabilityWrites,
   withCloudColorMode,
   ignoredCloudCapabilities,
+  cloudModeKelvin,
   colorTableRange,
   type CloudStateValue,
 } from "../capability-mapper";
@@ -137,6 +138,7 @@ export async function writeCloudStateValues(
     readings,
     readings.flatMap(cap => mapCloudStateValues(cap, device.capabilities)),
     colorTableRange(device, adapter.deviceRegistry),
+    cloudModeKelvin(device, adapter.deviceRegistry),
   );
   for (const mapped of mappedAll) {
     if (device.lanIp && LAN_STATE_IDS.has(mapped.stateId)) {
@@ -282,6 +284,7 @@ export async function applyCloudCapabilities(
     LAN_STATE_IDS,
     device.capabilities,
     colorTableRange(device, adapter.deviceRegistry),
+    cloudModeKelvin(device, adapter.deviceRegistry),
   );
   // Every reading that comes this way is °C (`sensorTemperature` of the account list and of the push decoders); the
   // datapoint carries the unit the device is set to in the Govee app (GV-11).

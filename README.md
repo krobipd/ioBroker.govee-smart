@@ -158,7 +158,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: the main light and the ring of the H60A6 ceiling light are set one by one as segments; this needs a Govee account
 - Changed: the part switches of the H607C and H1252 lamps, such as pillar and base, go over LAN instead of the API
 - Changed: the segments of light panels such as the H6061 and of the H60B0 and H60B3 floor lamps are set over LAN the way the Govee app does it
-- Changed: older lights such as the H6104 and H6159 get brightness and colour over the Govee account in the form their hardware expects
+- Changed: older lights such as the H6104, H6159 and the first H6199 get brightness and colour over the Govee account in the form their hardware expects
 - Fixed: the H6022 and H6052 lamps no longer show segments, they are one light surface; an update removes the ones they had
 - Fixed: scenes of the H6022 table lamp such as Aurora and Summer, which only glowed red or blinked over LAN, now play
 - Fixed: scenes and snapshots of the H60A6 ceiling light start over the API, because the light ignores them over LAN

@@ -12,6 +12,7 @@ import {
 } from "./types";
 import { buildUniqueLabelMap } from "./dropdown-labels";
 import { rgbToHex } from "./color";
+import { modeKelvin } from "./broker-commands";
 import { colorModeOf, DEFAULT_COLOR_TABLE_RANGE } from "./color-mode";
 import { musicNameKey } from "./music-codes";
 import { projectorStateDefs } from "./projector-states";
@@ -1781,6 +1782,7 @@ export function mapCloudStateValue(cap: CloudStateCapability): CloudStateValue |
  * @param lanStateIds Default-LAN state IDs that LAN delivers authoritatively
  * @param declared The device's declared capabilities, for work_mode level typing
  * @param range The device's colour-temperature range for the table colours ({@link colorTableRange})
+ * @param kelvinOf The Kelvin that names the mode ({@link cloudModeKelvin})
  */
 export function planCloudCapabilityWrites(
   caps: CloudStateCapability[],
@@ -1788,6 +1790,7 @@ export function planCloudCapabilityWrites(
   lanStateIds: ReadonlySet<string>,
   declared?: readonly CloudCapability[],
   range?: Readonly<{ min: number; max: number }>,
+  kelvinOf?: ModeKelvin,
 ): CloudStateValue[] {
   const writes: CloudStateValue[] = [];
   if (!Array.isArray(caps)) {
@@ -1805,7 +1808,21 @@ export function planCloudCapabilityWrites(
       writes.push(typeof cap?.ts === "number" ? { ...mapped, ts: cap.ts } : mapped);
     }
   }
-  return hasLanIp ? writes : withCloudColorMode(caps, writes, range);
+  return hasLanIp ? writes : withCloudColorMode(caps, writes, range, kelvinOf);
+}
+
+/** The Kelvin of a colour report that names the colour mode — a light may report one beside every colour. */
+export type ModeKelvin = (rgb: { r: number; g: number; b: number }, kelvin: number) => number;
+
+/**
+ * {@link modeKelvin} for one device.
+ *
+ * @param device The device
+ * @param registry This instance's device catalog
+ */
+export function cloudModeKelvin(device: GoveeDevice, registry: DeviceRegistry): ModeKelvin {
+  const quirks = registry.getQuirks(device.sku);
+  return (rgb, kelvin) => modeKelvin(device, quirks, rgb, kelvin);
 }
 
 /**
@@ -1816,12 +1833,14 @@ export function planCloudCapabilityWrites(
  * @param caps The capabilities of one answer
  * @param values Their mapped values
  * @param range The device's colour-temperature range for the table colours ({@link colorTableRange})
+ * @param kelvinOf The Kelvin that names the mode ({@link cloudModeKelvin}) — the reported one without it
  * @returns The values with the colour mode applied
  */
 export function withCloudColorMode(
   caps: readonly CloudStateCapability[],
   values: CloudStateValue[],
   range?: Readonly<{ min: number; max: number }>,
+  kelvinOf: ModeKelvin = (_rgb, kelvin) => kelvin,
 ): CloudStateValue[] {
   const raw = (pick: (instance: string) => boolean): number | null => {
     const cap = caps.find(c => c && typeof c.instance === "string" && pick(c.instance));
@@ -1833,7 +1852,8 @@ export function withCloudColorMode(
   if (rgb === null || kelvin === null) {
     return values;
   }
-  const mode = colorModeOf({ r: (rgb >> 16) & 0xff, g: (rgb >> 8) & 0xff, b: rgb & 0xff }, kelvin, range);
+  const color = { r: (rgb >> 16) & 0xff, g: (rgb >> 8) & 0xff, b: rgb & 0xff };
+  const mode = colorModeOf(color, kelvinOf(color, kelvin), range);
   return [
     ...values.filter(v => v.stateId !== "color_rgb" && v.stateId !== "color_temperature"),
     { stateId: "color_rgb", value: mode.colorRgb },

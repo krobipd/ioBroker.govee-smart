@@ -29,6 +29,7 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   partSwitches: true,
   accountBrightnessMin: true,
   accountOldColor: true,
+  accountColorFrame: true,
   brokenLanFrames: true,
   projector: true,
 };

@@ -70,6 +70,8 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ accountBrightnessMin: 20 })).toEqual([]);
     expect(msgs({ accountOldColor: false })[0]).toMatch(/accountOldColor/);
     expect(msgs({ accountOldColor: true })).toEqual([]);
+    expect(msgs({ accountColorFrame: false })[0]).toMatch(/accountColorFrame/);
+    expect(msgs({ accountColorFrame: true })).toEqual([]);
     expect(msgs({ brokenLanFrames: false })[0]).toMatch(/brokenLanFrames/);
     expect(msgs({ brokenLanFrames: true })).toEqual([]);
     expect(msgs({ projector: "h7073" })[0]).toMatch(/projector/);

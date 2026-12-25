@@ -3940,6 +3940,31 @@ describe("DeviceManager — loadFromCache merge", () => {
       expect(report()).toEqual(["appList", "appList"]);
     });
 
+    it("the first H6199 generation: a Kelvin beside a plain colour is no colour temperature (#135)", () => {
+      const dm2 = new DeviceManager(mockLog, mockTimers, new DeviceRegistry(), new DeviceIdRegistry());
+      const dev = createTestDevice({ sku: "H6199", lanIp: undefined, iotTopic: "GD/abc", accountHardware: "1.00.01" });
+      (dm2 as any).devices.set("h6199", dev);
+      const updates: Array<Partial<DeviceState>> = [];
+      dm2.setCallbacks({
+        onUpdate: (_d, state) => updates.push(state),
+        onLanDeviceReady: () => {},
+        onCloudDataReady: () => {},
+        onGroupMembersReady: () => {},
+      });
+      const push = (r: number, g: number, b: number, colorTemInKelvin: number): Partial<DeviceState> => {
+        const state = { onOff: 1, brightness: 250, color: { r, g, b }, colorTemInKelvin, mode: 11 };
+        dm2.handleMqttStatus({ sku: "H6199", device: dev.deviceId, cmd: "status", state });
+        return updates[updates.length - 1];
+      };
+      // the six colours of the report, each with the Kelvin the lamp put beside it
+      expect(push(255, 0, 0, 2000)).toMatchObject({ colorRgb: "#ff0000", colorTemperature: null, brightness: 99 });
+      expect(push(0, 255, 0, 2000)).toMatchObject({ colorRgb: "#00ff00", colorTemperature: null });
+      expect(push(0, 255, 255, 2000)).toMatchObject({ colorRgb: "#00ffff", colorTemperature: null });
+      expect(push(255, 255, 255, 2000)).toMatchObject({ colorRgb: "#ffffff", colorTemperature: null });
+      expect(push(229, 233, 255, 8000)).toMatchObject({ colorRgb: "#e5e9ff", colorTemperature: 8000 });
+      expect(push(217, 225, 255, 9000)).toMatchObject({ colorRgb: "#d9e1ff", colorTemperature: 9000 });
+    });
+
     it("a status push names the colour mode — the other datapoint has no value, a null is never learned (GV-32)", () => {
       // The H6199 of #57: a light without a local interface, its account push as the report carried it.
       const { dm: dm2, dev } = cloudDrivenDevice();

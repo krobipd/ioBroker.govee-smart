@@ -231,6 +231,25 @@ export function buildDiyPackets(scenceParam: string): string[] {
   return packets;
 }
 
+/** The segment mask of {@link buildColorModePacket}: the 15 segments of its lights, all of them. */
+const ALL_15_SEGMENTS = [0xff, 0x7f] as const;
+
+/**
+ * Build a Base64-encoded BLE packet that sets one colour on every segment the way the first H6199 generation takes it:
+ * `33 05 0b R G B <Kelvin, high byte first> <mask>` (the Govee app's `SubModeColor` of `pact_tvlightv2`, 6.7.12).
+ *
+ * @param color The colour
+ * @param color.r Red 0-255
+ * @param color.g Green 0-255
+ * @param color.b Blue 0-255
+ * @param kelvin The colour temperature the colour stands for, 0 for a plain colour
+ */
+export function buildColorModePacket(color: { r: number; g: number; b: number }, kelvin: number): string {
+  const channels = [clampByte(color.r), clampByte(color.g), clampByte(color.b)];
+  const frame = [0x33, 0x05, 0x0b, ...channels, (kelvin >> 8) & 0xff, kelvin & 0xff, ...ALL_15_SEGMENTS];
+  return Buffer.from(finishPacket(frame)).toString("base64");
+}
+
 /**
  * Build a Base64-encoded BLE packet for gradient toggle via ptReal.
  *

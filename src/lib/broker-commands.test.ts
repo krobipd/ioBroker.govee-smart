@@ -5,6 +5,7 @@ import {
   brokerCarriesFrames,
   brokerForm,
   brokerMessage,
+  modeKelvin,
 } from "./broker-commands";
 import type { GoveeDevice } from "./types";
 
@@ -138,6 +139,38 @@ describe("the older lights — brightness up to 254, colour as `color` (issue #6
       data: { color: { r: 255, g: 213, b: 161, red: 255, green: 213, blue: 161 }, colorTemInKelvin: 4000 },
       sent: 4000,
     });
+  });
+
+  it("sends colour and colour temperature as one colour frame to the first H6199 generation", () => {
+    const frameOf = (command: string, value: unknown): string => {
+      const { cmd, data } = brokerMessage(command, value, { brightnessMin: 20, colorFrame: true });
+      expect(cmd).toBe("bulb");
+      const frames = data.value as string[];
+      expect(frames).toHaveLength(1);
+      return Buffer.from(frames[0], "base64").toString("hex");
+    };
+    // 33 05 0b <R G B> <Kelvin> <15 segments>, zeros, XOR
+    expect(frameOf("colorRgb", "#ff0000")).toBe("33050bff00000000ff7f0000000000000000" + "0042");
+    // 8000 K is #e5e9ff in the app's table and in the report of #135; 8000 = 1f 40
+    expect(frameOf("colorTemperature", 8000)).toBe("33050be5e9ff1f40ff7f0000000000000000" + "0011");
+  });
+
+  it("the first H6199 generation names a Kelvin beside every colour, there the colour alone decides (#135)", () => {
+    const quirks = { accountColorFrame: true } as const;
+    const red = { r: 255, g: 0, b: 0 };
+    const white = { r: 255, g: 255, b: 255 };
+    const first = light({ accountHardware: "1.00.01" });
+    expect(modeKelvin(first, quirks, red, 2000)).toBe(0);
+    expect(modeKelvin(first, quirks, white, 2000)).toBe(0);
+    // a later generation (#57): the Kelvin beside white is its colour temperature
+    expect(modeKelvin(light({ accountHardware: "3.02.01" }), quirks, white, 6667)).toBe(6667);
+    // without an account the generation is unknown — a real colour tells it, white does not
+    expect(modeKelvin(light(), quirks, red, 2000)).toBe(0);
+    expect(modeKelvin(light(), quirks, white, 6667)).toBe(6667);
+    // any other model: the reported Kelvin as it is
+    expect(modeKelvin(first, {}, red, 2000)).toBe(2000);
+    expect(brokerForm(first, quirks).colorFrame).toBe(true);
+    expect(brokerForm(light({ accountHardware: "3.02.01" }), quirks).colorFrame).toBeUndefined();
   });
 
   it("takes the form from the catalogue, but only for the first hardware generation the account list names", () => {
