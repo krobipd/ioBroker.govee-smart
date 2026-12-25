@@ -732,6 +732,10 @@ export class StateManager {
    * Everything that writes a temperature runs here, one step per datapoint at a time, and learns the unit when its
    * turn comes: a reading converted before the change and written after it would stand there as 22 °F.
    *
+   * When the database refuses the change, the value is written in the unit the datapoint still carries, and the next
+   * call tries again. Without a value to write the refusal is the caller's: a build that ran on would write the new
+   * unit on the old value.
+   *
    * @param id State id (namespace-less)
    * @param device The device whose setting names the unit
    * @param write Writes a value in that unit, once the datapoint carries it
@@ -746,14 +750,34 @@ export class StateManager {
       try {
         await this.bringToUnit(id, unit);
       } catch (e) {
+        if (!write) {
+          throw e;
+        }
         this.adapter.log.debug(`could not show ${id} in ${unit}: ${errText(e)}`);
+        const carried = this.temperatureUnits.get(id);
+        if (carried) {
+          await write(carried);
+        }
+        return;
       }
       await write?.(unit);
     });
   }
 
   /**
-   * The step behind {@link showTemperatureUnit}.
+   * The unit a temperature datapoint carries — what a value the user wrote there is meant in. Not the device's setting
+   * while the database refuses the change ({@link showTemperatureUnit}).
+   *
+   * @param id State id (namespace-less)
+   * @param device The device, for a datapoint this run has not looked at yet
+   */
+  carriedTemperatureUnit(id: string, device: Pick<GoveeDevice, "temperatureUnit">): TemperatureUnit {
+    return this.temperatureUnits.get(id) ?? shownTemperatureUnit(device);
+  }
+
+  /**
+   * The step behind {@link showTemperatureUnit}. Unit and value change together or not at all: when one of them is
+   * refused, the datapoint gets its old unit and limits back.
    *
    * @param id State id (namespace-less)
    * @param unit The unit to show
@@ -768,24 +792,36 @@ export class StateManager {
     }
     const from = temperatureUnitOf(common.unit);
     if (from && from !== unit) {
+      this.temperatureUnits.set(id, from);
       // A read-only state comes from memory, never one by one (fleet rule, round 77); only the adapter writes it.
-      const known = this.readOnlyValues.get(id);
+      const known = this.readOnlyPrimed && this.isReadOnlyState(id) ? this.readOnlyValues.get(id) : undefined;
       const state =
         this.readOnlyPrimed && this.isReadOnlyState(id)
           ? known && { ...known, ack: true }
           : await this.adapter.getStateAsync(id);
-      const limits: Partial<ioBroker.StateCommon> = {};
+      const before: Partial<ioBroker.StateCommon> = { unit: from };
+      const after: Partial<ioBroker.StateCommon> = { unit };
       for (const key of ["min", "max"] as const) {
         const limit = common[key];
         if (typeof limit === "number") {
-          limits[key] = shownTemperature(limit, from, unit);
+          before[key] = limit;
+          after[key] = shownTemperature(limit, from, unit);
         }
       }
-      await this.extendIfChanged(id, { common: { unit, ...limits } });
-      if (typeof state?.val === "number" && !this.isUnloading()) {
-        const val = shownTemperature(state.val, from, unit);
-        const { ack, ts } = state;
-        await this.writeNoted(id, val, () => this.adapter.setState(id, { val, ack, ts }), ts);
+      try {
+        await this.extendIfChanged(id, { common: after });
+        if (typeof state?.val === "number" && !this.isUnloading()) {
+          const val = shownTemperature(state.val, from, unit);
+          const { ack, ts } = state;
+          await this.writeNoted(id, val, () => this.adapter.setState(id, { val, ack, ts }), ts);
+        }
+      } catch (e) {
+        // The refused write forgot the value; the next try converts it.
+        if (known) {
+          this.readOnlyValues.set(id, known);
+        }
+        await this.extendIfChanged(id, { common: before });
+        throw e;
       }
     }
     this.temperatureUnits.set(id, unit);

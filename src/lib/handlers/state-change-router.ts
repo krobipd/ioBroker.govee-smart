@@ -259,14 +259,16 @@ export async function sendTargetTemperatureCommand(
   }
   const fields = cap.parameters?.fields ?? [];
   const range = fields.find(f => f && f.fieldName === "temperature")?.range;
-  // The datapoint carries the unit the device is set to in the Govee app, the command the one Govee declares
+  // The user wrote in the unit the datapoint carries, the command goes out in the one Govee declares
   // (GV-11). A converted value goes out in whole degrees, and the datapoint is confirmed with what went out.
   const declared = declaredTargetUnit(cap);
   if (!declared) {
     adapter.log.warn(`${deviceLabel(device)}: Govee names no unit for the target temperature — ignoring the write`);
     return null;
   }
-  const shown = shownTemperatureUnit(device);
+  const shown =
+    adapter.stateManager?.carriedTemperatureUnit(`${prefix}.control.target_temperature`, device) ??
+    shownTemperatureUnit(device);
   const asked = shown === declared ? written : Math.round(convertTemperature(written, shown, declared));
   const temperature =
     range && typeof range.min === "number" && typeof range.max === "number"

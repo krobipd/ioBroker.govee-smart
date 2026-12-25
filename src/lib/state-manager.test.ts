@@ -4322,7 +4322,7 @@ describe("temperature datapoints (GV-11)", () => {
     expect(calls.filter(c => c.method === "setState")).toHaveLength(3);
   });
 
-  it("a converted value whose write failed goes out when it comes again", async () => {
+  it("a refused value takes the unit back with it, and the next try converts both", async () => {
     const { adapter, objects, states } = createMockAdapter();
     const sm = new StateManager(adapter as never, registry);
     objects.set(SENSOR, temperature("°C"));
@@ -4331,10 +4331,37 @@ describe("temperature datapoints (GV-11)", () => {
     await sm.primeReadOnly();
     const setState = adapter.setState;
     adapter.setState = () => Promise.reject(new Error("DB closed"));
-    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
+    await expect(sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" })).rejects.toThrow("DB closed");
     adapter.setState = setState;
-    await sm.writeReadOnly(SENSOR, 86.9);
+    expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°C" } });
+    expect(states.get(SENSOR)?.val).toBe(30.5);
+    expect(sm.carriedTemperatureUnit(SENSOR, { temperatureUnit: "°F" })).toBe("°C");
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
+    expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°F" } });
     expect(states.get(SENSOR)?.val).toBe(86.9);
+    expect(sm.carriedTemperatureUnit(SENSOR, { temperatureUnit: "°F" })).toBe("°F");
+  });
+
+  it("a datapoint nobody could look at gets no value in a unit it may not carry", async () => {
+    const { adapter, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(SENSOR, temperature("°C"));
+    states.set(SENSOR, stored(22.2));
+    adapter.getObjectAsync = () => Promise.reject(new Error("DB closed"));
+    const write = vi.fn(() => Promise.resolve());
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" }, write);
+    expect(write).not.toHaveBeenCalled();
+    expect(states.get(SENSOR)?.val).toBe(22.2);
+  });
+
+  it("limits go back with the unit", async () => {
+    const { adapter, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(TARGET, temperature("°C", { min: 5, max: 30 }));
+    states.set(TARGET, stored(22));
+    adapter.setState = () => Promise.reject(new Error("DB closed"));
+    await expect(sm.showTemperatureUnit(TARGET, { temperatureUnit: "°F" })).rejects.toThrow("DB closed");
+    expect(objects.get(TARGET)).toMatchObject({ common: { unit: "°C", min: 5, max: 30 } });
   });
 
   it("leaves an empty value empty, and a datapoint that does not exist away", async () => {

@@ -145,6 +145,7 @@ function makeRig(
       },
       showTemperatureUnit: (_id: string, d: GoveeDevice, step: (unit: TemperatureUnit) => Promise<void>) =>
         step(shownTemperatureUnit(d)),
+      carriedTemperatureUnit: (_id: string, d: GoveeDevice) => shownTemperatureUnit(d),
     } as never,
     snapshotHandler: {
       save: (_d: GoveeDevice, name: string) => Promise.resolve(snapshotCalls.push(`save:${name}`)),

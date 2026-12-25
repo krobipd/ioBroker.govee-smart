@@ -4401,6 +4401,19 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
     ).op.command;
   const MEASURED = { type: "devices.capabilities.property", instance: "sensorTemperature" };
   const HUMIDITY = { type: "devices.capabilities.property", instance: "sensorHumidity" };
+  const TARGET = {
+    type: "devices.capabilities.temperature_setting",
+    instance: "targetTemperature",
+    parameters: {
+      dataType: "STRUCT",
+      fields: [
+        { fieldName: "temperature", dataType: "INTEGER", range: { min: 5, max: 30, precision: 1 } },
+        { fieldName: "unit", dataType: "ENUM", defaultValue: "Celsius" },
+      ],
+    },
+  };
+  /** Govee's answer that names a target of 22 °C. */
+  const answer = [{ ...TARGET, state: { value: { targetTemperature: 22, unit: "Celsius" } } }];
   const DEVICE_ID = "AA:BB:CC:DD:EE:FF:00:12";
 
   /** One device over the REAL host, StateManager and DeviceManager, with an account. */
@@ -4413,6 +4426,10 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
     account(settings: Record<string, unknown>, lastData?: Record<string, unknown>): void;
     /** What one datapoint shows once everything has settled. */
     seen(id: string): Promise<Seen>;
+    /** The database refuses a datapoint the unit °F this many times, by default until it is called again with 0. */
+    refuseFahrenheit(id: string, times?: number): void;
+    /** The user writes a datapoint; returns what went out to Govee. */
+    write(id: string, val: number): Promise<unknown[]>;
   }
 
   /**
@@ -4442,6 +4459,17 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
     await settle(20);
     const { unchanged } = likeController(adapter, onDefault);
     const path = `${i.stateManager!.devicePrefix(device)}.`;
+    type Extend = (id: string, patch: { common?: Common }) => Promise<unknown>;
+    const extend = vi.mocked(adapter.extendObject).getMockImplementation() as unknown as Extend;
+    const refusals = new Map<string, number>();
+    vi.spyOn(adapter, "extendObject").mockImplementation(((id: string, patch: { common?: Common }) => {
+      const left = refusals.get(id) ?? 0;
+      if (left > 0 && patch.common?.unit === "°F") {
+        refusals.set(id, left - 1);
+        return Promise.reject(new Error("object database gone"));
+      }
+      return extend(id, patch);
+    }) as never);
     return {
       device,
       host: i.handlerHost as unknown as CloudStateLoaderAdapter,
@@ -4455,6 +4483,14 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
             ]),
         });
         void dm.pollAppApi();
+      },
+      refuseFahrenheit: (id: string, times = Infinity): void => void refusals.set(path + id, times),
+      async write(id: string, val: number): Promise<unknown[]> {
+        const send = vi.fn((..._args: unknown[]) => Promise.resolve());
+        (i.deviceManager as unknown as { sendCapabilityCommand: typeof send }).sendCapabilityCommand = send;
+        i.states.set(path + id, { val, ack: false });
+        await i.onStateChange(`${i.namespace}.${path}${id}`, { val, ack: false, from: "system.adapter.admin.0" });
+        return send.mock.calls.map(call => call[3]);
       },
       async seen(id: string): Promise<Seen> {
         await settle(120);
@@ -4520,18 +4556,6 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
   });
 
   it("a target temperature read while the unit changes stands in the new one, whatever comes when", async () => {
-    const TARGET = {
-      type: "devices.capabilities.temperature_setting",
-      instance: "targetTemperature",
-      parameters: {
-        dataType: "STRUCT",
-        fields: [
-          { fieldName: "temperature", dataType: "INTEGER", range: { min: 5, max: 30, precision: 1 } },
-          { fieldName: "unit", dataType: "ENUM", defaultValue: "Celsius" },
-        ],
-      },
-    };
-    const answer = [{ ...TARGET, state: { value: { targetTemperature: 22, unit: "Celsius" } } }];
     const wrong: string[] = [];
     for (const way of ["read", "event"] as const) {
       for (let readAt = 0; readAt <= 40; readAt++) {
@@ -4548,6 +4572,66 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it.each(["read", "event"] as const)(
+    "a target temperature (%s) that waits behind another write stands in the unit of its turn",
+    async way => {
+      const h = await house("H7130", undefined, [TARGET]);
+      const sm = h.host.stateManager!;
+      let release = (): void => {};
+      const held = new Promise<void>(resolve => (release = resolve));
+      void sm.showTemperatureUnit(`${sm.devicePrefix(h.device)}.control.target_temperature`, h.device, () => held);
+      await settle(10);
+      void (way === "read"
+        ? writeCloudStateValues(h.host, h.device, answer, "changed")
+        : applyCloudCapabilities(h.host, h.device, answer));
+      await settle(10);
+      h.account({ fahOpen: true });
+      await settle(60);
+      expect(h.device.temperatureUnit).toBe("°F");
+      release();
+      expect(await h.seen("control.target_temperature")).toEqual({
+        shown: { val: 71.6, ack: true, unit: "°F" },
+        unchanged: [],
+      });
+    },
+  );
+
+  it("a unit the database refuses leaves every reading in the one the datapoint carries", async () => {
+    const h = await house("H7131");
+    h.push(...recorded("H7131"));
+    expect((await h.seen("sensor.temperature")).shown).toEqual({ val: 22.22, ack: true, unit: "°C" });
+    h.refuseFahrenheit("sensor.temperature");
+    h.account({ fahOpen: true });
+    await settle(60);
+    expect(h.device.temperatureUnit).toBe("°F");
+    void applyCloudCapabilities(h.host, h.device, [{ ...MEASURED, state: { value: 25 } }]);
+    expect((await h.seen("sensor.temperature")).shown).toEqual({ val: 25, ack: true, unit: "°C" });
+    h.refuseFahrenheit("sensor.temperature", 0);
+    h.push(...recorded("H7131"));
+    expect((await h.seen("sensor.temperature")).shown).toEqual({ val: 72, ack: true, unit: "°F" });
+  });
+
+  it("a build whose unit change is refused never writes the new unit on the old value", async () => {
+    const h = await house("H7130", undefined, [TARGET]);
+    void applyCloudCapabilities(h.host, h.device, answer);
+    expect((await h.seen("control.target_temperature")).shown).toEqual({ val: 22, ack: true, unit: "°C" });
+    h.refuseFahrenheit("control.target_temperature", 1);
+    h.account({ fahOpen: true });
+    expect((await h.seen("control.target_temperature")).shown).toEqual({ val: 22, ack: true, unit: "°C" });
+  });
+
+  it("a target temperature is sent and confirmed in the unit the datapoint still carries (GV-13)", async () => {
+    const h = await house("H7130", undefined, [TARGET]);
+    void applyCloudCapabilities(h.host, h.device, answer);
+    await settle(60);
+    h.refuseFahrenheit("control.target_temperature");
+    h.account({ fahOpen: true });
+    await settle(60);
+    expect(h.device.temperatureUnit).toBe("°F");
+    expect(await h.write("control.target_temperature", 24)).toEqual([{ temperature: 24, unit: "Celsius" }]);
+    expect((await h.seen("control.target_temperature")).shown).toEqual({ val: 24, ack: true, unit: "°C" });
   });
 
   // Every thermometer with an own push or a reading in the account list, whatever moment the setting and the next
