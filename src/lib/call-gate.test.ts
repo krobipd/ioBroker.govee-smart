@@ -292,11 +292,14 @@ describe("CallGate — requests: every counterpart they belong to, held until th
     const call = (host: string): Promise<unknown> =>
       gate.https()({ method: "GET", url: `https://${host}/x`, headers: {} });
 
-    await expect(call("openapi.api.govee.com")).rejects.toMatchObject({ statusCode: 429 });
+    const answered = await call("openapi.api.govee.com").catch((e: unknown) => e);
+    expect(answered).toMatchObject({ statusCode: 429 });
+    expect(answered, "the host's own 429 went out").not.toHaveProperty("heldMs");
     c.advance(5_000);
     await expect(call("openapi.api.govee.com")).rejects.toMatchObject({
       statusCode: 429,
       headers: { "retry-after": "55" },
+      heldMs: 55_000,
     });
     await expect(call("app2.govee.com")).resolves.toEqual({ ok: true });
     expect(request).toHaveBeenCalledTimes(2);

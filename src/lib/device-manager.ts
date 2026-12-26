@@ -2684,7 +2684,8 @@ export class DeviceManager {
    *
    * Cost ceiling: one call per light per {@link CLOUD_REACHABILITY_REFRESH_MS}
    * / 4 against the account's 9,000 a day, at background priority. Devices
-   * with an allowance of their own (`applianceBudget`) are never polled here.
+   * with an allowance of their own (`applianceBudget`) are not polled for their
+   * reachability; like every device they are asked once after a failed command.
    *
    * @returns Number of devices a refresh was dispatched for
    */
@@ -2703,15 +2704,6 @@ export class DeviceManager {
       if (isAppGroup(device) || !device.channels.cloud) {
         continue;
       }
-      // A device that pays for its cloud calls from its own daily allowance —
-      // appliances, and sensors under the same rule — is never polled for
-      // reachability: every 20 minutes would be 72 of the 90 calls a day, and
-      // once they are spent it is the user's own commands that get refused
-      // (issue #47). Its proofs are the state read at start, its status push,
-      // a command, and the account list saying online.
-      if (applianceBudget(device) !== undefined) {
-        continue;
-      }
       // A LAN-driven light ignores every cloud claim (maybeApplyCloudOnline
       // bails on it), so the answer would be discarded on arrival.
       if (isLanDriven(device, now)) {
@@ -2721,7 +2713,18 @@ export class DeviceManager {
       // status request can ask the device (no account broker, or no topic),
       // this read is the only correction: it runs past the evidence gate and
       // its values are written. The attempt floor below still applies.
-      const unconfirmed = device.unconfirmedSince !== undefined && (!this.statusRequester || !device.iotTopic);
+      const failedAt = device.unconfirmedSince;
+      const unconfirmed = failedAt !== undefined && (!this.statusRequester || !device.iotTopic);
+      // A device that pays for its cloud calls from its own daily allowance —
+      // appliances, and sensors under the same rule — is never polled for
+      // reachability: every 20 minutes would be 72 of the 90 calls a day, and
+      // once they are spent it is the user's own commands that get refused
+      // (issue #47). Its proofs are the state read at start, its status push,
+      // a command, and the account list saying online. The one question after
+      // a failed command is no poll (GV-13).
+      if (!unconfirmed && applianceBudget(device) !== undefined) {
+        continue;
+      }
       const evidenceAt = Math.max(device.state.cloudReportedOnlineAt ?? 0, device.state.cloudLivenessAt ?? 0);
       if (!unconfirmed && now - evidenceAt < CLOUD_REACHABILITY_REFRESH_MS) {
         continue;
@@ -2734,6 +2737,13 @@ export class DeviceManager {
       }
       device.lastReachabilityRefreshAt = now;
       dispatched++;
+      // One question per failed command: it is spent once it reached Govee, also when the answer is an error. A command
+      // that failed meanwhile is asked about on its own.
+      const asked = (): void => {
+        if (unconfirmed && device.unconfirmedSince === failedAt) {
+          delete device.unconfirmedSince;
+        }
+      };
       const refreshOne = async (): Promise<void> => {
         try {
           // The cloud client's response hook already records Govee's whole
@@ -2745,13 +2755,21 @@ export class DeviceManager {
             return;
           }
           this.applyCloudStateOnline(device, caps);
+          asked();
           if (unconfirmed) {
-            delete device.unconfirmedSince;
             await this.onCloudStateRead?.(device, caps).catch(e =>
               this.log.debug(`Correcting ${deviceLabel(device)} from its state failed: ${errText(e)}`),
             );
           }
         } catch (e) {
+          // Never sent (no connection, or held back here after a 429): the question stays open for a later tick. A held
+          // host is not tried before its pause is over — each try would book a call of the device's allowance.
+          const { neverSent, heldMs } = (e ?? {}) as { neverSent?: unknown; heldMs?: unknown };
+          if (typeof heldMs === "number") {
+            device.lastReachabilityRefreshAt = Date.now() + heldMs - attemptFloorMs;
+          } else if (neverSent !== true) {
+            asked();
+          }
           const status =
             e && typeof e === "object" && "statusCode" in e ? (e as { statusCode?: number }).statusCode : undefined;
           this.diagnostics.recordApiFailure(device.deviceId, "/router/api/v1/device/state", e, status);

@@ -19,6 +19,7 @@ import {
   resolveSegmentCount as resolveSegmentCountRaw,
 } from "./device-manager/lookups";
 import {
+  CLOUD_APPLIANCE_DAILY_LIMIT,
   CLOUD_LIMITS,
   CLOUD_ONLINE_EVIDENCE_TTL_MS,
   STATUS_REQUEST_INTERVAL_MS,
@@ -30,7 +31,7 @@ import { buildCapabilitiesFromAppEntry } from "./device-manager/mapping";
 import type { AppDeviceEntry } from "./govee-api-client";
 import { HttpError } from "./http-client";
 import { goveeDeviceToCached } from "./device-manager/cache";
-import { RateLimiter } from "./rate-limiter";
+import { applianceBudget, limiterDeviceKey, RateLimiter } from "./rate-limiter";
 import { DeviceRegistry } from "./device-registry";
 import { CommandRouter } from "./command-router";
 import { mockLog, mockTimers } from "../../test/test-helpers";
@@ -6540,7 +6541,7 @@ describe("a failed command leaves the value unconfirmed — the device is asked 
       expect(reads).toEqual(["AABBCCDDEEFF005B"]);
     });
 
-    it("a failed read keeps the mark, and the five-minute floor still holds", async () => {
+    it("a read that never went out keeps the mark, and the five-minute floor still holds", async () => {
       const { dm, reads } = bench(() => Promise.reject(dnsFailure()));
       const dev = cloudLight(dm, "AABBCCDDEEFF005C", fresh());
       expect(await dm.refreshExpiringReachability()).toBe(1);
@@ -6549,13 +6550,140 @@ describe("a failed command leaves the value unconfirmed — the device is asked 
       expect(reads).toHaveLength(1);
     });
 
-    it("an appliance and a LAN-driven light are not read for the mark", async () => {
+    it("a LAN-driven light is not read for the mark", async () => {
       const { dm, reads } = bench();
       cloudLight(dm, "AABBCCDDEEFF005D", { ...fresh(), lastLanSeenAt: Date.now() - 60_000 });
-      const appliance = cloudLight(dm, "AABBCCDDEEFF005E", { ...fresh(), type: "devices.types.air_purifier" });
-      appliance.sku = "H7127";
       expect(await dm.refreshExpiringReachability()).toBe(0);
       expect(reads).toEqual([]);
+    });
+
+    it("a read that reached Govee has asked, also when the answer was an error — the device is not asked again", async () => {
+      const { dm, reads } = bench(() => Promise.reject(new HttpError("HTTP 500", 500, {})));
+      const dev = cloudLight(dm, "AABBCCDDEEFF005F", fresh());
+      expect(await dm.refreshExpiringReachability()).toBe(1);
+      expect(dev.unconfirmedSince).toBeUndefined();
+      dev.lastReachabilityRefreshAt = undefined;
+      expect(await dm.refreshExpiringReachability()).toBe(0);
+      expect(reads).toHaveLength(1);
+    });
+
+    it("a command that fails while the read is on its way is asked about on its own", async () => {
+      const running: { dev?: GoveeDevice } = {};
+      const later = Date.now() + 5000;
+      const { dm } = bench(() => {
+        running.dev!.unconfirmedSince = later;
+        return Promise.resolve(answer);
+      });
+      running.dev = cloudLight(dm, "AABBCCDDEEFF0060", fresh());
+      await dm.refreshExpiringReachability();
+      expect(running.dev.unconfirmedSince).toBe(later);
+    });
+
+    describe("a device with a daily allowance of its own", () => {
+      const purifier = (dm: DeviceManager, o: Partial<GoveeDevice> = fresh()): GoveeDevice =>
+        cloudLight(dm, "AABBCCDDEEFF0061", { sku: "H7127", type: "devices.types.air_purifier", ...o });
+      // Later the same check runs again, with every wait between two reads over.
+      const again = (dm: DeviceManager, dev: GoveeDevice): Promise<number> => {
+        dev.lastReachabilityRefreshAt = undefined;
+        return dm.refreshExpiringReachability();
+      };
+
+      it("is asked once after a failed command, the values are written", async () => {
+        const { dm, reads, written } = bench();
+        const dev = purifier(dm);
+        await dm.refreshExpiringReachability();
+        await again(dm, dev);
+        expect(reads).toEqual(["AABBCCDDEEFF0061"]);
+        expect(written).toEqual([{ device: "AABBCCDDEEFF0061", caps: answer }]);
+      });
+
+      it("without a failed command is never asked, however old its evidence (#47)", async () => {
+        const { dm, reads } = bench();
+        const dev = purifier(dm, { state: { online: true, cloudReportedOnlineAt: Date.now() - 86_400_000 } });
+        await dm.refreshExpiringReachability();
+        await again(dm, dev);
+        expect(reads).toEqual([]);
+      });
+
+      it("a question Govee answered with an error is spent", async () => {
+        const { dm, reads } = bench(() => Promise.reject(new HttpError("HTTP 500", 500, {})));
+        const dev = purifier(dm);
+        await dm.refreshExpiringReachability();
+        await again(dm, dev);
+        expect(reads).toHaveLength(1);
+      });
+
+      it("a question that never went out for want of a connection is asked later", async () => {
+        let connected = false;
+        const { dm, reads, written } = bench(() =>
+          connected ? Promise.resolve(answer) : Promise.reject(dnsFailure()),
+        );
+        const dev = purifier(dm);
+        await dm.refreshExpiringReachability();
+        expect(written).toEqual([]);
+        connected = true;
+        await again(dm, dev);
+        expect(reads).toHaveLength(2);
+        expect(written).toHaveLength(1);
+      });
+
+      it("a question held back here after a 429 waits until the pause is over, then it is asked", async () => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        try {
+          let heldMs = 3_600_000;
+          const { dm, reads, written } = bench(() =>
+            heldMs > 0
+              ? Promise.reject(Object.assign(new HttpError("HTTP 429", 429, {}), { heldMs }))
+              : Promise.resolve(answer),
+          );
+          purifier(dm);
+          await dm.refreshExpiringReachability();
+          vi.setSystemTime(Date.now() + 3_599_000);
+          await dm.refreshExpiringReachability();
+          expect(reads).toHaveLength(1);
+          heldMs = 0;
+          vi.setSystemTime(Date.now() + 1_000);
+          await dm.refreshExpiringReachability();
+          expect(reads).toHaveLength(2);
+          expect(written).toHaveLength(1);
+        } finally {
+          vi.useRealTimers();
+        }
+      });
+
+      it("the question is booked on the device's allowance; with the allowance spent it does not go out and stays open", async () => {
+        let now = 1_800_000_000_000;
+        const limiter = new RateLimiter(mockLog, mockTimers, undefined, () => now);
+        const { dm, reads } = bench();
+        dm.setRateLimiter(limiter);
+        const dev = purifier(dm);
+        const used = (): number =>
+          limiter.getUsageSnapshot().windows.find(w => w.lane.startsWith("appliance-day/"))?.used ?? 0;
+        const spend = async (calls: number): Promise<void> => {
+          for (let i = 0; i < calls; i++) {
+            await limiter.tryExecute(
+              () => Promise.resolve(),
+              { kind: "device-control", deviceKey: limiterDeviceKey(dev) },
+              0,
+              applianceBudget(dev),
+            );
+            now += 60_000;
+          }
+        };
+        await spend(CLOUD_APPLIANCE_DAILY_LIMIT - 1);
+        await dm.refreshExpiringReachability();
+        expect(reads).toHaveLength(1);
+        expect(used()).toBe(CLOUD_APPLIANCE_DAILY_LIMIT);
+
+        dev.unconfirmedSince = Date.now();
+        await again(dm, dev);
+        expect(reads).toHaveLength(1);
+        expect(typeof dev.unconfirmedSince).toBe("number");
+
+        now += 86_400_000;
+        await again(dm, dev);
+        expect(reads).toHaveLength(2);
+      });
     });
   });
 });

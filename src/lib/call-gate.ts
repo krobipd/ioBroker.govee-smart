@@ -222,7 +222,9 @@ export class CallGate {
       const held = this.heldMs(call.host);
       if (held > 0) {
         // Answered here like the host would: every caller already handles a 429, and nothing reaches the host
-        throw new HttpError("HTTP 429", 429, { "retry-after": String(Math.ceil(held / 1000)) });
+        // — `heldMs` tells a caller that asks only once that this one never went out, and how long the host is held
+        const refused = new HttpError("HTTP 429", 429, { "retry-after": String(Math.ceil(held / 1000)) });
+        throw Object.assign(refused, { heldMs: held });
       }
       const end = await this.admit(call);
       let neverSent = false;
