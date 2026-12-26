@@ -167,6 +167,8 @@ describe("the older lights — brightness up to 254, colour as `color` (issue #6
     // without an account the generation is unknown — a real colour tells it, white does not
     expect(modeKelvin(light(), quirks, red, 2000)).toBe(0);
     expect(modeKelvin(light(), quirks, white, 6667)).toBe(6667);
+    // black is no colour at all, so it tells nothing either
+    expect(modeKelvin(light(), quirks, { r: 0, g: 0, b: 0 }, 2000)).toBe(2000);
     // any other model: the reported Kelvin as it is
     expect(modeKelvin(first, {}, red, 2000)).toBe(2000);
     expect(brokerForm(first, quirks).colorFrame).toBe(true);

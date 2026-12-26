@@ -78,7 +78,7 @@ describe("GV-06 local snapshots live in the device", () => {
   it("a root folder 'snapshots' left by an older version is removed at start", async () => {
     const { store: s, rec } = store(true);
     await s.init();
-    expect(rec.deleted).toContain("snapshots");
+    expect(rec.deleted.map(id => id.replace("govee-smart.0.", ""))).toContain("snapshots");
   });
 
   it("the instance objects declare neither a root 'snapshots' nor 'snapshots.store'", () => {

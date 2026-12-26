@@ -1092,6 +1092,194 @@ describe("StateManager", () => {
       expect(states.get(id)?.val).toBe("0");
     });
 
+    it("a build after a refused write keeps the stored value — never the default over it", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const IP = "devices.h6160-0011.info.ip";
+      const { adapter, states } = createMockAdapter();
+      states.set(AIR, { val: 3, ack: true } as ioBroker.State);
+      states.set(IP, { val: "10.0.0.5", ack: true } as ioBroker.State);
+      adapter.getStatesAsync = () =>
+        Promise.resolve(Object.fromEntries([...states].map(([id, s]) => [`govee-smart.0.${id}`, s])));
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const device = createTestDevice({ lanIp: undefined });
+      const defs = [
+        { id: "air_quality", name: "AQ", type: "number", role: "value", write: false, channel: "sensor", def: 0 },
+      ] as StateDefinition[];
+      await sm.createCloudStates(device, defs, 0);
+      const setState = adapter.setState;
+      adapter.setState = () => Promise.reject(new Error("DB closed"));
+      await expect(sm.writeReadOnly(AIR, 4)).rejects.toThrow("DB closed");
+      await expect(sm.writeReadOnly(IP, "10.0.0.6")).rejects.toThrow("DB closed");
+      adapter.setState = setState;
+      await sm.createCloudStates(device, defs, 0);
+      await sm.createInfoStates(device);
+      expect(states.get(AIR)?.val).toBe(3);
+      expect(states.get(IP)?.val).toBe("10.0.0.5");
+      // the refused value is still owed: the next report of it reaches the database
+      await sm.writeReadOnly(AIR, 4);
+      expect(states.get(AIR)?.val).toBe(4);
+    });
+
+    it("the stored value is the last one the database took, not one that was refused before", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      adapter.getStatesAsync = () => Promise.resolve({});
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const defs = [
+        {
+          id: "air_quality",
+          name: "AQ",
+          type: "string",
+          role: "text",
+          write: false,
+          channel: "sensor",
+          def: "0",
+          states: { 0: "---", 1: "Good" },
+        },
+      ] as unknown as StateDefinition[];
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      await sm.writeReadOnly(AIR, "1");
+      const setState = adapter.setState;
+      const refuse: Array<(e: Error) => void> = [];
+      adapter.setState = () => new Promise<void>((_resolve, reject) => refuse.push(reject));
+      // two values of one moment, neither in the list — both refused
+      const refused = Promise.allSettled([sm.writeReadOnly(AIR, "7"), sm.writeReadOnly(AIR, "8")]);
+      refuse.forEach(reject => reject(new Error("DB closed")));
+      expect((await refused).map(r => r.status)).toEqual(["rejected", "rejected"]);
+      adapter.setState = setState;
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      expect(states.get(AIR)?.val).toBe("1");
+    });
+
+    it("a write the database takes behind a refused newer one is the stored value", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      adapter.getStatesAsync = () => Promise.resolve({});
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const setState = adapter.setState;
+      let taken: () => void = () => undefined;
+      adapter.setState = (id: string, state: ioBroker.State) => {
+        states.set(id, state);
+        return new Promise<void>(resolve => (taken = resolve));
+      };
+      const first = sm.writeReadOnly(AIR, 3);
+      adapter.setState = () => Promise.reject(new Error("DB closed"));
+      await expect(sm.writeReadOnly(AIR, 4)).rejects.toThrow("DB closed");
+      taken();
+      await first;
+      adapter.setState = setState;
+      const defs = [
+        { id: "air_quality", name: "AQ", type: "number", role: "value", write: false, channel: "sensor", def: 0 },
+      ] as StateDefinition[];
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      expect(states.get(AIR)?.val).toBe(3);
+    });
+
+    it("a build during a write goes by the value being written, not by the one it replaces", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      // the list no longer knows the stored value
+      adapter.getStatesAsync = () =>
+        Promise.resolve({ [`govee-smart.0.${AIR}`]: { val: "9", ack: true } as ioBroker.State });
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const setState = adapter.setState;
+      let taken: () => void = () => undefined;
+      adapter.setState = (id: string, state: ioBroker.State) => {
+        states.set(id, state);
+        return new Promise<void>(resolve => (taken = resolve));
+      };
+      const running = sm.writeReadOnly(AIR, "1");
+      adapter.setState = setState;
+      const defs = [
+        {
+          id: "air_quality",
+          name: "AQ",
+          type: "string",
+          role: "text",
+          write: false,
+          channel: "sensor",
+          def: "0",
+          states: { 0: "---", 1: "Good" },
+        },
+      ] as unknown as StateDefinition[];
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      taken();
+      await running;
+      expect(states.get(AIR)?.val).toBe("1");
+    });
+
+    it("a deleted read-only state gets its default when it is created anew, also after a refused write", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      states.set(AIR, { val: 3, ack: true } as ioBroker.State);
+      adapter.getStatesAsync = () => Promise.resolve({ [`govee-smart.0.${AIR}`]: states.get(AIR)! });
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const setState = adapter.setState;
+      adapter.setState = () => Promise.reject(new Error("DB closed"));
+      await expect(sm.writeReadOnly(AIR, 4)).rejects.toThrow("DB closed");
+      adapter.setState = setState;
+      await sm.deleteDeviceTree(createTestDevice());
+      states.delete(AIR);
+      const defs = [
+        { id: "air_quality", name: "AQ", type: "number", role: "value", write: false, channel: "sensor", def: 0 },
+      ] as StateDefinition[];
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      expect(states.get(AIR)?.val).toBe(0);
+    });
+
+    it("a write that ends behind the deletion of its datapoint leaves nothing known of it", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      adapter.getStatesAsync = () => Promise.resolve({});
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const setState = adapter.setState;
+      let end: () => void = () => undefined;
+      adapter.setState = () => new Promise<void>(resolve => (end = resolve));
+      const late = sm.writeReadOnly(AIR, 4);
+      adapter.setState = setState;
+      await sm.deleteDeviceTree(createTestDevice());
+      end();
+      await late;
+      const defs = [
+        { id: "air_quality", name: "AQ", type: "number", role: "value", write: false, channel: "sensor", def: 0 },
+      ] as StateDefinition[];
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      expect(states.get(AIR)?.val).toBe(0);
+    });
+
+    it("deleting another device during a write leaves the written value known", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      adapter.getStatesAsync = () => Promise.resolve({});
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const setState = adapter.setState;
+      let taken: () => void = () => undefined;
+      adapter.setState = (id: string, state: ioBroker.State) => {
+        states.set(id, state);
+        return new Promise<void>(resolve => (taken = resolve));
+      };
+      const running = sm.writeReadOnly(AIR, 3);
+      adapter.setState = setState;
+      await sm.deleteDeviceTree(createTestDevice({ deviceId: "AA:BB:CC:DD:EE:FF:22:33" }));
+      taken();
+      await running;
+      adapter.setState = () => Promise.reject(new Error("DB closed"));
+      await expect(sm.writeReadOnly(AIR, 4)).rejects.toThrow("DB closed");
+      adapter.setState = setState;
+      const defs = [
+        { id: "air_quality", name: "AQ", type: "number", role: "value", write: false, channel: "sensor", def: 0 },
+      ] as StateDefinition[];
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      expect(states.get(AIR)?.val).toBe(3);
+    });
+
     it("a deleted read-only state is forgotten — the same value written after it reaches the database again", async () => {
       const { adapter, calls, objects } = createMockAdapter();
       adapter.getStatesAsync = () => Promise.resolve({});
@@ -4340,6 +4528,22 @@ describe("temperature datapoints (GV-11)", () => {
     expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°F" } });
     expect(states.get(SENSOR)?.val).toBe(86.9);
     expect(sm.carriedTemperatureUnit(SENSOR, { temperatureUnit: "°F" })).toBe("°F");
+  });
+
+  it("after a refused reading the unit change still converts the value the datapoint holds", async () => {
+    const { adapter, objects, states } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry);
+    objects.set(SENSOR, temperature("°C"));
+    states.set(SENSOR, stored(30.5));
+    adapter.getStatesAsync = () => Promise.resolve({ [`govee-smart.0.${SENSOR}`]: stored(30.5) });
+    await sm.primeReadOnly();
+    const setState = adapter.setState;
+    adapter.setState = () => Promise.reject(new Error("DB closed"));
+    await expect(sm.writeReadOnly(SENSOR, 31)).rejects.toThrow("DB closed");
+    adapter.setState = setState;
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
+    expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "°F" } });
+    expect(states.get(SENSOR)).toEqual({ val: 86.9, ack: true, ts: 1_784_648_336_649 });
   });
 
   it("a datapoint nobody could look at gets no value in a unit it may not carry", async () => {

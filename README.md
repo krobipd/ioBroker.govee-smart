@@ -167,6 +167,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: the H6022 and H6052 lamps no longer show segments, they are one light surface; an update removes the ones they had
 - Fixed: scenes of the H6022 table lamp such as Aurora and Summer, which only glowed red or blinked over LAN, now play
 - Fixed: scenes and snapshots of the H60A6 ceiling light start over the API, because the light ignores them over LAN
+- Fixed: the full water tank of dehumidifiers such as the H7152 has a translated name and an explanation
 
 ### 3.2.1 (2026-10-15) — stable
 

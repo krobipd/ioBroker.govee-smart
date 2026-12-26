@@ -175,6 +175,13 @@ export class StateManager {
    * confirmed it — see {@link writeReadOnly}.
    */
   private readonly readOnlyValues = new Map<string, { val: ioBroker.StateValue; ts: number }>();
+  /**
+   * The last value of each read-only state the database is known to hold. A refused write leaves {@link readOnlyValues},
+   * but the value it was to replace still stands in the database ({@link knownReadOnly}).
+   */
+  private readonly storedReadOnly = new Map<string, { val: ioBroker.StateValue; ts: number }>();
+  /** The writes of read-only states still running; `forgotten` = the state was deleted meanwhile ({@link holdWhile}). */
+  private readonly runningWrites = new Set<{ readonly id: string; forgotten: boolean }>();
   /** The unit each temperature datapoint carries, once this run looked ({@link showTemperatureUnit}). */
   private readonly temperatureUnits = new Map<string, TemperatureUnit>();
   /** The running step per temperature datapoint ({@link showTemperatureUnit}). */
@@ -638,7 +645,7 @@ export class StateManager {
    */
   private async hasStoredValue(id: string): Promise<boolean> {
     if (this.readOnlyPrimed) {
-      return this.readOnlyValues.has(id);
+      return this.knownReadOnly(id) !== undefined;
     }
     const current = await this.adapter.getStateAsync(id).catch(() => null);
     return current?.val !== undefined && current?.val !== null;
@@ -660,7 +667,8 @@ export class StateManager {
   /**
    * Hold a value in memory and write it. It is held BEFORE the write — a second value of the same moment compares
    * against this one, not against the state it replaces — and forgotten when the write fails: the database never got
-   * it, so the next call has to write it again. A newer value held meanwhile stays.
+   * it, so the next call has to write it again. A newer value held meanwhile stays. The value the database took last
+   * stays known ({@link knownReadOnly}).
    *
    * @param id State id (namespace-less)
    * @param held The value with its time
@@ -674,14 +682,33 @@ export class StateManager {
     write: () => Promise<T>,
   ): Promise<T> {
     this.readOnlyValues.set(id, held);
+    const running = { id, forgotten: false };
+    this.runningWrites.add(running);
     try {
-      return await write();
+      const written = await write();
+      // Deleted meanwhile: it has no stored value any more
+      if (!running.forgotten) {
+        this.storedReadOnly.set(id, held);
+      }
+      return written;
     } catch (e) {
       if (this.readOnlyValues.get(id) === held) {
         this.readOnlyValues.delete(id);
       }
       throw e;
+    } finally {
+      this.runningWrites.delete(running);
     }
+  }
+
+  /**
+   * What is known of a read-only state without a read: the value held for it, or after a refused write the one the
+   * database still holds. Undefined = it has no value yet.
+   *
+   * @param id State id (namespace-less)
+   */
+  private knownReadOnly(id: string): { val: ioBroker.StateValue; ts: number } | undefined {
+    return this.readOnlyValues.get(id) ?? this.storedReadOnly.get(id);
   }
 
   /**
@@ -696,7 +723,9 @@ export class StateManager {
     const ns = `${this.adapter.namespace}.`;
     for (const [fullId, state] of Object.entries(states)) {
       if (state && fullId.startsWith(ns)) {
-        this.readOnlyValues.set(fullId.slice(ns.length), { val: state.val, ts: state.ts });
+        const stored = { val: state.val, ts: state.ts };
+        this.readOnlyValues.set(fullId.slice(ns.length), stored);
+        this.storedReadOnly.set(fullId.slice(ns.length), stored);
         if (fullId.endsWith(".diag.tier") || fullId.endsWith(".info.tier")) {
           this.tierMoveStates.set(fullId, state);
         }
@@ -712,15 +741,16 @@ export class StateManager {
    * @param id State, channel or device id (namespace-less)
    */
   private forgetReadOnly(id: string): void {
-    for (const key of this.readOnlyValues.keys()) {
-      if (key === id || key.startsWith(`${id}.`)) {
-        this.readOnlyValues.delete(key);
+    const gone = (key: string): boolean => key === id || key.startsWith(`${id}.`);
+    for (const known of [this.readOnlyValues, this.storedReadOnly, this.temperatureUnits]) {
+      for (const key of known.keys()) {
+        if (gone(key)) {
+          known.delete(key);
+        }
       }
     }
-    for (const key of this.temperatureUnits.keys()) {
-      if (key === id || key.startsWith(`${id}.`)) {
-        this.temperatureUnits.delete(key);
-      }
+    for (const running of this.runningWrites) {
+      running.forgotten ||= gone(running.id);
     }
   }
 
@@ -794,7 +824,7 @@ export class StateManager {
     if (from && from !== unit) {
       this.temperatureUnits.set(id, from);
       // A read-only state comes from memory, never one by one (fleet rule, round 77); only the adapter writes it.
-      const known = this.readOnlyPrimed && this.isReadOnlyState(id) ? this.readOnlyValues.get(id) : undefined;
+      const known = this.knownReadOnly(id);
       const state =
         this.readOnlyPrimed && this.isReadOnlyState(id)
           ? known && { ...known, ack: true }
@@ -816,10 +846,6 @@ export class StateManager {
           await this.writeNoted(id, val, () => this.adapter.setState(id, { val, ack, ts }), ts);
         }
       } catch (e) {
-        // The refused write forgot the value; the next try converts it.
-        if (known) {
-          this.readOnlyValues.set(id, known);
-        }
         await this.extendIfChanged(id, { common: before });
         throw e;
       }
@@ -1565,11 +1591,7 @@ export class StateManager {
         if (def.def !== undefined) {
           const id = `${prefix}.${channel}.${def.id}`;
           const current =
-            !def.write && this.readOnlyPrimed
-              ? this.readOnlyValues.has(id)
-                ? { val: this.readOnlyValues.get(id)?.val }
-                : null
-              : await this.adapter.getStateAsync(id);
+            !def.write && this.readOnlyPrimed ? this.knownReadOnly(id) : await this.adapter.getStateAsync(id);
           if (this.isUnloading()) {
             return;
           }

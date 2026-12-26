@@ -2992,6 +2992,8 @@ describe("canonicalSyntheticId — one id per reading, whichever path delivers i
       ["dirtDetectedEvent", "indicator.maintenance", "dirtDetected"],
       ["lackWaterEvent", "indicator.maintenance", "lackOfWater"],
       ["iceFullEvent", "indicator.maintenance", "iceBucketFull"],
+      // H7152 dehumidifier, recorded capability list of lasswellt/govee-homeassistant issue 114
+      ["waterFullEvent", "indicator.maintenance", "waterTankFull"],
     ] as const) {
       const [def] = mapCapabilities([
         { type: "devices.capabilities.event", instance, parameters: { dataType: "ENUM" } },

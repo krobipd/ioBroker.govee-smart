@@ -608,6 +608,7 @@ export const EVENT_STATE_ROLES = {
   lack_water_event: { role: "indicator.maintenance" },
   ice_full: { role: "indicator.maintenance" },
   ice_full_event: { role: "indicator.maintenance" },
+  water_full_event: { role: "indicator.maintenance" },
   body_appeared: { role: "sensor.motion" },
   body_appeared_event: { role: "sensor.motion" },
   dirt_detected: { role: "indicator.maintenance" },
@@ -705,6 +706,13 @@ export const SYNTHETIC_STATE_META: Record<string, SyntheticStateMeta> = {
     role: EVENT_STATE_ROLES.ice_full_event.role,
     nameKey: "iceBucketFull",
     descKey: "descIceBucketFull",
+    channel: "events",
+  },
+  water_full_event: {
+    type: "boolean",
+    role: EVENT_STATE_ROLES.water_full_event.role,
+    nameKey: "waterTankFull",
+    descKey: "descWaterTankFull",
     channel: "events",
   },
   body_appeared: {
