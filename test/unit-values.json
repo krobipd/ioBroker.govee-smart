@@ -295,6 +295,12 @@
     "unit": "%",
     "file": "test/fixtures/inventory/govee-h7141-state.json"
   },
+  "devices.h7152-0017.control.humidity": {
+    "id": "devices.h7152-0017.control.humidity",
+    "recorded": 60,
+    "unit": "%",
+    "file": "test/fixtures/inventory/govee-h7152-state.json"
+  },
   "devices.h7161-000c.control.brightness": {
     "id": "devices.h7161-000c.control.brightness",
     "recorded": 11,

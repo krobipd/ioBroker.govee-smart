@@ -288,6 +288,7 @@ const CAPTURED = Object.fromEntries([
   ["AA:BB:CC:DD:EE:FF:00:06", { state: require("./fixtures/inventory/govee-h7130-state.json") }],
   ["AA:BB:CC:DD:EE:FF:00:12", { state: require("./fixtures/inventory/govee-h7131-state.json") }],
   ["AA:BB:CC:DD:EE:FF:00:07", { state: require("./fixtures/inventory/govee-h7141-state.json") }],
+  ["AA:BB:CC:DD:EE:FF:00:17", { state: require("./fixtures/inventory/govee-h7152-state.json") }],
   ["AA:BB:CC:DD:EE:FF:00:0C", { state: require("./fixtures/inventory/govee-h7161-state.json") }],
   ["AA:BB:CC:DD:EE:FF:00:03", { state: require("./fixtures/inventory/govee-h5179-state.json") }],
 ]);
@@ -951,6 +952,7 @@ const OUTAGE_SHOWN = {
   "devices.h7131-0012.info.online": false,
   "devices.h7141-0007.info.online": false,
   "devices.h7143-0011.info.online": false,
+  "devices.h7152-0017.info.online": false,
   "devices.h7161-000c.info.online": false,
   "devices.h7171-000a.info.online": false,
   "devices.h7172-000b.info.online": false,
@@ -973,6 +975,7 @@ const REPORT_PERSONAL = [
   "Button Desk",
   "CO2 Monitor Office",
   "Ceiling Fan Light Kitchen",
+  "Dehumidifier Cellar",
   "Fan Study",
   "Floor Lamp Hall",
   "Gateway Hallway",

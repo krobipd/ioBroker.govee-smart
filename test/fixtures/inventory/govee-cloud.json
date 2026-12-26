@@ -2887,6 +2887,113 @@
           }
         }
       ]
+    },
+    {
+      "sku": "H7152",
+      "device": "AA:BB:CC:DD:EE:FF:00:17",
+      "deviceName": "Dehumidifier Cellar",
+      "type": "devices.types.dehumidifier",
+      "_source": "GitHub issue 114 of lasswellt/govee-homeassistant, diagnostics export issue-114-h7152-diagnostics.json data.devices[].capabilities — the capability LIST verbatim; device id and name are the fixture's",
+      "capabilities": [
+        {
+          "type": "devices.capabilities.on_off",
+          "instance": "powerSwitch",
+          "parameters": {
+            "dataType": "ENUM",
+            "options": [
+              {
+                "name": "on",
+                "value": 1
+              },
+              {
+                "name": "off",
+                "value": 0
+              }
+            ]
+          }
+        },
+        {
+          "type": "devices.capabilities.range",
+          "instance": "humidity",
+          "parameters": {
+            "unit": "unit.percent",
+            "dataType": "INTEGER",
+            "range": {
+              "min": 30,
+              "max": 80,
+              "precision": 1
+            }
+          }
+        },
+        {
+          "type": "devices.capabilities.work_mode",
+          "instance": "workMode",
+          "parameters": {
+            "dataType": "STRUCT",
+            "fields": [
+              {
+                "fieldName": "workMode",
+                "dataType": "ENUM",
+                "options": [
+                  {
+                    "name": "gearMode",
+                    "value": 1
+                  },
+                  {
+                    "name": "Auto",
+                    "value": 3
+                  },
+                  {
+                    "name": "Dryer",
+                    "value": 8
+                  }
+                ],
+                "required": true
+              },
+              {
+                "fieldName": "modeValue",
+                "dataType": "ENUM",
+                "options": [
+                  {
+                    "name": "gearMode",
+                    "options": [
+                      {
+                        "name": "Low",
+                        "value": 1
+                      },
+                      {
+                        "name": "Medium",
+                        "value": 2
+                      },
+                      {
+                        "name": "High",
+                        "value": 3
+                      }
+                    ]
+                  },
+                  {
+                    "name": "Auto",
+                    "range": {
+                      "min": 80,
+                      "max": 80
+                    }
+                  },
+                  {
+                    "defaultValue": 0,
+                    "name": "Dryer"
+                  }
+                ],
+                "required": true
+              }
+            ]
+          }
+        },
+        {
+          "type": "devices.capabilities.event",
+          "instance": "waterFullEvent",
+          "parameters": {}
+        }
+      ]
     }
   ]
 }

@@ -23789,6 +23789,587 @@
     "native": {},
     "_id": "govee-smart.0.devices.h7143-0011.info.type"
   },
+  "govee-smart.0.devices.h7152-0017": {
+    "type": "device",
+    "common": {
+      "name": "Dehumidifier Cellar",
+      "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgZmlsbD0iY3VycmVudENvbG9yIj48cGF0aCBkPSJNMTIgMi41UzE5IDcgMTkgMTNjMCAzLjg3LTMuMTMgNy03IDdzLTctMy4xMy03LTdjMC02IDctMTAuNSA3LTEwLjV6Ii8+PC9zdmc+",
+      "statusStates": {
+        "onlineId": "govee-smart.0.devices.h7152-0017.info.online"
+      }
+    },
+    "native": {
+      "sku": "H7152",
+      "deviceId": "AA:BB:CC:DD:EE:FF:00:17",
+      "idScheme": 3
+    },
+    "_id": "govee-smart.0.devices.h7152-0017"
+  },
+  "govee-smart.0.devices.h7152-0017.control": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Steuerung",
+        "en": "Controls",
+        "es": "Controles",
+        "fr": "Commandes",
+        "it": "Controlli",
+        "nl": "Bediening",
+        "pl": "Sterowanie",
+        "pt": "Controlos",
+        "ru": "Управление",
+        "uk": "Керування",
+        "zh-cn": "控制"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.control"
+  },
+  "govee-smart.0.devices.h7152-0017.control.humidity": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Ziel-Luftfeuchte",
+        "en": "Target humidity",
+        "es": "Humedad objetivo",
+        "fr": "Humidité cible",
+        "it": "Umidità target",
+        "nl": "Doelvochtigheid",
+        "pl": "Docelowa wilgotność",
+        "pt": "Humidade alvo",
+        "ru": "Целевая влажность",
+        "uk": "Цільова вологість",
+        "zh-cn": "目标湿度"
+      },
+      "type": "number",
+      "role": "level",
+      "read": true,
+      "write": true,
+      "unit": "%",
+      "min": 30,
+      "max": 80,
+      "def": 30,
+      "desc": {
+        "de": "Die Luftfeuchtigkeit, auf die das Gerät hinarbeitet, im Bereich, den das Modell angibt.",
+        "en": "The humidity the appliance works towards, within the range the model declares.",
+        "es": "La humedad que el aparato busca alcanzar, dentro del rango que declara el modelo.",
+        "fr": "L'humidité que l'appareil cherche à atteindre, dans la plage déclarée par le modèle.",
+        "it": "L'umidità che l'apparecchio cerca di raggiungere, entro l'intervallo dichiarato dal modello.",
+        "nl": "De luchtvochtigheid waar het apparaat naartoe werkt, binnen het bereik dat het model opgeeft.",
+        "pl": "Wilgotność, do której dąży urządzenie, w zakresie podanym przez model.",
+        "pt": "A humidade que o aparelho procura atingir, dentro do intervalo que o modelo declara.",
+        "ru": "Влажность, к которой стремится прибор, в пределах диапазона, заявленного моделью.",
+        "uk": "Вологість, до якої прагне прилад, у межах діапазону, заявленого моделлю.",
+        "zh-cn": "设备要达到的湿度，范围以该型号声明的为准。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.range",
+      "capabilityInstance": "humidity"
+    },
+    "_id": "govee-smart.0.devices.h7152-0017.control.humidity"
+  },
+  "govee-smart.0.devices.h7152-0017.control.mode_value": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Modus-Wert",
+        "en": "Mode Value",
+        "es": "Valor del modo",
+        "fr": "Valeur du mode",
+        "it": "Valore modalità",
+        "nl": "Moduswaarde",
+        "pl": "Wartość trybu",
+        "pt": "Valor do modo",
+        "ru": "Значение режима",
+        "uk": "Значення режиму",
+        "zh-cn": "模式值"
+      },
+      "type": "number",
+      "role": "level",
+      "read": true,
+      "write": true,
+      "min": 1,
+      "max": 80,
+      "def": 1,
+      "desc": {
+        "de": "Die Einstellung innerhalb der aktuellen Betriebsart, etwa die Lüfterstufe — ihre Bedeutung hängt von der Betriebsart ab.",
+        "en": "The setting inside the current mode, for example the fan step — its meaning depends on that mode.",
+        "es": "El ajuste dentro del modo actual, por ejemplo el nivel del ventilador — su significado depende de ese modo.",
+        "fr": "Le réglage dans le mode actuel, par exemple le niveau du ventilateur — son sens dépend de ce mode.",
+        "it": "L'impostazione all'interno della modalità attuale, ad esempio il livello della ventola — dipende da quella modalità.",
+        "nl": "De instelling binnen de huidige modus, bijvoorbeeld de ventilatorstand — de betekenis hangt van die modus af.",
+        "pl": "Ustawienie w bieżącym trybie, np. stopień wentylatora — jego znaczenie zależy od tego trybu.",
+        "pt": "A definição dentro do modo atual, por exemplo o nível da ventoinha — o significado depende desse modo.",
+        "ru": "Настройка внутри текущего режима, например ступень вентилятора — смысл зависит от режима.",
+        "uk": "Налаштування в межах поточного режиму, наприклад ступінь вентилятора — його зміст залежить від режиму.",
+        "zh-cn": "当前模式下的具体设定，例如风扇档位 —— 含义取决于该模式。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.work_mode",
+      "capabilityInstance": "workMode"
+    },
+    "_id": "govee-smart.0.devices.h7152-0017.control.mode_value"
+  },
+  "govee-smart.0.devices.h7152-0017.control.power": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Ein/Aus",
+        "en": "Power",
+        "es": "Encendido",
+        "fr": "Marche/Arrêt",
+        "it": "Accensione",
+        "nl": "Aan/Uit",
+        "pl": "Zasilanie",
+        "pt": "Ligar/Desligar",
+        "ru": "Питание",
+        "uk": "Живлення",
+        "zh-cn": "电源"
+      },
+      "type": "boolean",
+      "role": "switch",
+      "read": true,
+      "write": true,
+      "def": false,
+      "desc": {
+        "de": "Schaltet das Gerät ein oder aus. Bestätigt wird, sobald das Gerät den neuen Zustand meldet — oder, wo das Gerät nichts meldet, sobald der Befehl ohne Fehler hinausging.",
+        "en": "Switches the device on or off. It is confirmed once the device reports the new state — or, where the device sends no report, once the command went out without error.",
+        "es": "Enciende o apaga el dispositivo. Se confirma en cuanto el dispositivo informa del nuevo estado o, si el dispositivo no envía informes, en cuanto la orden salió sin error.",
+        "fr": "Allume ou éteint l'appareil. Confirmé dès que l'appareil signale le nouvel état — ou, si l'appareil n'envoie aucun rapport, dès que la commande est partie sans erreur.",
+        "it": "Accende o spegne il dispositivo. Viene confermato appena il dispositivo segnala il nuovo stato — oppure, dove il dispositivo non invia segnalazioni, appena il comando è partito senza errori.",
+        "nl": "Schakelt het apparaat in of uit. Bevestigd zodra het apparaat de nieuwe toestand meldt — of, waar het apparaat niets meldt, zodra de opdracht zonder fout is verzonden.",
+        "pl": "Włącza lub wyłącza urządzenie. Potwierdzane, gdy urządzenie zgłosi nowy stan — a tam, gdzie urządzenie niczego nie zgłasza, gdy polecenie zostało wysłane bez błędu.",
+        "pt": "Liga ou desliga o dispositivo. É confirmado assim que o dispositivo comunica o novo estado — ou, onde o dispositivo não envia relato, assim que o comando saiu sem erro.",
+        "ru": "Включает или выключает устройство. Подтверждается, как только устройство сообщит новое состояние, — а там, где устройство ничего не сообщает, как только команда ушла без ошибки.",
+        "uk": "Вмикає або вимикає пристрій. Підтверджується, щойно пристрій повідомить новий стан, — а там, де пристрій нічого не повідомляє, щойно команда пішла без помилки.",
+        "zh-cn": "打开或关闭设备。设备报告新状态后即确认；设备不发送报告时，命令无误发出后即确认。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.on_off",
+      "capabilityInstance": "powerSwitch"
+    },
+    "_id": "govee-smart.0.devices.h7152-0017.control.power"
+  },
+  "govee-smart.0.devices.h7152-0017.control.work_mode": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Betriebsmodus",
+        "en": "Work Mode",
+        "es": "Modo de trabajo",
+        "fr": "Mode de fonctionnement",
+        "it": "Modalità di lavoro",
+        "nl": "Werkmodus",
+        "pl": "Tryb pracy",
+        "pt": "Modo de trabalho",
+        "ru": "Режим работы",
+        "uk": "Режим роботи",
+        "zh-cn": "工作模式"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": true,
+      "states": {
+        "1": "Manual",
+        "3": "Auto",
+        "8": "Drying"
+      },
+      "def": "1",
+      "desc": {
+        "de": "Die Betriebsart, in der das Gerät läuft; welche Betriebsarten es gibt, hängt vom Modell ab.",
+        "en": "The operating mode the appliance is in; which modes exist depends on the model.",
+        "es": "El modo de funcionamiento del aparato; qué modos existen depende del modelo.",
+        "fr": "Le mode de fonctionnement de l'appareil ; les modes disponibles dépendent du modèle.",
+        "it": "La modalità operativa dell'apparecchio; quali modalità esistono dipende dal modello.",
+        "nl": "De bedrijfsmodus van het apparaat; welke modi er zijn hangt van het model af.",
+        "pl": "Tryb pracy urządzenia; dostępne tryby zależą od modelu.",
+        "pt": "O modo de funcionamento do aparelho; que modos existem depende do modelo.",
+        "ru": "Режим работы прибора; какие режимы есть, зависит от модели.",
+        "uk": "Режим роботи приладу; які режими є, залежить від моделі.",
+        "zh-cn": "设备当前的工作模式；可用模式取决于型号。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.work_mode",
+      "capabilityInstance": "workMode"
+    },
+    "_id": "govee-smart.0.devices.h7152-0017.control.work_mode"
+  },
+  "govee-smart.0.devices.h7152-0017.events": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Ereignisse",
+        "en": "Events",
+        "es": "Eventos",
+        "fr": "Événements",
+        "it": "Eventi",
+        "nl": "Gebeurtenissen",
+        "pl": "Zdarzenia",
+        "pt": "Eventos",
+        "ru": "События",
+        "uk": "Події",
+        "zh-cn": "事件"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.events"
+  },
+  "govee-smart.0.devices.h7152-0017.events.water_full_event": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Wassertank voll",
+        "en": "Water Tank Full",
+        "es": "Depósito de agua lleno",
+        "fr": "Réservoir d'eau plein",
+        "it": "Serbatoio dell'acqua pieno",
+        "nl": "Watertank vol",
+        "pl": "Zbiornik wody pełny",
+        "pt": "Depósito de água cheio",
+        "ru": "Бак для воды полон",
+        "uk": "Бак для води повний",
+        "zh-cn": "水箱已满"
+      },
+      "type": "boolean",
+      "role": "indicator.maintenance",
+      "read": true,
+      "write": false,
+      "def": false,
+      "desc": {
+        "de": "Letzter Alarm des Geräts über einen vollen Wassertank. Govee meldet keine Entwarnung, der Wert bleibt wahr, bis eine andere Meldung etwas anderes sagt.",
+        "en": "Last full-tank alarm the device sent. Govee sends no all-clear, so it stays true until another report says otherwise.",
+        "es": "Última alarma de depósito de agua lleno enviada por el dispositivo. Govee no envía fin de alarma, así que sigue verdadero hasta que otro informe diga lo contrario.",
+        "fr": "Dernière alerte de réservoir d'eau plein envoyée par l'appareil. Govee n'envoie pas de fin d'alerte : la valeur reste vraie jusqu'à ce qu'un autre rapport dise le contraire.",
+        "it": "Ultimo allarme di serbatoio dell'acqua pieno inviato dal dispositivo. Govee non invia il cessato allarme, quindi resta vero finché un altro rapporto non dice altrimenti.",
+        "nl": "Laatste alarm van het apparaat over een volle watertank. Govee stuurt geen opheffing, dus het blijft waar tot een andere melding iets anders zegt.",
+        "pl": "Ostatni alarm o pełnym zbiorniku wody wysłany przez urządzenie. Govee nie wysyła odwołania, więc wartość pozostaje prawdą, dopóki inny raport nie powie inaczej.",
+        "pt": "Último alarme de depósito de água cheio enviado pelo dispositivo. A Govee não envia fim de alarme, por isso fica verdadeiro até outro relatório dizer o contrário.",
+        "ru": "Последний сигнал устройства о заполненном баке для воды. Govee не присылает отмену, значение остаётся истинным, пока другое сообщение не скажет иное.",
+        "uk": "Останній сигнал пристрою про повний бак для води. Govee не надсилає скасування, тож значення лишається істинним, доки інше повідомлення не скаже інакше.",
+        "zh-cn": "设备最近一次发出的水箱已满警报。Govee 不发送解除通知，因此该值保持为真，直到其他报告另有说明。"
+      }
+    },
+    "native": {
+      "capabilityType": "devices.capabilities.event",
+      "capabilityInstance": "waterFullEvent"
+    },
+    "_id": "govee-smart.0.devices.h7152-0017.events.water_full_event"
+  },
+  "govee-smart.0.devices.h7152-0017.info": {
+    "type": "channel",
+    "common": {
+      "name": {
+        "de": "Geräte-Informationen",
+        "en": "Device Information",
+        "es": "Información del dispositivo",
+        "fr": "Informations sur l'appareil",
+        "it": "Informazioni dispositivo",
+        "nl": "Apparaatgegevens",
+        "pl": "Informacje o urządzeniu",
+        "pt": "Informações do dispositivo",
+        "ru": "Информация об устройстве",
+        "uk": "Інформація про пристрій",
+        "zh-cn": "设备信息"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.info"
+  },
+  "govee-smart.0.devices.h7152-0017.info.ip": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "IP-Adresse",
+        "en": "IP Address",
+        "es": "Dirección IP",
+        "fr": "Adresse IP",
+        "it": "Indirizzo IP",
+        "nl": "IP-adres",
+        "pl": "Adres IP",
+        "pt": "Endereço IP",
+        "ru": "IP-адрес",
+        "uk": "IP-адреса",
+        "zh-cn": "IP地址"
+      },
+      "type": "string",
+      "role": "info.ip",
+      "desc": {
+        "de": "Die Adresse des Geräts im lokalen Netz; leer, wenn seine lokale Schnittstelle aus ist und es über die Cloud läuft.",
+        "en": "The device's address on the local network; empty when its local interface is off and it is driven through the cloud.",
+        "es": "La dirección del dispositivo en la red local; vacía si su interfaz local está desactivada y funciona por la nube.",
+        "fr": "L'adresse de l'appareil sur le réseau local ; vide si son interface locale est désactivée et qu'il passe par le cloud.",
+        "it": "L'indirizzo del dispositivo nella rete locale; vuoto se la sua interfaccia locale è disattivata e passa dal cloud.",
+        "nl": "Het adres van het apparaat in het lokale netwerk; leeg als de lokale interface uit staat en het via de cloud loopt.",
+        "pl": "Adres urządzenia w sieci lokalnej; puste, gdy jego interfejs lokalny jest wyłączony i działa przez chmurę.",
+        "pt": "O endereço do dispositivo na rede local; vazio quando a interface local está desligada e ele funciona pela nuvem.",
+        "ru": "Адрес устройства в локальной сети; пусто, если локальный интерфейс выключен и оно работает через облако.",
+        "uk": "Адреса пристрою в локальній мережі; порожньо, якщо локальний інтерфейс вимкнено і він працює через хмару.",
+        "zh-cn": "设备在本地网络中的地址；本地接口关闭、改由云端驱动时为空。"
+      },
+      "read": true,
+      "write": false,
+      "def": ""
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.info.ip"
+  },
+  "govee-smart.0.devices.h7152-0017.info.model": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Modell",
+        "en": "Model",
+        "es": "Modelo",
+        "fr": "Modèle",
+        "it": "Modello",
+        "nl": "Model",
+        "pl": "Model",
+        "pt": "Modelo",
+        "ru": "Модель",
+        "uk": "Модель",
+        "zh-cn": "型号"
+      },
+      "type": "string",
+      "role": "info.model",
+      "desc": {
+        "de": "Govees Modellnummer (SKU) — unter ihr führt der Gerätekatalog des Adapters, was er über dieses Modell weiß.",
+        "en": "Govee's model number (SKU) — the key under which the adapter's device catalogue keeps what it knows about this model.",
+        "es": "El número de modelo de Govee (SKU): la clave con la que el catálogo de dispositivos del adaptador guarda lo que sabe de este modelo.",
+        "fr": "Le numéro de modèle Govee (SKU) — la clé sous laquelle le catalogue d'appareils de l'adaptateur conserve ce qu'il sait de ce modèle.",
+        "it": "Il numero di modello Govee (SKU) — la chiave con cui il catalogo dei dispositivi dell'adattatore conserva ciò che sa di questo modello.",
+        "nl": "Het modelnummer van Govee (SKU) — de sleutel waaronder de apparaatcatalogus van de adapter bijhoudt wat hij over dit model weet.",
+        "pl": "Numer modelu Govee (SKU) — klucz, pod którym katalog urządzeń adaptera przechowuje to, co wie o tym modelu.",
+        "pt": "O número de modelo da Govee (SKU) — a chave sob a qual o catálogo de dispositivos do adaptador guarda o que sabe sobre este modelo.",
+        "ru": "Номер модели Govee (SKU) — под ним каталог устройств адаптера хранит всё, что известно об этой модели.",
+        "uk": "Номер моделі Govee (SKU) — ключ, під яким каталог пристроїв адаптера зберігає все, що відомо про цю модель.",
+        "zh-cn": "Govee 的型号（SKU）——适配器的设备目录以此为键记录它对该型号的了解。"
+      },
+      "read": true,
+      "write": false,
+      "def": ""
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.info.model"
+  },
+  "govee-smart.0.devices.h7152-0017.info.name": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Name",
+        "en": "Name",
+        "es": "Nombre",
+        "fr": "Nom",
+        "it": "Nome",
+        "nl": "Naam",
+        "pl": "Nazwa",
+        "pt": "Nome",
+        "ru": "Имя",
+        "uk": "Ім'я",
+        "zh-cn": "名称"
+      },
+      "type": "string",
+      "role": "info.name",
+      "desc": {
+        "de": "Der Name des Geräts in der Govee-App; eine Leuchte, die der Adapter nur aus dem lokalen Netz kennt, heißt nach ihrem Modell und den letzten vier Zeichen ihrer Geräte-ID.",
+        "en": "The device's name in the Govee app; a light the adapter knows only from the local network is named after its model and the last four characters of its device ID.",
+        "es": "El nombre del dispositivo en la app de Govee; una luz que el adaptador solo conoce por la red local se llama según su modelo y los cuatro últimos caracteres de su ID.",
+        "fr": "Le nom de l'appareil dans l'application Govee ; une lampe que l'adaptateur ne connaît que par le réseau local porte le nom de son modèle et les quatre derniers caractères de son identifiant.",
+        "it": "Il nome del dispositivo nell'app Govee; una luce che l'adattatore conosce solo dalla rete locale prende il nome dal modello e dagli ultimi quattro caratteri del suo ID.",
+        "nl": "De naam van het apparaat in de Govee-app; een lamp die de adapter alleen via het lokale netwerk kent, heet naar zijn model en de laatste vier tekens van zijn apparaat-ID.",
+        "pl": "Nazwa urządzenia w aplikacji Govee; lampa, którą adapter zna tylko z sieci lokalnej, nosi nazwę modelu i czterech ostatnich znaków swojego ID.",
+        "pt": "O nome do dispositivo na app Govee; uma luz que o adaptador conhece apenas pela rede local recebe o nome do modelo e dos últimos quatro caracteres do ID do dispositivo.",
+        "ru": "Имя устройства в приложении Govee; светильник, который адаптер знает только по локальной сети, называется по модели и последним четырём символам ID устройства.",
+        "uk": "Назва пристрою в застосунку Govee; світильник, який адаптер знає лише з локальної мережі, називається за моделлю та останніми чотирма символами ID пристрою.",
+        "zh-cn": "设备在 Govee App 中的名称；适配器仅通过本地网络得知的灯具，以其型号加设备 ID 的最后四个字符命名。"
+      },
+      "read": true,
+      "write": false
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.info.name"
+  },
+  "govee-smart.0.devices.h7152-0017.info.online": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Online",
+        "en": "Online",
+        "es": "Conectado",
+        "fr": "En ligne",
+        "it": "Online",
+        "nl": "Online",
+        "pl": "Online",
+        "pt": "Online",
+        "ru": "Онлайн",
+        "uk": "Онлайн",
+        "zh-cn": "在线"
+      },
+      "type": "boolean",
+      "role": "indicator.reachable",
+      "desc": {
+        "de": "Ob das Gerät selbst erreichbar ist — belegt durch eine lokale Antwort oder eine Meldung von Govee, nie geraten.",
+        "en": "Whether the device itself is reachable — proven by a local reply or by Govee reporting it, never guessed.",
+        "es": "Si el propio dispositivo es accesible — probado por una respuesta local o por un informe de Govee, nunca supuesto.",
+        "fr": "Si l'appareil lui-même est joignable — prouvé par une réponse locale ou un rapport de Govee, jamais deviné.",
+        "it": "Se il dispositivo stesso è raggiungibile — provato da una risposta locale o da una segnalazione di Govee, mai supposto.",
+        "nl": "Of het apparaat zelf bereikbaar is — bewezen door een lokaal antwoord of een melding van Govee, nooit geraden.",
+        "pl": "Czy samo urządzenie jest osiągalne — potwierdzone lokalną odpowiedzią lub zgłoszeniem Govee, nigdy zgadywane.",
+        "pt": "Se o próprio dispositivo está acessível — provado por uma resposta local ou por um relato da Govee, nunca adivinhado.",
+        "ru": "Доступно ли само устройство — подтверждено локальным ответом или сообщением Govee, никогда не угадано.",
+        "uk": "Чи доступний сам пристрій — підтверджено локальною відповіддю або повідомленням Govee, ніколи не вгадано.",
+        "zh-cn": "设备本身是否可达 —— 由本地应答或 Govee 的报告证实，绝不猜测。"
+      },
+      "read": true,
+      "write": false,
+      "def": false
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.info.online"
+  },
+  "govee-smart.0.devices.h7152-0017.info.serial": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Seriennummer",
+        "en": "Serial Number",
+        "es": "Número de serie",
+        "fr": "Numéro de série",
+        "it": "Numero di serie",
+        "nl": "Serienummer",
+        "pl": "Numer seryjny",
+        "pt": "Número de série",
+        "ru": "Серийный номер",
+        "uk": "Серійний номер",
+        "zh-cn": "序列号"
+      },
+      "type": "string",
+      "role": "info.serial",
+      "desc": {
+        "de": "Die Geräte-ID von Govee; ihre letzten vier Zeichen benennen normalerweise auch den Ordner des Geräts im Objektbaum.",
+        "en": "Govee's device ID; its last four characters normally also name the device's folder in the object tree.",
+        "es": "El ID de dispositivo de Govee; sus cuatro últimos caracteres suelen dar nombre también a la carpeta del dispositivo en el árbol de objetos.",
+        "fr": "L'identifiant d'appareil Govee ; ses quatre derniers caractères nomment normalement aussi le dossier de l'appareil dans l'arbre d'objets.",
+        "it": "L'ID dispositivo di Govee; i suoi ultimi quattro caratteri danno normalmente il nome anche alla cartella del dispositivo nell'albero degli oggetti.",
+        "nl": "De apparaat-ID van Govee; de laatste vier tekens ervan staan normaal ook in de naam van de map van het apparaat in de objectboom.",
+        "pl": "ID urządzenia Govee; jego cztery ostatnie znaki zwykle nazywają też folder urządzenia w drzewie obiektów.",
+        "pt": "O ID do dispositivo da Govee; os seus últimos quatro caracteres normalmente também dão nome à pasta do dispositivo na árvore de objetos.",
+        "ru": "ID устройства Govee; его последние четыре символа обычно входят и в имя папки устройства в дереве объектов.",
+        "uk": "ID пристрою Govee; його останні чотири символи зазвичай входять і в назву теки пристрою в дереві об'єктів.",
+        "zh-cn": "Govee 的设备 ID；其最后四个字符通常也用于命名对象树中该设备的文件夹。"
+      },
+      "read": true,
+      "write": false,
+      "def": ""
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.info.serial"
+  },
+  "govee-smart.0.devices.h7152-0017.info.tier": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Geräte-Stufe",
+        "en": "Device Tier",
+        "es": "Nivel del dispositivo",
+        "fr": "Niveau de l'appareil",
+        "it": "Livello del dispositivo",
+        "nl": "Apparaatniveau",
+        "pl": "Poziom urządzenia",
+        "pt": "Nível do dispositivo",
+        "ru": "Уровень устройства",
+        "uk": "Рівень пристрою",
+        "zh-cn": "设备等级"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "states": {
+        "verified": "Verified — confirmed by a tester",
+        "reported": "Reported — community-reported, treated as verified",
+        "seed": "Seed — untested, create a report under Expert → Diagnostics and post it in a GitHub issue",
+        "unknown": "Unknown SKU — create a report under Expert → Diagnostics and post it in a GitHub issue"
+      },
+      "def": "unknown",
+      "desc": {
+        "de": "Wie gut dieses Modell im Katalog des Adapters bekannt ist — geprüft, gemeldet, importiert oder gar nicht gelistet.",
+        "en": "How well this model is known to the adapter's catalogue — verified, reported, seed, or not listed at all.",
+        "es": "Cuánto conoce el catálogo del adaptador este modelo — verificado, reportado, importado o no listado.",
+        "fr": "À quel point ce modèle est connu du catalogue de l'adaptateur — vérifié, signalé, importé ou absent.",
+        "it": "Quanto questo modello è noto al catalogo dell'adattatore — verificato, segnalato, importato o assente.",
+        "nl": "Hoe goed dit model in de catalogus van de adapter bekend is — geverifieerd, gemeld, geïmporteerd of afwezig.",
+        "pl": "Jak dobrze ten model jest znany katalogowi adaptera — zweryfikowany, zgłoszony, zaimportowany lub nieobecny.",
+        "pt": "Quão bem este modelo é conhecido no catálogo do adaptador — verificado, reportado, importado ou ausente.",
+        "ru": "Насколько модель известна каталогу адаптера — проверена, сообщена, импортирована или отсутствует.",
+        "uk": "Наскільки модель відома каталогу адаптера — перевірена, повідомлена, імпортована чи відсутня.",
+        "zh-cn": "该型号在适配器目录中的确认程度 —— 已验证、已上报、已导入或完全未收录。"
+      }
+    },
+    "native": {
+      "capabilityType": "local",
+      "capabilityInstance": "diagnosticsTier"
+    },
+    "_id": "govee-smart.0.devices.h7152-0017.info.tier"
+  },
+  "govee-smart.0.devices.h7152-0017.info.type": {
+    "type": "state",
+    "common": {
+      "name": {
+        "de": "Gerätetyp",
+        "en": "Device Type",
+        "es": "Tipo de dispositivo",
+        "fr": "Type d'appareil",
+        "it": "Tipo di dispositivo",
+        "nl": "Apparaattype",
+        "pl": "Typ urządzenia",
+        "pt": "Tipo de dispositivo",
+        "ru": "Тип устройства",
+        "uk": "Тип пристрою",
+        "zh-cn": "设备类型"
+      },
+      "desc": {
+        "de": "Kurze Geräteart wie light oder thermometer, damit ein Skript filtern kann, ohne das Modell zu zerlegen.",
+        "en": "Short device kind such as light or thermometer, so a script can filter without parsing the model.",
+        "es": "Tipo breve de dispositivo, como light o thermometer, para que un script filtre sin analizar el modelo.",
+        "fr": "Type d'appareil abrégé comme light ou thermometer, pour qu'un script filtre sans analyser le modèle.",
+        "it": "Tipo di dispositivo abbreviato come light o thermometer, così uno script filtra senza analizzare il modello.",
+        "nl": "Korte apparaatsoort zoals light of thermometer, zodat een script kan filteren zonder het model te ontleden.",
+        "pl": "Krótki rodzaj urządzenia, np. light lub thermometer, aby skrypt mógł filtrować bez analizy modelu.",
+        "pt": "Tipo breve de dispositivo, como light ou thermometer, para um script filtrar sem analisar o modelo.",
+        "ru": "Краткий вид устройства, например light или thermometer, чтобы скрипт фильтровал без разбора модели.",
+        "uk": "Короткий вид пристрою, наприклад light або thermometer, щоб скрипт фільтрував без розбору моделі.",
+        "zh-cn": "简短的设备种类（如 light、thermometer），脚本无需解析型号即可筛选。"
+      },
+      "type": "string",
+      "role": "text",
+      "read": true,
+      "write": false,
+      "def": "unknown",
+      "states": {
+        "light": "Light",
+        "thermometer": "Thermometer",
+        "sensor": "Sensor",
+        "heater": "Heater",
+        "humidifier": "Humidifier",
+        "dehumidifier": "Dehumidifier",
+        "fan": "Fan",
+        "air_purifier": "Air purifier",
+        "socket": "Smart plug",
+        "kettle": "Kettle",
+        "ice_maker": "Ice maker",
+        "aroma_diffuser": "Aroma diffuser",
+        "button": "Button",
+        "unknown": "Unknown"
+      }
+    },
+    "native": {},
+    "_id": "govee-smart.0.devices.h7152-0017.info.type"
+  },
   "govee-smart.0.devices.h7161-000c": {
     "type": "device",
     "common": {

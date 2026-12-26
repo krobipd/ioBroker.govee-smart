@@ -609,6 +609,12 @@
       "file": "test/fixtures/inventory/govee-cloud.json",
       "min": "/devices/24/capabilities/1/parameters/range/min",
       "max": "/devices/24/capabilities/1/parameters/range/max"
+    },
+    {
+      "state": "devices.h7152-0017.control.humidity",
+      "file": "test/fixtures/inventory/govee-cloud.json",
+      "min": "/devices/25/capabilities/1/parameters/range/min",
+      "max": "/devices/25/capabilities/1/parameters/range/max"
     }
   ]
 }

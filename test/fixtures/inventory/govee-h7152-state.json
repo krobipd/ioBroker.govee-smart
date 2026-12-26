@@ -1,0 +1,37 @@
+{
+  "sku": "H7152",
+  "device": "AA:BB:CC:DD:EE:FF:00:17",
+  "capabilities": [
+    {
+      "type": "devices.capabilities.online",
+      "instance": "online",
+      "state": {
+        "value": true
+      }
+    },
+    {
+      "type": "devices.capabilities.on_off",
+      "instance": "powerSwitch",
+      "state": {
+        "value": 1
+      }
+    },
+    {
+      "type": "devices.capabilities.range",
+      "instance": "humidity",
+      "state": {
+        "value": 60
+      }
+    },
+    {
+      "type": "devices.capabilities.work_mode",
+      "instance": "workMode",
+      "state": {
+        "value": {
+          "workMode": 3,
+          "modeValue": 0
+        }
+      }
+    }
+  ]
+}
