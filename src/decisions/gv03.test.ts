@@ -25,23 +25,22 @@ const log: ioBroker.Logger = {
 
 /** The two scene lists of a light: Govee's scenes and the user's DIY scenes. */
 const LISTS = {
-  light_scene: { instance: "lightScene", field: "scenes" },
-  diy_scene: { instance: "diyScene", field: "diyScenes" },
+  light_scene: "lightScene",
+  diy_scene: "diyScene",
 } as const;
 
 /**
- * What the scene datapoint of a light offers and what it shows before anything is chosen.
+ * What the scene datapoint of a light without scenes offers and what it shows.
  *
  * @param id the scene datapoint
- * @param names the scenes the light has
  */
-function sceneList(id: keyof typeof LISTS, names: string[]): { offered: string[]; shown: string | undefined } {
+function emptyList(id: keyof typeof LISTS): { offered: string[]; shown: string | undefined } {
   const device: GoveeDevice = {
     sku: "H6199",
     deviceId: "AA:BB:CC:DD:EE:FF:00:03",
     name: "Strip",
     type: "devices.types.light",
-    capabilities: [{ type: "devices.capabilities.dynamic_scene", instance: LISTS[id].instance }],
+    capabilities: [{ type: "devices.capabilities.dynamic_scene", instance: LISTS[id] }],
     scenes: [],
     diyScenes: [],
     snapshots: [],
@@ -51,7 +50,6 @@ function sceneList(id: keyof typeof LISTS, names: string[]): { offered: string[]
     skuFeatures: null,
     state: { online: true },
     channels: { lan: false, mqtt: false, cloud: true },
-    [LISTS[id].field]: names.map((name, i) => ({ name, value: { id: i + 1, paramId: i + 1 } })),
   };
   const registry = new DeviceRegistry({ data: { devices: {} } });
   const def = buildCloudStateDefs(device, log, registry).find(d => d.id === id);
@@ -62,11 +60,7 @@ function sceneList(id: keyof typeof LISTS, names: string[]): { offered: string[]
 describe("GV-03 empty scene list", () => {
   for (const id of Object.keys(LISTS) as Array<keyof typeof LISTS>) {
     it(`${id} is there for a light without scenes and shows '---'`, () => {
-      expect(sceneList(id, [])).toEqual({ offered: ["---"], shown: "---" });
-    });
-
-    it(`${id} offers the scenes the light gets later`, () => {
-      expect(sceneList(id, ["Aurora"]).offered).toContain("Aurora");
+      expect(emptyList(id)).toEqual({ offered: ["---"], shown: "---" });
     });
   }
 });

@@ -616,6 +616,13 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
       ]);
     });
 
+    it("a mode started in the Govee app ends every other mode selection (K17)", async () => {
+      const others = ["scenes.light_scene", "scenes.diy_scene", "snapshots.snapshot_cloud", "snapshots.snapshot_local"];
+      const shown = Object.fromEntries(others.map(o => [o, { val: "3", ago: AGO }]));
+      const writes = await report({ "music.music_mode": { val: "0", ago: AGO }, ...shown });
+      expect(writes.filter(w => !w.startsWith("music.")).sort()).toEqual(others.map(o => `${o}=0`).sort());
+    });
+
     it("a light that is off runs no mode: --- stays, a chosen mode is confirmed all the same", async () => {
       expect(await report({ "music.music_mode": { val: "0", ago: AGO } }, false)).toEqual([
         "music.music_sensitivity=99",

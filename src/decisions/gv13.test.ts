@@ -22,6 +22,7 @@ import { DeviceIdRegistry } from "../lib/device-id";
 import { DeviceManager } from "../lib/device-manager";
 import { DeviceRegistry } from "../lib/device-registry";
 import { GoveeCloudClient } from "../lib/govee-cloud-client";
+import { GoveeLanClient } from "../lib/govee-lan-client";
 import { writeCloudStateValues } from "../lib/handlers/cloud-state-loader";
 import { onDeviceStateUpdate } from "../lib/handlers/device-events";
 import { onStateChange } from "../lib/handlers/state-change-router";
@@ -41,12 +42,28 @@ const IP = "192.168.1.13";
 const NS = "govee-smart.0";
 
 const ON_OFF: CloudCapability = { type: "devices.capabilities.on_off", instance: "powerSwitch" };
+/** The music modes of a strip — the adapter sends them over LAN itself. */
+const MUSIC_MODES = [
+  "Energic",
+  "Rhythm",
+  "Spectrum",
+  "Rolling",
+  "Separation",
+  "Hopping",
+  "PianoKeys",
+  "Fountain",
+  "DayAndNight",
+  "Sprouting",
+  "Shiny",
+];
 const MUSIC = {
   type: "devices.capabilities.music_setting",
   instance: "musicMode",
   parameters: {
     dataType: "STRUCT",
-    fields: [{ fieldName: "musicMode", dataType: "ENUM", options: [{ name: "Energic", value: 5 }] }],
+    fields: [
+      { fieldName: "musicMode", dataType: "ENUM", options: MUSIC_MODES.map((name, value) => ({ name, value })) },
+    ],
   },
 } as CloudCapability;
 
@@ -70,9 +87,18 @@ function light(extra: Partial<GoveeDevice>): GoveeDevice {
   };
 }
 
-/** A light on the LAN that answered a moment ago. */
+/** A light on the LAN that answered a moment ago, with a scene, a snapshot and segments it takes over LAN. */
 const lanLight = (): GoveeDevice =>
-  light({ lanIp: IP, lastLanReplyAt: Date.now(), channels: { lan: true, mqtt: false, cloud: true } });
+  light({
+    lanIp: IP,
+    lastLanReplyAt: Date.now(),
+    channels: { lan: true, mqtt: false, cloud: true },
+    scenes: [{ name: "Aurora", value: { id: 1 } }],
+    sceneLibrary: [{ name: "Aurora", sceneCode: 10, scenceParam: "" }] as never,
+    snapshots: [{ name: "Evening", value: 1 }] as never,
+    snapshotBleCmds: [{ name: "Evening", cmds: [["MwEBAAAAAAAAAAAAAAAAAAAAADM="]] }],
+    segmentCount: 5,
+  });
 /** A light without LAN and without a Govee account: no report of it reaches the adapter. */
 const cloudLight = (): GoveeDevice => light({});
 /** An appliance without a Govee account: Govee grants it a small number of calls a day of its own. */
@@ -108,22 +134,25 @@ interface Home {
   later(minutes: number): Promise<void>;
   /** The datapoint as it stands. */
   shown(suffix: string): { val: unknown; ack: boolean } | undefined;
-  /** How often the adapter asked the light for its state. */
+  /** How often the adapter asked the light for its state, over LAN, over the account or over the API. */
   asked(): number;
+  /** How many datagrams with a command went to the LAN socket. */
+  sent(): number;
 }
 
 /**
  * @param dev the light
  * @param opts what happens to a command, and what Govee's API knows of the light
  * @param opts.control what Govee's server answers to a command
- * @param opts.lanFails whether a command over LAN fails
+ * @param opts.lan what becomes of a LAN datagram with a command: the socket reports an error, or there is no socket
  * @param opts.power the power the API's state answer carries
  */
 function home(
   dev: GoveeDevice,
-  opts: { control?: Record<string, unknown>; lanFails?: boolean; power?: number } = {},
+  opts: { control?: Record<string, unknown>; lan?: "error" | "no socket"; power?: number } = {},
 ): Home {
   let asked = 0;
+  let sent = 0;
   const registry = new DeviceRegistry({ data: { devices: {} } });
   const adapter = new FakeAdapter({ namespace: NS });
   const timers = {
@@ -150,21 +179,31 @@ function home(
       return Promise.resolve({ value, statusCode: 200 });
     }) as never),
   );
-  const send = (): void => {
-    if (opts.lanFails) {
-      throw new Error("socket closed");
-    }
+  // The adapter's own LAN client; the network alone is replaced
+  const lanClient = new GoveeLanClient(log, timers);
+  const sendSocket = {
+    send: (
+      data: Buffer,
+      _from: number,
+      _length: number,
+      _port: number,
+      _ip: string,
+      done: (e: Error | null) => void,
+    ) => {
+      const { cmd } = (JSON.parse(data.toString()) as { msg: { cmd: string } }).msg;
+      const question = cmd === "devStatus";
+      // the change to the colour mode ahead of a segment arrives: the segment's own datagram is the one that fails
+      const fails = opts.lan === "error" && !question && cmd !== "colorwc";
+      if (question) {
+        asked++;
+      } else {
+        sent++;
+      }
+      setImmediate(() => done(fails ? new Error("send ENETUNREACH") : null));
+    },
   };
-  const lanClient = {
-    isListening: () => true,
-    requestStatus: () => {},
-    setPower: send,
-    setBrightness: send,
-    setColor: send,
-    setColorTemperature: send,
-    setGradient: send,
-  };
-  dm.setLanClient(lanClient as never);
+  Object.assign(lanClient, { isListening: () => true, sendSocket: opts.lan === "no socket" ? null : sendSocket });
+  dm.setLanClient(lanClient);
   const account = dev.iotTopic !== undefined;
   if (account) {
     dm.setStatusRequester(() => {
@@ -233,10 +272,21 @@ function home(
       return state && { val: state.val, ack: state.ack };
     },
     asked: () => asked,
+    sent: () => sent,
   };
 }
 
 const POWER = "control.power";
+
+/** What Govee delivers no report for over LAN. */
+const NO_REPORT = [
+  ["a scene", "scenes.light_scene", "1"],
+  ["a snapshot", "snapshots.snapshot_cloud", "1"],
+  ["a segment's colour", "segments.0.color", "#00ff00"],
+  ["a segment's brightness", "segments.0.brightness", 30],
+  ["the gradient", "control.gradient_toggle", true],
+  ["the music mode", "music.music_mode", "1"],
+] as const;
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -253,11 +303,29 @@ describe("GV-13 a command that did not arrive", () => {
     expect(h.shown(POWER)).toEqual({ val: true, ack: false });
   });
 
-  it("over LAN: what could not be sent stays unconfirmed with the value written, not the old one", async () => {
-    const h = home(lanLight(), { lanFails: true });
-    await h.user("control.gradient_toggle", true);
-    expect(h.shown("control.gradient_toggle")).toEqual({ val: true, ack: false });
-  });
+  for (const [why, lan] of [
+    ["the network refused", "error"],
+    ["there was no connection for", "no socket"],
+  ] as const) {
+    it(`over LAN: a command ${why} stays unconfirmed with the value written, not the old one`, async () => {
+      const h = home(lanLight(), { lan });
+      await h.user("control.gradient_toggle", true);
+      expect(h.shown("control.gradient_toggle")).toEqual({ val: true, ack: false });
+    });
+  }
+
+  for (const [what, suffix, val] of [["the power", POWER, true], ...NO_REPORT] as const) {
+    it(`then the adapter asks the light once, over LAN after ${what}`, async () => {
+      const h = home(lanLight(), { lan: "error" });
+      await h.later(1);
+      need(h.asked() === 0, "without a failed command there is no question");
+      await h.user(suffix, val);
+      need(h.sent() > 0, "the command went to the socket");
+      await h.later(1);
+      await h.later(6);
+      expect(h.asked()).toBe(1);
+    });
+  }
 
   for (const [way, dev] of [
     ["over the Govee account", accountLight],
@@ -274,6 +342,15 @@ describe("GV-13 a command that did not arrive", () => {
       expect(h.asked()).toBe(1);
     });
   }
+
+  it("the answer over LAN corrects the datapoint", async () => {
+    const off = { onOff: 0, brightness: 10, color: [0, 0, 255], kelvin: 0 };
+    const h = home(lanLight(), { lan: "error" });
+    await h.lanAnswer(off);
+    await h.user(POWER, true);
+    await h.lanAnswer(off);
+    expect(h.shown(POWER)).toEqual({ val: false, ack: true });
+  });
 
   it("the answer over the Govee account corrects the datapoint", async () => {
     const h = home(accountLight(), { control: REFUSED });
@@ -347,80 +424,20 @@ describe("GV-13 where Govee delivers a report, only the report confirms", () => 
   }
 });
 
-/**
- * One write to a LAN light, with the send itself replaced.
- *
- * @param suffix the datapoint below the device
- * @param val the value the user writes
- * @param failing whether the send fails
- * @returns what the datapoint was confirmed with, if it was
- */
-async function confirmedOverLan(suffix: string, val: ioBroker.StateValue, failing: boolean): Promise<unknown> {
-  const dev = lanLight();
-  let confirmed: unknown;
-  let sent = 0;
-  const send = (): Promise<unknown> => {
-    sent++;
-    return failing ? Promise.reject(new Error("socket closed")) : Promise.resolve(val);
-  };
-  const adapter = {
-    log,
-    namespace: NS,
-    unloading: false,
-    deviceManager: {
-      getDevices: () => [dev],
-      getDiagnostics: () => ({ addLog: () => {} }),
-      sendCommand: send,
-      sendCapabilityCommand: send,
-      transportUsed: () => undefined,
-      askAfterMusic: () => {},
-    },
-    deviceRegistry: new DeviceRegistry({ data: { devices: {} } }),
-    stateManager: { devicePrefix: () => "devices.dev" },
-    groupFanout: null,
-    snapshotHandler: null,
-    lanClient: {
-      isListening: () => true,
-      setMusicMode: () => {
-        sent++;
-        if (failing) {
-          throw new Error("socket closed");
-        }
-      },
-    },
-    mqttClient: null,
-    getStateAsync: () => Promise.resolve(null),
-    getObjectAsync: () => Promise.resolve({ common: { type: "mixed", states: { 0: "---", 1: "Aurora" } }, native: {} }),
-    setState: (id: string, state: { val: unknown; ack?: boolean }) => {
-      if (state.ack && id === `${NS}.devices.dev.${suffix}`) {
-        confirmed = state.val;
-      }
-      return Promise.resolve();
-    },
-  };
-  if (!suffix.endsWith("_mode") && !/scene|snapshot/.test(suffix)) {
-    adapter.getObjectAsync = () => Promise.resolve({ common: { type: "mixed" }, native: {} } as never);
-  }
-  await onStateChange(adapter as never, `${NS}.devices.dev.${suffix}`, { val, ack: false } as ioBroker.State);
-  need(sent === 1, "the command was sent once");
-  return confirmed;
-}
-
 describe("GV-13 where Govee delivers no report, the clean send or Govee's success confirms", () => {
-  for (const [what, suffix, val] of [
-    ["a scene", "scenes.light_scene", "1"],
-    ["a snapshot", "snapshots.snapshot_cloud", "1"],
-    ["a segment's colour", "segments.0.color", "#00ff00"],
-    ["a segment's brightness", "segments.0.brightness", 30],
-    ["the gradient", "control.gradient_toggle", true],
-    ["the music mode", "music.music_mode", "1"],
-  ] as const) {
+  for (const [what, suffix, val] of NO_REPORT) {
     it(`over LAN ${what} is confirmed by the clean send`, async () => {
-      expect(await confirmedOverLan(suffix, val, false)).toBe(val);
+      const h = home(lanLight());
+      await h.user(suffix, val);
+      need(h.sent() > 0, "the command went to the socket");
+      expect(h.shown(suffix)).toEqual({ val, ack: true });
     });
 
     it(`over LAN ${what} is not confirmed after a send with an error`, async () => {
-      expect(await confirmedOverLan(suffix, val, true)).toBeUndefined();
+      const h = home(lanLight(), { lan: "error" });
+      await h.user(suffix, val);
+      need(h.sent() > 0, "the command went to the socket");
+      expect(h.shown(suffix)).toEqual({ val, ack: false });
     });
   }
 

@@ -144,6 +144,23 @@ describe("GroupFanoutHandler", () => {
       expect(commands.map(c => c.device).sort()).toEqual(["AA:01", "AA:02"]);
     });
 
+    it("an unplugged LAN member did not get the command — the group stays unconfirmed (GV-13)", async () => {
+      const m1 = makeMember({ deviceId: "AA:01" });
+      const unplugged = makeMember({
+        deviceId: "AA:02",
+        lanIp: "192.168.1.40",
+        state: { online: false },
+        channels: { lan: true, mqtt: false, cloud: true },
+      });
+      const group = makeGroup([
+        { sku: m1.sku, deviceId: m1.deviceId },
+        { sku: unplugged.sku, deviceId: unplugged.deviceId },
+      ]);
+      const { host, commands } = makeHost({ devices: [m1, unplugged] });
+      expect(await new GroupFanoutHandler(host).fanOut(group, "control.power", true)).toBe(false);
+      expect(commands.map(c => c.device)).toEqual(["AA:01"]);
+    });
+
     it("a member switched over the account broker leaves the group unconfirmed until its report — no warning (K18)", async () => {
       const warns: string[] = [];
       const m1 = makeMember({ deviceId: "AA:01" });

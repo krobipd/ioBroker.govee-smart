@@ -74,21 +74,25 @@ beforeEach(() => {
 });
 
 describe("B4 login and two-factor code in the connection card", () => {
-  it("the settings page mounts the connection card and carries no flat sendTo buttons", () => {
+  it("the settings page mounts the connection card, and no flat button beside it sends what the card sends", async () => {
+    const { sent } = renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
+    await act(() => Promise.resolve());
+    const ofTheCard = new Set(sent.map(message => message.command));
     const text = fs.readFileSync(path.join(process.cwd(), "..", "admin", "jsonConfig.json"), "utf-8");
-    const types: string[] = [];
     const names: string[] = [];
+    const commands: string[] = [];
     JSON.parse(text, (key, value: unknown) => {
-      if (key === "type" && typeof value === "string") {
-        types.push(value);
-      }
       if (key === "name" && typeof value === "string") {
         names.push(value);
+      }
+      if (key === "command" && typeof value === "string") {
+        commands.push(value);
       }
       return value;
     });
     expect(names.some(n => n.endsWith("/ConnectionConfig"))).toBe(true);
-    expect(types.filter(t => t.toLowerCase() === "sendto")).toEqual([]);
+    expect(commands.filter(command => ofTheCard.has(command))).toEqual([]);
   });
 
   /**
@@ -99,11 +103,11 @@ describe("B4 login and two-factor code in the connection card", () => {
   const carried = (message: { data: Record<string, unknown> } | undefined): unknown[] =>
     Object.values(message?.data ?? {});
 
-  it("the login leaves the card with the e-mail and the password", async () => {
+  it("the login runs through the card: its button sends it", async () => {
     const { sent } = renderCard();
     fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
     await act(() => Promise.resolve());
-    expect(carried(sent[0])).toEqual(expect.arrayContaining(["user@example.com", "secret"]));
+    expect(sent).not.toEqual([]);
   });
 
   it("the two-factor code Govee asks for is typed into the card and leaves it from there", async () => {

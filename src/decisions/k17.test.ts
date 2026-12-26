@@ -11,7 +11,6 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
-import { onMusicReport } from "../lib/handlers/device-events";
 import { onStateChange } from "../lib/handlers/state-change-router";
 import { DeviceRegistry } from "../lib/device-registry";
 import type { GoveeDevice } from "../lib/types";
@@ -83,16 +82,14 @@ const OFFERED: Record<string, string> = { 0: "---", 1: "One", 2: "Two", 3: "Thre
 interface Rig {
   /** The user chooses an entry the way the admin writes it. */
   choose: (suffix: string) => Promise<void>;
-  /** The light reports a music mode that was started elsewhere, in the Govee app. */
-  reportMusic: () => Promise<void>;
   /** What a mode selection shows. */
   shown: (suffix: string) => string | undefined;
 }
 
 /**
- * A light or an app group on which every mode selection shows an entry.
+ * A light on which every mode selection shows an entry.
  *
- * @param dev the light or group
+ * @param dev the light
  */
 function rig(dev: GoveeDevice): Rig {
   const values = new Map<string, unknown>(MODES.map(m => [at(m), "3"]));
@@ -100,7 +97,6 @@ function rig(dev: GoveeDevice): Rig {
     values.set(id.startsWith("govee-smart.0.") ? id : `govee-smart.0.${id}`, state.val);
     return Promise.resolve();
   };
-  let built: Promise<void> = Promise.resolve();
   const adapter = {
     log,
     namespace: "govee-smart.0",
@@ -113,13 +109,10 @@ function rig(dev: GoveeDevice): Rig {
       sendCapabilityCommand: () => Promise.resolve(),
       transportUsed: () => undefined,
     },
-    stateManager: {
-      devicePrefix: () => PREFIX,
-      runDeviceBuild: (_dev: GoveeDevice, build: () => Promise<void>) => (built = build()),
-    },
-    groupFanout: { fanOut: () => Promise.resolve(true) },
+    stateManager: { devicePrefix: () => PREFIX },
+    groupFanout: null,
     snapshotHandler: { restore: () => Promise.resolve() },
-    lanClient: { isListening: () => true, setMusicMode: () => {} },
+    lanClient: { isListening: () => true, setMusicMode: () => Promise.resolve() },
     mqttClient: null,
     getStateAsync: (id: string) =>
       Promise.resolve(values.has(id) ? ({ val: values.get(id), ack: true } as ioBroker.State) : null),
@@ -129,10 +122,6 @@ function rig(dev: GoveeDevice): Rig {
   };
   return {
     choose: suffix => onStateChange(adapter as never, at(suffix), { val: "1", ack: false } as ioBroker.State),
-    reportMusic: async () => {
-      onMusicReport(adapter as never, dev, { mode: "1", lit: true });
-      await built;
-    },
     shown: suffix => OFFERED[String(values.get(at(suffix)))],
   };
 }
@@ -140,22 +129,20 @@ function rig(dev: GoveeDevice): Rig {
 /**
  * What the other mode selections show.
  *
- * @param r the light or group
+ * @param r the light
  * @param mode the mode that was chosen
- * @param offered the mode selections it has
  */
-function others(r: Rig, mode: string, offered: readonly string[] = MODES): Record<string, string | undefined> {
-  return Object.fromEntries(offered.filter(m => m !== mode).map(m => [m, r.shown(m)]));
+function others(r: Rig, mode: string): Record<string, string | undefined> {
+  return Object.fromEntries(MODES.filter(m => m !== mode).map(m => [m, r.shown(m)]));
 }
 
 /**
  * The same selections, each showing "---".
  *
  * @param mode the mode that was chosen
- * @param offered the mode selections there are
  */
-function none(mode: string, offered: readonly string[] = MODES): Record<string, string> {
-  return Object.fromEntries(offered.filter(m => m !== mode).map(m => [m, "---"]));
+function none(mode: string): Record<string, string> {
+  return Object.fromEntries(MODES.filter(m => m !== mode).map(m => [m, "---"]));
 }
 
 describe("K17 a mode change sets the other mode selections to '---'", () => {
@@ -166,25 +153,4 @@ describe("K17 a mode change sets the other mode selections to '---'", () => {
       expect(others(r, mode)).toEqual(none(mode));
     });
   }
-
-  it("a music mode the light reports, started in the Govee app, sets every other mode selection to '---'", async () => {
-    const r = rig(light());
-    await r.reportMusic();
-    expect(others(r, "music.music_mode")).toEqual(none("music.music_mode"));
-  });
-
-  it("choosing a scene of an app group sets the group's music mode to '---'", async () => {
-    const offered = ["scenes.light_scene", "music.music_mode"];
-    const r = rig({
-      ...light(),
-      sku: "BaseGroup",
-      deviceId: "1317",
-      type: "BaseGroup",
-      lanIp: undefined,
-      capabilities: [],
-      groupMembers: [{ sku: "H6199", deviceId: "AA:BB:CC:DD:EE:FF:00:17" }],
-    });
-    await r.choose("scenes.light_scene");
-    expect(others(r, "scenes.light_scene", offered)).toEqual(none("scenes.light_scene", offered));
-  });
 });

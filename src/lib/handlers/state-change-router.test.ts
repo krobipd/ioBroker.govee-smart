@@ -774,6 +774,20 @@ describe("onStateChange — group fan-out", () => {
     expect(rig.acks.find(a => a.id === groupId)).toBeUndefined(); // but NOT falsely acked
   });
 
+  it("choosing a scene of a group sets the group's music mode to --- (K17)", async () => {
+    const group = createTestDevice({
+      sku: "BaseGroup",
+      deviceId: "1311",
+      groupMembers: [{ sku: device.sku, deviceId: device.deviceId }],
+    });
+    const rig = makeRig([group, device]);
+    const at = (suffix: string): string => `${NS}.groups.basegroup_1311.${suffix}`;
+    rig.states.set(at("music.music_mode"), "2");
+    rig.objects.set(at("scenes.light_scene"), { common: { type: "string", states: { 0: "---", 1: "Aurora" } } });
+    await write(rig, at("scenes.light_scene"), "1");
+    expect(rig.acks).toContainEqual({ id: at("music.music_mode"), val: "0" });
+  });
+
   it("a group switched off ends its scene too — the same reset rule as a device (audit DRY-4)", async () => {
     const group = createTestDevice({
       sku: "BaseGroup",

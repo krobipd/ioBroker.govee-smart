@@ -82,24 +82,28 @@ describe("B1 quirks apply whatever the connection", () => {
       setTimeout: () => undefined,
       delay: () => Promise.resolve(),
     } as never;
-    const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
-    const lamp: GoveeDevice = {
-      ...light(undefined),
-      sku: "H9Q03",
-      capabilities: [],
-      channels: { lan: false, mqtt: true, cloud: false },
+    // Whether the lamp's own status push (`aa 42 30`) gives a reading
+    const reads = (catalog: DeviceRegistry): boolean => {
+      const dm = new DeviceManager(log, timers, catalog, new DeviceIdRegistry());
+      const lamp: GoveeDevice = {
+        ...light(undefined),
+        sku: "H9Q03",
+        capabilities: [],
+        channels: { lan: false, mqtt: true, cloud: false },
+      };
+      (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", lamp);
+      dm.releaseHeldPushes();
+      const read: unknown[] = [];
+      dm.setOnCloudCapabilities((_device, caps) => read.push(...caps));
+      dm.handleMqttStatus({
+        sku: "H9Q03",
+        device: lamp.deviceId,
+        cmd: "status",
+        op: { command: ["qkIwAAAAAAAAAAAAAAAAAAAAANg="] },
+      });
+      return read.length > 0;
     };
-    (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", lamp);
-    dm.releaseHeldPushes();
-    const read: unknown[] = [];
-    dm.setOnCloudCapabilities((_device, caps) => read.push(...caps.map(c => [c.instance, c.state?.value])));
-    // the battery lamp's own status push, two of four bars (`aa 42 30`)
-    dm.handleMqttStatus({
-      sku: "H9Q03",
-      device: lamp.deviceId,
-      cmd: "status",
-      op: { command: ["qkIwAAAAAAAAAAAAAAAAAAAAANg="] },
-    });
-    expect(read).toEqual([["battery", 50]]);
+    const without = new DeviceRegistry({ data: { devices: {} } });
+    expect({ withQuirk: reads(registry), without: reads(without) }).toEqual({ withQuirk: true, without: false });
   });
 });

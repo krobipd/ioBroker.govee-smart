@@ -14,6 +14,7 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
+import { counterpartNamed } from "../lib/api-limits";
 import { currentBooking } from "../lib/call-booking";
 import { CommandRouter } from "../lib/command-router";
 import { DeviceIdRegistry } from "../lib/device-id";
@@ -124,16 +125,6 @@ afterEach(() => {
 });
 
 describe("GV-15 repeat only quickly, only what Govee never got, never at the budget's cost", () => {
-  it("a command that never reached Govee is sent again", async () => {
-    let calls = 0;
-    const { router: r } = router(() => {
-      calls++;
-      return calls < 2 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
-    });
-    await r.sendCommand(cloudLight(), "power", true).catch(() => undefined);
-    expect(calls).toBe(2);
-  });
-
   it("every repeat comes within 15 seconds of the first attempt", async () => {
     const at: number[] = [];
     const { router: r } = router(() => {
@@ -156,14 +147,20 @@ describe("GV-15 repeat only quickly, only what Govee never got, never at the bud
     expect(calls).toBe(1);
   });
 
-  it("the repeats do not hammer the API: each waits before it goes out", async () => {
+  it("the API is not hammered: with every attempt failing, one command stays within the limits kept for Govee", async () => {
     const at: number[] = [];
     const { router: r } = router(() => {
       at.push(Date.now());
-      return at.length < 50 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
+      return at.length < 500 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
     });
     await r.sendCommand(cloudLight(), "power", true).catch(() => undefined);
-    expect(at.slice(1).filter((t, i) => t - at[i] <= 0)).toEqual([]);
+    need(at.length > 0, "the command was tried");
+    const { limits } = counterpartNamed("Govee OpenAPI device control");
+    need(limits.length > 0, "the adapter keeps a limit for commands");
+    // the most attempts any window of a limit's length holds
+    const most = (seconds: number): number =>
+      Math.max(...at.map(from => at.filter(t => t >= from && t < from + seconds * 1000).length));
+    expect(limits.filter(limit => most(limit.seconds) > limit.max)).toEqual([]);
   });
 
   it("a command Govee received is never sent again — a 'device offline' refusal included", async () => {

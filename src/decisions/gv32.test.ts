@@ -104,14 +104,16 @@ function need(ok: boolean, what: string): void {
 /**
  * What one cloud state answer gives the two colour datapoints.
  *
- * @param rgb the value of `colorRgb` as Govee answers it
- * @param kelvin the value of `colorTemperatureK`
+ * @param fields the fields the answer carries, with the value Govee gives each
+ * @param fields.colorRgb the colour as Govee answers it
+ * @param fields.colorTemperatureK the Kelvin
  */
-function cloudAnswer(rgb: unknown, kelvin: unknown): Record<string, unknown> {
-  const caps: CloudStateCapability[] = [
-    { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: rgb } },
-    { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: kelvin } },
-  ];
+function cloudAnswer(fields: { colorRgb?: number; colorTemperatureK?: number }): Record<string, unknown> {
+  const caps: CloudStateCapability[] = Object.entries(fields).map(([instance, value]) => ({
+    type: "devices.capabilities.color_setting",
+    instance,
+    state: { value },
+  }));
   return Object.fromEntries(withCloudColorMode(caps, []).map(v => [v.stateId, v.value]));
 }
 
@@ -202,22 +204,31 @@ describe("GV-32 the colour mode Govee reports decides both colour datapoints", (
   });
 
   it("cloud answer, Kelvin > 0: color_temperature carries the value and color_rgb null", () => {
-    expect(cloudAnswer(0xffffff, 3000)).toEqual({ color_rgb: null, color_temperature: 3000 });
+    expect(cloudAnswer({ colorRgb: 0xffffff, colorTemperatureK: 3000 })).toEqual({
+      color_rgb: null,
+      color_temperature: 3000,
+    });
   });
 
   it("cloud answer, Kelvin 0: color_rgb carries the colour and color_temperature null", () => {
-    expect(cloudAnswer(0xff0000, 0)).toEqual({ color_rgb: "#ff0000", color_temperature: null });
+    expect(cloudAnswer({ colorRgb: 0xff0000, colorTemperatureK: 0 })).toEqual({
+      color_rgb: "#ff0000",
+      color_temperature: null,
+    });
   });
 
   it("cloud answer, a colour exactly on the table: both carry their value", () => {
-    expect(cloudAnswer(16768952, 0)).toEqual({ color_rgb: "#ffdfb8", color_temperature: 4500 });
+    expect(cloudAnswer({ colorRgb: 16768952, colorTemperatureK: 0 })).toEqual({
+      color_rgb: "#ffdfb8",
+      color_temperature: 4500,
+    });
   });
 
-  it("cloud answer whose Kelvin is empty decides nothing", () => {
-    expect(cloudAnswer(0xff0000, "")).toEqual({});
+  it("cloud answer with a colour and no Kelvin decides no mode: color_temperature is left alone", () => {
+    expect(cloudAnswer({ colorRgb: 16768952 })).not.toHaveProperty("color_temperature");
   });
 
-  it("cloud answer whose colour is empty decides nothing", () => {
-    expect(cloudAnswer("", 4000)).toEqual({});
+  it("cloud answer with a Kelvin and no colour decides no mode: color_rgb is left alone", () => {
+    expect(cloudAnswer({ colorTemperatureK: 4000 })).not.toHaveProperty("color_rgb");
   });
 });

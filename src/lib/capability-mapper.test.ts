@@ -1970,6 +1970,7 @@ describe("CapabilityMapper", () => {
       expect(diyDef).toBeDefined();
       expect(diyDef!.type).toBe("string");
       expect(diyDef!.role).toBe("text");
+      expect(diyDef!.states).toEqual({ 0: "---", 1: "MyDIY" });
     });
 
     it("snapshot_cloud must be a text list", () => {
@@ -3238,6 +3239,15 @@ describe("LAN colour-temperature limits follow the device's declared range (audi
       min: 2700,
       max: 6500,
     });
+  });
+
+  it("a cloud state answer whose colour or Kelvin is empty decides nothing (GV-32)", () => {
+    const caps = (rgb: unknown, kelvin: unknown): CloudStateCapability[] => [
+      { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: rgb } },
+      { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: kelvin } },
+    ];
+    expect(withCloudColorMode(caps(0xff0000, ""), [])).toEqual([]);
+    expect(withCloudColorMode(caps("", 4000), [])).toEqual([]);
   });
 
   it("the cloud state answer reads a table colour as Kelvin only inside that range", () => {

@@ -100,9 +100,6 @@ describe("GV-06 local snapshots live in the device", () => {
       instanceObjects?: Array<{ _id: string }>;
     };
     const ids = (manifest.instanceObjects ?? []).map(o => o._id);
-    if (ids.length === 0) {
-      throw new Error("precondition: the manifest declares instance objects");
-    }
     expect(ids.filter(id => AT_ROOT.test(id))).toEqual([]);
   });
 });

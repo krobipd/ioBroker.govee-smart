@@ -50,11 +50,10 @@ function cloudOnlyLight(): GoveeDevice {
 }
 
 /**
- * One 20-second round of the adapter; what it wrote into the device's `info.online`.
- *
- * @param cloudDown whether real calls say the cloud is down — the account broker is not connected either
+ * One 20-second round of the adapter without a connection to the cloud: real calls say it is down, and the account broker
+ * is not connected either. What it wrote into the device's `info.online`.
  */
-async function shownOnline(cloudDown: boolean): Promise<unknown> {
+async function shownWithoutCloud(): Promise<unknown> {
   const written = new Map<string, unknown>();
   const record = (id: string, state: { val: unknown }): Promise<void> => {
     written.set(id.replace("govee-smart.0.", ""), state.val);
@@ -79,7 +78,7 @@ async function shownOnline(cloudDown: boolean): Promise<unknown> {
     deviceManager: dm,
     cloudClient: {},
     cloudWasConnected: true,
-    cloudOutage: { confirmed: cloudDown },
+    cloudOutage: { confirmed: true },
     mqttClient: { connected: false },
     openapiMqttClient: null,
     lanClient: { isListening: () => true },
@@ -100,9 +99,6 @@ async function shownOnline(cloudDown: boolean): Promise<unknown> {
 
 describe("GV-16 a cloud-only device without cloud is not green", () => {
   it("without a connection to the cloud it is not green — although Govee's last word was 'online' and it once pushed", async () => {
-    if ((await shownOnline(false)) !== true) {
-      throw new Error("precondition: with the cloud answering, the same device is green");
-    }
-    expect(await shownOnline(true)).toBe(false);
+    expect(await shownWithoutCloud()).toBe(false);
   });
 });

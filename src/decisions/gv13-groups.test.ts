@@ -140,17 +140,6 @@ describe("GV-13 a group is confirmed when every member took the command without 
     });
   }
 
-  it("a member that is not reachable did not get it — the group stays unconfirmed", async () => {
-    const unplugged = member("L", {
-      lanIp: "192.168.1.40",
-      state: { online: false },
-      channels: { lan: true, mqtt: false, cloud: true },
-    });
-    const b = bench([member("A"), unplugged]);
-    await b.write("control.power", true);
-    expect(b.acked.has(POWER)).toBe(false);
-  });
-
   it("a music mode is confirmed when every member with music took it, beside one without music", async () => {
     const b = bench([withMusic("M"), withMusic("N"), member("P")], { groupMusic: GROUP_MUSIC });
     await b.write("music.music_mode", "1");
