@@ -18,7 +18,7 @@ import { applySceneSpeed, buildSegmentBrightnessPacket, buildSegmentColorPacket,
 import type { ConfigurableOverrideCommand, SegmentEncoding, TransportTarget } from "./device-catalog";
 import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE } from "./govee-constants";
-import { isOneSurface, resolveSegmentCount } from "./device-manager/lookups";
+import { isLanDriven, isOneSurface, resolveSegmentCount } from "./device-manager/lookups";
 import { SEGMENT_HARD_MAX } from "./segment-list";
 import { PROJECTOR_COMMAND, projectorPackets, withProjectorValue } from "./projector";
 import { brokerCarries, brokerCarriesFrames, brokerForm, brokerMessage } from "./broker-commands";
@@ -104,6 +104,9 @@ export class CommandRouter {
    * {@link LAN_STATUS_AFTER_COMMAND_MS} after the last broker command to it.
    */
   onBrokerReadBack?: (device: GoveeDevice) => void;
+
+  /** Whether the adapter is stopping — a command cut off by the stop asks for nothing any more. */
+  isUnloading: () => boolean = () => false;
 
   /** Callback for batch segment state sync */
   onSegmentBatchUpdate?: (
@@ -283,7 +286,7 @@ export class CommandRouter {
     }
     const current = typeof device.state.colorRgb === "string" ? device.state.colorRgb : null;
     const { r, g, b } = current ? hexToRgb(current) : { r: 255, g: 255, b: 255 };
-    this.lanClient.setColor(device.lanIp, r, g, b);
+    await this.lanClient.setColor(device.lanIp, r, g, b);
     await this.timers.delay(FORCE_COLOR_MODE_SETTLE_MS);
   }
 
@@ -514,17 +517,40 @@ export class CommandRouter {
       });
       return sent;
     } catch (e) {
-      // Report the failure, then rethrow — the caller owns the "Command failed"
-      // warn and the ack decision; this only makes the outcome visible in the
-      // diagnostics report.
-      this.onCommandResult?.(device, {
-        stateId: command,
-        value,
-        transport,
-        ok: false,
-        error: errText(e),
-      });
+      this.commandFailed(device, { stateId: command, value, transport }, e);
       throw e;
+    }
+  }
+
+  /**
+   * A command that did not go out: named in the diagnostics report, and the device is asked once (GV-13). The caller
+   * rethrows — whoever sent the command owns the "Command failed" warn and the ack decision.
+   *
+   * @param device The device the command did not reach
+   * @param entry The command
+   * @param entry.stateId Its name
+   * @param entry.value The value that was to go out
+   * @param entry.transport The way it was to take
+   * @param e Why it failed
+   */
+  private commandFailed(
+    device: GoveeDevice,
+    entry: { stateId: string; value: unknown; transport: string },
+    e: unknown,
+  ): void {
+    this.onCommandResult?.(device, { ...entry, ok: false, error: errText(e) });
+    this.askAfterFailure(device);
+  }
+
+  /**
+   * The one question after a failed command (GV-13), for a light its LAN answers speak for. Every other device is asked
+   * by the periodic checks of the device manager, which leave such a light out.
+   *
+   * @param device The device the command did not reach
+   */
+  askAfterFailure(device: GoveeDevice): void {
+    if (!this.isUnloading() && isLanDriven(device)) {
+      this.scheduleLanReadBack(device);
     }
   }
 
@@ -746,7 +772,7 @@ export class CommandRouter {
     if (decision.kind === "lan" && device.lanIp && this.lanClient) {
       await this.forceColorMode(device);
       const { r, g, b } = hexToRgb(value as string);
-      this.lanClient.setSegmentColor(device.lanIp, r, g, b, [segIdx], this.segmentEncoding(device));
+      await this.lanClient.setSegmentColor(device.lanIp, r, g, b, [segIdx], this.segmentEncoding(device));
       return;
     }
     if (decision.kind === "cloud") {
@@ -776,10 +802,10 @@ export class CommandRouter {
         const r = (parsed.color >> 16) & 0xff;
         const g = (parsed.color >> 8) & 0xff;
         const b = parsed.color & 0xff;
-        this.lanClient.setSegmentColor(device.lanIp, r, g, b, parsed.segments, this.segmentEncoding(device));
+        await this.lanClient.setSegmentColor(device.lanIp, r, g, b, parsed.segments, this.segmentEncoding(device));
       }
       if (parsed.brightness !== undefined) {
-        this.lanClient.setSegmentBrightness(
+        await this.lanClient.setSegmentBrightness(
           device.lanIp,
           parsed.brightness,
           parsed.segments,
@@ -816,7 +842,7 @@ export class CommandRouter {
     }
     if (decision.kind === "lan" && device.lanIp && this.lanClient) {
       await this.forceColorMode(device);
-      this.lanClient.setSegmentBrightness(device.lanIp, value as number, [segIdx], this.segmentEncoding(device));
+      await this.lanClient.setSegmentBrightness(device.lanIp, value as number, [segIdx], this.segmentEncoding(device));
       return;
     }
     if (decision.kind === "cloud") {
@@ -844,8 +870,14 @@ export class CommandRouter {
     if (part >= 0 && device.lanIp && this.lanClient) {
       const on = Boolean(value);
       this.onDiagLog?.(device.deviceId, "debug", `sendCommand ${capabilityInstance}=${on} → LAN`);
-      this.lanClient.setPartSwitch(device.lanIp, part, on);
-      this.onCommandResult?.(device, { stateId: capabilityInstance, value: on, transport: "LAN", ok: true });
+      const entry = { stateId: capabilityInstance, value: on, transport: "LAN" };
+      try {
+        await this.lanClient.setPartSwitch(device.lanIp, part, on);
+      } catch (e) {
+        this.commandFailed(device, entry, e);
+        throw e;
+      }
+      this.onCommandResult?.(device, { ...entry, ok: true });
       return;
     }
     if (!this.cloudClient || !device.channels.cloud) {
@@ -855,9 +887,11 @@ export class CommandRouter {
       // target temperature, music struct, any generic capability) goes through
       // here. Reached after the API key is removed from a configured
       // installation, in the init race right after start, and while stopping.
-      throw new Error(
+      const refusal = new Error(
         `No Cloud connection for ${deviceLabel(device)}/${capabilityInstance} (no API key, or adapter stopping)`,
       );
+      this.commandFailed(device, { stateId: capabilityInstance, value, transport: "skip (no-channel)" }, refusal);
+      throw refusal;
     }
 
     const shortType = capabilityType.replace("devices.capabilities.", "");
@@ -896,13 +930,7 @@ export class CommandRouter {
         ok: true,
       });
     } catch (e) {
-      this.onCommandResult?.(device, {
-        stateId: capabilityInstance,
-        value: cloudValue,
-        transport: "Cloud",
-        ok: false,
-        error: errText(e),
-      });
+      this.commandFailed(device, { stateId: capabilityInstance, value: cloudValue, transport: "Cloud" }, e);
       throw e;
     }
   }
@@ -1283,21 +1311,21 @@ export class CommandRouter {
 
     switch (command) {
       case "power":
-        this.lanClient.setPower(device.lanIp, value as boolean);
+        await this.lanClient.setPower(device.lanIp, value as boolean);
         break;
       case "brightness":
-        this.lanClient.setBrightness(device.lanIp, value as number);
+        await this.lanClient.setBrightness(device.lanIp, value as number);
         break;
       case "colorRgb": {
         const { r, g, b } = hexToRgb(value as string);
-        this.lanClient.setColor(device.lanIp, r, g, b);
+        await this.lanClient.setColor(device.lanIp, r, g, b);
         break;
       }
       case "colorTemperature":
-        this.lanClient.setColorTemperature(device.lanIp, value as number);
+        await this.lanClient.setColorTemperature(device.lanIp, value as number);
         break;
       case "gradientToggle":
-        this.lanClient.setGradient(device.lanIp, value as boolean);
+        await this.lanClient.setGradient(device.lanIp, value as boolean);
         break;
       case "diyScene": {
         // Try ptReal BLE-over-LAN if DIY scene is in library
@@ -1310,7 +1338,7 @@ export class CommandRouter {
           const diyLib = device.diyLibrary.find(d => d.name === diyScene.name);
           if (diyLib) {
             this.log.debug(`ptReal DIY: ${diyScene.name} → code=${diyLib.diyCode}`);
-            this.lanClient.setDiyScene(device.lanIp, diyLib.scenceParam ?? "");
+            await this.lanClient.setDiyScene(device.lanIp, diyLib.scenceParam ?? "");
             return;
           }
         }
@@ -1350,7 +1378,7 @@ export class CommandRouter {
               param = applySceneSpeed(param, device.sceneSpeed, libEntry.speedInfo.config);
             }
             this.log.debug(`ptReal: ${scene.name} → code=${libEntry.sceneCode}`);
-            this.lanClient.setScene(device.lanIp, libEntry.sceneCode, param, libEntry.sceneType, encoding);
+            await this.lanClient.setScene(device.lanIp, libEntry.sceneCode, param, libEntry.sceneType, encoding);
             return;
           }
         }
@@ -1369,7 +1397,7 @@ export class CommandRouter {
           const allPackets = cmdGroups.flat();
           if (allPackets.length > 0) {
             this.log.debug(`ptReal Snapshot: ${device.snapshots[idx - 1].name} → ${allPackets.length} packets`);
-            this.lanClient.sendPtReal(device.lanIp, allPackets);
+            await this.lanClient.sendPtReal(device.lanIp, allPackets);
             return;
           }
         }

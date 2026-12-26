@@ -52,6 +52,8 @@ interface Rig {
   manualApplied: Array<{ mode: boolean; indices?: number[] }>;
   persisted: GoveeDevice[];
   asked: Array<[string, number | undefined]>;
+  /** Devices asked over LAN after a failure. */
+  askedAfterFailure: string[];
   lanMusic: Array<{ ip: string; code: number; sensitivity: number; color?: { r: number; g: number; b: number } }>;
   objects: Map<string, unknown>;
   states: Map<string, ioBroker.StateValue>;
@@ -82,6 +84,7 @@ function makeRig(
   }> = [];
   const syncCalls: number[] = [];
   const asked: Array<[string, number | undefined]> = [];
+  const askedAfterFailure: string[] = [];
   const objects = new Map<string, unknown>();
   const states = new Map<string, ioBroker.StateValue>();
   let sendFailure: () => Error | null = () => null;
@@ -132,6 +135,7 @@ function makeRig(
         persisted.push(device);
       },
       askAfterMusic: (device: GoveeDevice, after?: number) => asked.push([device.deviceId, after]),
+      askAfterFailure: (device: GoveeDevice) => askedAfterFailure.push(device.deviceId),
       syncSegmentCount: (device: GoveeDevice) => device.segmentCount ?? 0,
       generateDiagnostics: (d: GoveeDevice) => ({ adapter: "iobroker.govee-smart", sku: d.sku }),
     } as never,
@@ -174,7 +178,14 @@ function makeRig(
         effect: MusicEffect,
         sensitivity: number,
         color?: { r: number; g: number; b: number },
-      ) => lanMusic.push({ ip, code: effect.code, sensitivity, ...(color ? { color } : {}) }),
+      ) => {
+        const err = sendFailure();
+        if (err) {
+          return Promise.reject(err);
+        }
+        lanMusic.push({ ip, code: effect.code, sensitivity, ...(color ? { color } : {}) });
+        return Promise.resolve();
+      },
     } as never,
     getStateAsync: (id: string) =>
       Promise.resolve(states.has(id) ? ({ val: states.get(id), ack: true } as ioBroker.State) : null),
@@ -208,6 +219,7 @@ function makeRig(
     persisted,
     lanMusic,
     asked,
+    askedAfterFailure,
     objects,
     states,
     syncCalls,
@@ -1129,6 +1141,21 @@ describe("onStateChange — music routing branch", () => {
     expect(await run({})).toEqual([]);
     // no report can name a mode whose code nobody knows, so there is nothing to ask for
     expect(await run({ iotTopic: "GD/strip" }, STRIP_MODES.slice(0, 4))).toEqual([]);
+  });
+
+  it("a music frame that could not be sent stays unconfirmed, and the light is asked once over the way it has", async () => {
+    for (const [extra, account, lan] of [
+      [{ iotTopic: "GD/strip" }, 1, 0],
+      [{}, 0, 1],
+    ] as const) {
+      const rig = makeRig([musicDeviceNamed(STRIP_MODES, extra)]);
+      rig.setSendFailure(() => new Error("send ENETUNREACH"));
+      await write(rig, id("music.music_mode"), 1);
+      expect(rig.acks).toEqual([]);
+      expect(rig.warns.join()).toContain("send ENETUNREACH");
+      expect(rig.asked).toHaveLength(account);
+      expect(rig.askedAfterFailure).toHaveLength(lan);
+    }
   });
 
   it("music_mode write sends the music command, acks, and resets the OTHER mode dropdowns", async () => {

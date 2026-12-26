@@ -399,6 +399,7 @@ export class DeviceManager {
     this.deviceIds = deviceIds;
     this.isUnloading = isUnloading;
     this.commandRouter = new CommandRouter(log, timers, registry);
+    this.commandRouter.isUnloading = isUnloading;
     this.diagnostics = new DiagnosticsCollector(registry);
     // v2.9.1 — funnel command-router routing decisions into the per-device
     // diag ring buffer. Without this, "I clicked but nothing happened" was
@@ -2312,6 +2313,8 @@ export class DeviceManager {
     device.lastLanReplyAt = Date.now();
     device.lastLanSeenAt = Date.now();
     device.lastLanStatusAt = Date.now();
+    // The light's own state is in the tree again — nothing left unconfirmed (GV-13).
+    delete device.unconfirmedSince;
     // `devStatus` always carries colour and Kelvin — it names the colour mode (GV-32).
     const kelvin = modeKelvin(device, this.registry.getQuirks(device.sku), status.color, status.colorTemInKelvin);
     const state: Partial<DeviceState> = {
@@ -2395,6 +2398,15 @@ export class DeviceManager {
    */
   askAfterMusic(device: GoveeDevice, after?: number): void {
     this.commandRouter.scheduleBrokerReadBack(device, after);
+  }
+
+  /**
+   * Ask a light over LAN once after a command that did not go out past the router (the music frame, GV-13).
+   *
+   * @param device The light
+   */
+  askAfterFailure(device: GoveeDevice): void {
+    this.commandRouter.askAfterFailure(device);
   }
 
   /** Callback when device LAN IP changes */

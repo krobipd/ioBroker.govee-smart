@@ -341,6 +341,11 @@ describe("GoveeLanClient — network interface pinning (multi-homed)", () => {
   });
 });
 
+const MUSIC = { subMode: 0x13, code: 0x04, colorLead: [0] } as const;
+
+/** The outcome of a send this test looks at from the hook's side. */
+const notSent = (): void => {};
+
 describe("setColorTemperature — range clamping", () => {
   /** Captures the outgoing command data via the diagnostics send-hook. */
   function makeCapturingClient(): { client: GoveeLanClient; sent: Array<Record<string, unknown>> } {
@@ -354,9 +359,9 @@ describe("setColorTemperature — range clamping", () => {
 
   it("clamps out-of-band kelvin into Govee's published 2000-9000 K range", () => {
     const { client, sent } = makeCapturingClient();
-    client.setColorTemperature("10.0.0.1", 1000);
-    client.setColorTemperature("10.0.0.1", 12000);
-    client.setColorTemperature("10.0.0.1", 4321.6);
+    client.setColorTemperature("10.0.0.1", 1000).catch(notSent);
+    client.setColorTemperature("10.0.0.1", 12000).catch(notSent);
+    client.setColorTemperature("10.0.0.1", 4321.6).catch(notSent);
     // A device fed a value outside its firmware range answers with a dropped
     // packet or an unpredictable colour — clamping keeps the command valid.
     expect(sent.map(d => d.colorTemInKelvin)).toEqual([2000, 9000, 4322]);
@@ -364,8 +369,8 @@ describe("setColorTemperature — range clamping", () => {
 
   it("falls back to the lower bound for a non-numeric value", () => {
     const { client, sent } = makeCapturingClient();
-    client.setColorTemperature("10.0.0.1", NaN);
-    client.setColorTemperature("10.0.0.1", Infinity);
+    client.setColorTemperature("10.0.0.1", NaN).catch(notSent);
+    client.setColorTemperature("10.0.0.1", Infinity).catch(notSent);
     expect(sent.map(d => d.colorTemInKelvin)).toEqual([2000, 2000]);
   });
 });
@@ -410,8 +415,8 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
 
   it("setPower sends the Govee `turn` envelope to port 4003 of the device and reports it to the diag hook", () => {
     const { client, sendSock, hook } = startedClient();
-    client.setPower("10.0.0.5", true);
-    client.setPower("10.0.0.5", false);
+    void client.setPower("10.0.0.5", true);
+    void client.setPower("10.0.0.5", false);
     expect(sendSock.sends.map(d => [d.address, d.port])).toEqual([
       ["10.0.0.5", 4003],
       ["10.0.0.5", 4003],
@@ -434,12 +439,11 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
   // drove), and CLAUDE.md claimed the send path as covered.
   it("the five ptReal senders each put their builder's packet on port 4003 of the device", () => {
     const { client, sendSock, hook } = startedClient();
-    const MUSIC = { subMode: 0x13, code: 0x04, colorLead: [0] } as const;
-    client.setGradient("10.0.0.5", true);
-    client.setDiyScene("10.0.0.5", "");
-    client.setMusicMode("10.0.0.5", MUSIC, 50, { r: 255, g: 0, b: 0 });
-    client.setSegmentColor("10.0.0.5", 255, 0, 0, [0, 1]);
-    client.setSegmentBrightness("10.0.0.5", 50, [0, 1]);
+    void client.setGradient("10.0.0.5", true);
+    void client.setDiyScene("10.0.0.5", "");
+    void client.setMusicMode("10.0.0.5", MUSIC, 50, { r: 255, g: 0, b: 0 });
+    void client.setSegmentColor("10.0.0.5", 255, 0, 0, [0, 1]);
+    void client.setSegmentBrightness("10.0.0.5", 50, [0, 1]);
 
     // every one of them is a ptReal datagram to the device's command port
     expect(sendSock.sends.map(d => [d.address, d.port])).toEqual([
@@ -465,7 +469,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
   it("a ptReal sender reports the failed send to the diag hook instead of swallowing it", () => {
     const { client, sendSock, hook } = startedClient();
     sendSock.sendError = new Error("network unreachable");
-    client.setGradient("10.0.0.5", true);
+    client.setGradient("10.0.0.5", true).catch(notSent);
     expect(hook).toEqual([expect.objectContaining({ ip: "10.0.0.5", cmd: "ptReal", error: "network unreachable" })]);
     client.stop();
   });
@@ -484,7 +488,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
     const sendSock = dgramMock.sockets[0];
     const levels = Array.from({ length: 12 }, (_, i) => i + 1);
     for (const level of levels) {
-      client.setBrightness("10.0.0.7", level);
+      void client.setBrightness("10.0.0.7", level);
     }
     const sent = (): number[] =>
       sendSock.sends
@@ -492,7 +496,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
         .map(d => (decode(d) as { msg: { data: { value: number } } }).msg.data.value);
     expect(sent()).toEqual(levels.slice(0, 10));
     // a second light is not held up by the first one's limit
-    client.setPower("10.0.0.8", true);
+    void client.setPower("10.0.0.8", true);
     expect(sendSock.sends.at(-1)?.address).toBe("10.0.0.8");
     vi.setSystemTime(Date.now() + 1001);
     expect(pending).toHaveLength(1);
@@ -514,7 +518,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
       "0.0.0.0",
     );
     for (let level = 1; level <= 10; level++) {
-      first.setBrightness("10.0.0.7", level);
+      void first.setBrightness("10.0.0.7", level);
     }
     const memory = first.limitMemory();
     first.stop();
@@ -528,7 +532,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
       "0.0.0.0",
     );
     const sendSock = dgramMock.sockets[before];
-    second.setBrightness("10.0.0.7", 11);
+    void second.setBrightness("10.0.0.7", 11);
     expect(sendSock.sends.filter(d => d.address === "10.0.0.7")).toHaveLength(0);
     vi.setSystemTime(Date.now() + 1001);
     pending.at(-1)!();
@@ -556,7 +560,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
     const sendSock = dgramMock.sockets[0];
     const levels = Array.from({ length: 25 }, (_, i) => i + 1);
     for (const level of levels) {
-      client.setBrightness("10.0.0.7", level);
+      void client.setBrightness("10.0.0.7", level);
     }
     const sent = (): number[] =>
       sendSock.sends
@@ -571,7 +575,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
     expect(sent()).toEqual(levels);
     expect(pending, "nothing waits — nothing is armed").toHaveLength(0);
     for (const level of levels.slice(0, 12)) {
-      client.setBrightness("10.0.0.9", level);
+      void client.setBrightness("10.0.0.9", level);
     }
     expect(pending).toHaveLength(1);
     client.stop();
@@ -599,7 +603,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
       return send(...args);
     };
     for (let level = 1; level <= 12; level++) {
-      command.run(`command ${level}`, () => client.setBrightness("10.0.0.7", level));
+      void command.run(`command ${level}`, () => client.setBrightness("10.0.0.7", level));
     }
     vi.setSystemTime(Date.now() + 1001);
     pending.shift()!();
@@ -621,9 +625,9 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
 
   it("setBrightness clamps into 0..100 before it goes on the wire", () => {
     const { client, sendSock } = startedClient();
-    client.setBrightness("10.0.0.5", 150);
-    client.setBrightness("10.0.0.5", -5);
-    client.setBrightness("10.0.0.5", 42.6);
+    void client.setBrightness("10.0.0.5", 150);
+    void client.setBrightness("10.0.0.5", -5);
+    void client.setBrightness("10.0.0.5", 42.6);
     expect(sendSock.sends.map(d => (decode(d) as { msg: { cmd: string; data: { value: number } } }).msg)).toEqual([
       { cmd: "brightness", data: { value: 100 } },
       { cmd: "brightness", data: { value: 0 } },
@@ -634,7 +638,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
 
   it("setColor sends colorwc with the RGB triple and colour temperature 0 (RGB mode)", () => {
     const { client, sendSock } = startedClient();
-    client.setColor("10.0.0.5", 255, 128, 0);
+    void client.setColor("10.0.0.5", 255, 128, 0);
     expect(decode(sendSock.sends[0])).toEqual({
       msg: { cmd: "colorwc", data: { color: { r: 255, g: 128, b: 0 }, colorTemInKelvin: 0 } },
     });
@@ -649,12 +653,12 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
     client.stop();
   });
 
-  it("setScene wraps the scene packets in a ptReal envelope and sends nothing for a non-positive code", () => {
+  it("setScene wraps the scene packets in a ptReal envelope and refuses a non-positive code", async () => {
     const { client, sendSock } = startedClient();
-    client.setScene("10.0.0.5", 0, "");
-    client.setScene("10.0.0.5", -3, "");
+    await expect(client.setScene("10.0.0.5", 0, "")).rejects.toThrow("no code for this scene");
+    await expect(client.setScene("10.0.0.5", -3, "")).rejects.toThrow("no code for this scene");
     expect(sendSock.sends).toHaveLength(0);
-    client.setScene("10.0.0.5", 42, "");
+    await client.setScene("10.0.0.5", 42, "");
     expect(decode(sendSock.sends[0])).toEqual({
       msg: { cmd: "ptReal", data: { command: buildScenePackets(42, "") } },
     });
@@ -673,7 +677,7 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
       "0.0.0.0",
     );
     dgramMock.sockets[0].sendError = new Error("EHOSTUNREACH");
-    client.sendPtReal("10.0.0.9", ["AAAA"]);
+    client.sendPtReal("10.0.0.9", ["AAAA"]).catch(notSent);
     expect(hook[0]).toMatchObject({ ip: "10.0.0.9", cmd: "ptReal", error: "EHOSTUNREACH" });
     // An unreachable lamp is a state, not a line.
     expect(warns).toEqual([]);
@@ -692,15 +696,50 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
     );
     const sock = dgramMock.sockets[0];
     sock.sendError = Object.assign(new Error("send EMSGSIZE 10.0.0.9:4003"), { code: "EMSGSIZE" });
-    client.sendPtReal("10.0.0.9", ["AAAA"]);
-    client.setPower("10.0.0.9", true);
-    client.sendPtReal("10.0.0.9", ["AAAA"]);
+    client.sendPtReal("10.0.0.9", ["AAAA"]).catch(notSent);
+    client.setPower("10.0.0.9", true).catch(notSent);
+    client.sendPtReal("10.0.0.9", ["AAAA"]).catch(notSent);
     expect(warns).toHaveLength(1);
     sock.sendError = null;
-    client.setPower("10.0.0.9", true);
+    void client.setPower("10.0.0.9", true);
     sock.sendError = Object.assign(new Error("send EMSGSIZE 10.0.0.9:4003"), { code: "EMSGSIZE" });
-    client.setPower("10.0.0.9", false);
+    client.setPower("10.0.0.9", false).catch(notSent);
     expect(warns).toHaveLength(2);
+    client.stop();
+  });
+
+  for (const [what, send] of [
+    ["setPower", (c: GoveeLanClient) => c.setPower("10.0.0.5", true)],
+    ["setBrightness", (c: GoveeLanClient) => c.setBrightness("10.0.0.5", 40)],
+    ["setColor", (c: GoveeLanClient) => c.setColor("10.0.0.5", 1, 2, 3)],
+    ["setColorTemperature", (c: GoveeLanClient) => c.setColorTemperature("10.0.0.5", 4000)],
+    ["setScene", (c: GoveeLanClient) => c.setScene("10.0.0.5", 42, "")],
+    ["setDiyScene", (c: GoveeLanClient) => c.setDiyScene("10.0.0.5", "")],
+    ["setGradient", (c: GoveeLanClient) => c.setGradient("10.0.0.5", true)],
+    ["setPartSwitch", (c: GoveeLanClient) => c.setPartSwitch("10.0.0.5", 0, true)],
+    ["setMusicMode", (c: GoveeLanClient) => c.setMusicMode("10.0.0.5", MUSIC, 50)],
+    ["setSegmentColor", (c: GoveeLanClient) => c.setSegmentColor("10.0.0.5", 1, 2, 3, [0])],
+    ["setSegmentBrightness", (c: GoveeLanClient) => c.setSegmentBrightness("10.0.0.5", 50, [0])],
+  ] as const) {
+    it(`${what} hands its caller the outcome of the datagram`, async () => {
+      const { client, sendSock } = startedClient();
+      await expect(send(client)).resolves.toBeUndefined();
+      sendSock.sendError = new Error("send ENETUNREACH");
+      await expect(send(client)).rejects.toThrow("send ENETUNREACH");
+      client.stop();
+      await expect(send(client)).rejects.toThrow("not ready");
+    });
+  }
+
+  it("a status question and the wizard's datagrams that fail leave no unhandled rejection", async () => {
+    const { client, sendSock, hook } = startedClient();
+    sendSock.sendError = new Error("send ENETUNREACH");
+    client.requestStatus("10.0.0.5");
+    client.flashSingleSegment("10.0.0.5", 0);
+    client.restoreAllSegments("10.0.0.5", 3, 255, 0, 0, 60);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(hook.length).toBeGreaterThanOrEqual(3);
+    expect(hook.every(h => h.error === "send ENETUNREACH")).toBe(true);
     client.stop();
   });
 
@@ -708,8 +747,8 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
     const client = new GoveeLanClient(lanLog, lanTimers);
     const hook: SendRecord[] = [];
     client.setSendHook((ip, cmd, payload, bytes, error) => hook.push({ ip, cmd, payload, bytes, error }));
-    client.setPower("10.0.0.5", true);
-    client.sendPtReal("10.0.0.5", ["AAAA"]);
+    client.setPower("10.0.0.5", true).catch(notSent);
+    client.sendPtReal("10.0.0.5", ["AAAA"]).catch(notSent);
     expect(dgramMock.sockets).toHaveLength(0);
     expect(hook.map(h => h.error)).toEqual(["socket not ready", "socket not ready"]);
   });
@@ -896,7 +935,7 @@ describe("GoveeLanClient — discovery loop + socket wiring", () => {
       30_000,
       "0.0.0.0",
     );
-    client.setPower("10.0.0.5", true);
+    void client.setPower("10.0.0.5", true);
     expect(client.getDiagSnapshot().lastCommandSentMs["10.0.0.5"]).toBeGreaterThan(0);
     client.stop();
     expect(cleared).toBe(1);

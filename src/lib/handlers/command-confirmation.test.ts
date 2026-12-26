@@ -118,6 +118,7 @@ async function write(
       sendCapabilityCommand: send,
       transportUsed: () => undefined,
       askAfterMusic: () => {},
+      askAfterFailure: () => {},
     },
     deviceRegistry: new DeviceRegistry({ data: { devices: {} } }),
     stateManager: { devicePrefix: () => "devices.dev" },

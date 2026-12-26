@@ -109,9 +109,18 @@ export async function sendMusicCommand(
           : null;
       const color = colorState?.val && typeof colorState.val === "string" ? hexToRgb(colorState.val) : undefined;
       if (!ownColor || color) {
-        adapter.lanClient.setMusicMode(device.lanIp, effect, sensitivity, color);
-        if (device.iotTopic) {
-          adapter.deviceManager?.askAfterMusic(device);
+        try {
+          await adapter.lanClient.setMusicMode(device.lanIp, effect, sensitivity, color);
+        } catch (e) {
+          // The light is asked once, over the way that reports the mode where there is one (GV-13)
+          if (!device.iotTopic) {
+            adapter.deviceManager?.askAfterFailure(device);
+          }
+          throw e;
+        } finally {
+          if (device.iotTopic) {
+            adapter.deviceManager?.askAfterMusic(device);
+          }
         }
         return { sensitivity: musicSensitivityByte(sensitivity), reportable };
       }

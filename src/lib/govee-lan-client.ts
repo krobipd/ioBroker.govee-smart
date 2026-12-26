@@ -121,7 +121,10 @@ export class GoveeLanClient {
   onUnreadable?: (from: string, raw: string, reason: string) => void;
   /** The LAN limits of api-limits.json: scan targets per host, control datagrams per light (GV-08). */
   private readonly gate: CallGate;
-  /** Datagrams to a light that wait for its control limit, oldest first — delayed, never dropped. */
+  /**
+   * Datagrams to a light that wait for its control limit, oldest first — delayed, and dropped only by {@link stop};
+   * whoever waits for one of those hears nothing any more.
+   */
   private readonly paced = new Map<string, Array<() => void>>();
   /** The timer that releases the waiting datagrams of a light. */
   private readonly pacedTimers = new Map<string, ioBroker.Timeout | undefined>();
@@ -612,16 +615,30 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param cmd Command name (turn, brightness, colorwc, devStatus)
    * @param data Command data
+   * @returns Settles once the datagram is on the wire; rejects when it could not be sent (GV-13)
    */
-  private sendCommand(ip: string, cmd: string, data: Record<string, unknown>): void {
+  private sendCommand(ip: string, cmd: string, data: Record<string, unknown>): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.enqueue(ip, cmd, data, err => (err ? reject(err) : resolve()));
+    });
+  }
+
+  /**
+   * Put a datagram on the wire, or behind the ones that wait for the light's control limit.
+   *
+   * @param ip Device IP address
+   * @param cmd Command name
+   * @param data Command data
+   * @param done Told once whether it could be sent
+   */
+  private enqueue(ip: string, cmd: string, data: Record<string, unknown>, done: (err: Error | null) => void): void {
     if (!this.sendSocket) {
-      this.log.debug(`LAN send dropped (socket not ready): ${cmd} → ${ip}`);
-      this.onSend?.(ip, cmd, data, 0, "socket not ready");
+      this.dropUnsent(ip, cmd, data, done);
       return;
     }
     // The light's control limit (api-limits.json): a datagram over it waits, in order, behind the ones before it. Bound to
     // the context it was asked in — released by a timer another command armed, it still belongs to its own command.
-    const send = AsyncResource.bind((): void => this.transmit(ip, cmd, data));
+    const send = AsyncResource.bind((): void => this.transmit(ip, cmd, data, done));
     const waiting = this.paced.get(ip);
     if (waiting) {
       waiting.push(send);
@@ -671,16 +688,30 @@ export class GoveeLanClient {
   }
 
   /**
+   * A datagram there is no socket for.
+   *
+   * @param ip Device IP address
+   * @param cmd Command name
+   * @param data Command data
+   * @param done Told that it was not sent
+   */
+  private dropUnsent(ip: string, cmd: string, data: Record<string, unknown>, done: (err: Error | null) => void): void {
+    this.log.debug(`LAN send dropped (socket not ready): ${cmd} → ${ip}`);
+    this.onSend?.(ip, cmd, data, 0, "socket not ready");
+    done(new Error("the LAN connection is not ready"));
+  }
+
+  /**
    * Put one control datagram on the wire.
    *
    * @param ip Device IP address
    * @param cmd Command name
    * @param data Command data
+   * @param done Told once whether it could be sent
    */
-  private transmit(ip: string, cmd: string, data: Record<string, unknown>): void {
+  private transmit(ip: string, cmd: string, data: Record<string, unknown>, done: (err: Error | null) => void): void {
     if (!this.sendSocket) {
-      this.log.debug(`LAN send dropped (socket not ready): ${cmd} → ${ip}`);
-      this.onSend?.(ip, cmd, data, 0, "socket not ready");
+      this.dropUnsent(ip, cmd, data, done);
       return;
     }
     const message: LanMessage = {
@@ -706,7 +737,18 @@ export class GoveeLanClient {
         this.lastCommandSentMs.set(ip, Date.now());
         this.onSend?.(ip, cmd, data, buf.length);
       }
+      done(err);
     });
+  }
+
+  /**
+   * A datagram nobody waits for — a status question, a step of the segment wizard. That it failed is in the log and in
+   * the report already.
+   *
+   * @param sent The datagram
+   */
+  private unattended(sent: Promise<void>): void {
+    sent.catch(() => {});
   }
 
   /**
@@ -715,8 +757,8 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param on Power state
    */
-  setPower(ip: string, on: boolean): void {
-    this.sendCommand(ip, "turn", { value: on ? 1 : 0 });
+  setPower(ip: string, on: boolean): Promise<void> {
+    return this.sendCommand(ip, "turn", { value: on ? 1 : 0 });
   }
 
   /**
@@ -725,8 +767,8 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param brightness Brightness 0-100
    */
-  setBrightness(ip: string, brightness: number): void {
-    this.sendCommand(ip, "brightness", {
+  setBrightness(ip: string, brightness: number): Promise<void> {
+    return this.sendCommand(ip, "brightness", {
       value: clampByte0_100(brightness),
     });
   }
@@ -741,8 +783,8 @@ export class GoveeLanClient {
    * @param g Green channel 0-255
    * @param b Blue channel 0-255
    */
-  setColor(ip: string, r: number, g: number, b: number): void {
-    this.sendCommand(ip, "colorwc", {
+  setColor(ip: string, r: number, g: number, b: number): Promise<void> {
+    return this.sendCommand(ip, "colorwc", {
       color: { r: clampByte(r), g: clampByte(g), b: clampByte(b) },
       colorTemInKelvin: 0,
     });
@@ -756,9 +798,9 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param kelvin Color temperature in Kelvin
    */
-  setColorTemperature(ip: string, kelvin: number): void {
+  setColorTemperature(ip: string, kelvin: number): Promise<void> {
     const clamped = lanColorTemperatureK(kelvin);
-    this.sendCommand(ip, "colorwc", {
+    return this.sendCommand(ip, "colorwc", {
       color: { r: 0, g: 0, b: 0 },
       colorTemInKelvin: clamped,
     });
@@ -780,12 +822,12 @@ export class GoveeLanClient {
     scenceParam: string,
     sceneType?: number | null,
     encoding?: SceneEncoding,
-  ): void {
+  ): Promise<void> {
     if (sceneCode <= 0) {
-      return;
+      return Promise.reject(new Error("Govee names no code for this scene"));
     }
     const packets = buildScenePackets(sceneCode, scenceParam, sceneType, encoding);
-    this.sendPtReal(ip, packets);
+    return this.sendPtReal(ip, packets);
   }
 
   /**
@@ -794,8 +836,8 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param base64Packets Array of Base64-encoded 20-byte BLE packets
    */
-  sendPtReal(ip: string, base64Packets: string[]): void {
-    this.sendCommand(ip, "ptReal", { command: base64Packets });
+  sendPtReal(ip: string, base64Packets: string[]): Promise<void> {
+    return this.sendCommand(ip, "ptReal", { command: base64Packets });
   }
 
   /**
@@ -804,8 +846,8 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param on Gradient on/off
    */
-  setGradient(ip: string, on: boolean): void {
-    this.sendPtReal(ip, [buildGradientPacket(on)]);
+  setGradient(ip: string, on: boolean): Promise<void> {
+    return this.sendPtReal(ip, [buildGradientPacket(on)]);
   }
 
   /**
@@ -815,8 +857,8 @@ export class GoveeLanClient {
    * @param part The device's part number (catalogue quirk `partSwitches`)
    * @param on Part on/off
    */
-  setPartSwitch(ip: string, part: number, on: boolean): void {
-    this.sendPtReal(ip, [buildPartSwitchPacket(part, on)]);
+  setPartSwitch(ip: string, part: number, on: boolean): Promise<void> {
+    return this.sendPtReal(ip, [buildPartSwitchPacket(part, on)]);
   }
 
   /**
@@ -826,9 +868,9 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param scenceParam Base64-encoded DIY parameter data (may be empty to activate last DIY)
    */
-  setDiyScene(ip: string, scenceParam: string): void {
+  setDiyScene(ip: string, scenceParam: string): Promise<void> {
     const packets = buildDiyPackets(scenceParam);
-    this.sendPtReal(ip, packets);
+    return this.sendPtReal(ip, packets);
   }
 
   /**
@@ -847,8 +889,8 @@ export class GoveeLanClient {
     effect: MusicEffect,
     sensitivity: number,
     color?: { r: number; g: number; b: number },
-  ): void {
-    this.sendPtReal(ip, [buildMusicModePacket(effect, sensitivity, color)]);
+  ): Promise<void> {
+    return this.sendPtReal(ip, [buildMusicModePacket(effect, sensitivity, color)]);
   }
 
   /**
@@ -861,8 +903,15 @@ export class GoveeLanClient {
    * @param segments Array of 0-based segment indices
    * @param encoding The model's `segmentEncoding` quirk, if any
    */
-  setSegmentColor(ip: string, r: number, g: number, b: number, segments: number[], encoding?: SegmentEncoding): void {
-    this.sendPtReal(ip, [buildSegmentColorPacket(r, g, b, segments, encoding)]);
+  setSegmentColor(
+    ip: string,
+    r: number,
+    g: number,
+    b: number,
+    segments: number[],
+    encoding?: SegmentEncoding,
+  ): Promise<void> {
+    return this.sendPtReal(ip, [buildSegmentColorPacket(r, g, b, segments, encoding)]);
   }
 
   /**
@@ -873,8 +922,8 @@ export class GoveeLanClient {
    * @param segments Array of 0-based segment indices
    * @param encoding The model's `segmentEncoding` quirk, if any
    */
-  setSegmentBrightness(ip: string, brightness: number, segments: number[], encoding?: SegmentEncoding): void {
-    this.sendPtReal(ip, [buildSegmentBrightnessPacket(brightness, segments, encoding)]);
+  setSegmentBrightness(ip: string, brightness: number, segments: number[], encoding?: SegmentEncoding): Promise<void> {
+    return this.sendPtReal(ip, [buildSegmentBrightnessPacket(brightness, segments, encoding)]);
   }
 
   /**
@@ -909,7 +958,7 @@ export class GoveeLanClient {
     // mode it was (Scene/Gradient/Music) and silently ignores the three
     // ptReal packets below. The colorwc command resets to a known static
     // state that accepts segment-level overrides.
-    this.setColor(ip, 0xff, 0xff, 0xff);
+    this.unattended(this.setColor(ip, 0xff, 0xff, 0xff));
     // Small delay so the firmware can apply the mode switch before the
     // next UDP burst — Govee's observed minimum is ~50 ms. The handle is
     // tracked so stop() can cancel it explicitly: ioBroker timers eventually
@@ -923,11 +972,13 @@ export class GoveeLanClient {
       if (this.stopped || !this.sendSocket) {
         return;
       }
-      this.sendPtReal(ip, [
-        buildSegmentBrightnessPacket(0, others, encoding),
-        buildSegmentColorPacket(0xff, 0xff, 0xff, [idx], encoding),
-        buildSegmentBrightnessPacket(100, [idx], encoding),
-      ]);
+      this.unattended(
+        this.sendPtReal(ip, [
+          buildSegmentBrightnessPacket(0, others, encoding),
+          buildSegmentColorPacket(0xff, 0xff, 0xff, [idx], encoding),
+          buildSegmentBrightnessPacket(100, [idx], encoding),
+        ]),
+      );
     }, delayMs);
     if (handle !== undefined) {
       this.pendingFlashTimers.add(handle);
@@ -960,10 +1011,12 @@ export class GoveeLanClient {
       return;
     }
     const all = Array.from({ length: total }, (_, i) => i);
-    this.sendPtReal(ip, [
-      buildSegmentColorPacket(r, g, b, all, encoding),
-      buildSegmentBrightnessPacket(brightness, all, encoding),
-    ]);
+    this.unattended(
+      this.sendPtReal(ip, [
+        buildSegmentColorPacket(r, g, b, all, encoding),
+        buildSegmentBrightnessPacket(brightness, all, encoding),
+      ]),
+    );
   }
 
   /**
@@ -972,7 +1025,7 @@ export class GoveeLanClient {
    * @param ip Device IP address
    */
   requestStatus(ip: string): void {
-    this.sendCommand(ip, "devStatus", {});
+    this.unattended(this.sendCommand(ip, "devStatus", {}));
   }
 
   /** Whether the listen socket is bound — the LAN channel can hear replies. */

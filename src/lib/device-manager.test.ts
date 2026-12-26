@@ -1044,6 +1044,8 @@ describe("DeviceManager", () => {
         setColor: lanTracker.track("setColor"),
         setSegmentColor: lanTracker.track("setSegmentColor"),
         setSegmentBrightness: lanTracker.track("setSegmentBrightness"),
+        // the one question after a refused command (GV-13)
+        requestStatus: () => {},
       } as any);
       const device = createTestDevice();
       (dm as any).devices.set("H6160_aabbccddeeff0011", device);

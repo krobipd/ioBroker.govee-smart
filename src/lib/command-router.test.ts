@@ -195,15 +195,86 @@ describe("CommandRouter", () => {
       expect(clock.pending.map(p => p.cleared)).toEqual([false, false]);
     });
 
-    it("a LAN command that throws schedules no read-back", async () => {
+    /** A scene, a DIY scene and a snapshot the light takes over LAN. */
+    const local = {
+      sceneLibrary: [{ name: "Aurora", sceneCode: 10 }],
+      diyLibrary: [{ name: "MyDiy", diyCode: 3 }],
+      snapshotBleCmds: [{ name: "Snap1", cmds: [["AAAA"]] }],
+    } as Partial<GoveeDevice>;
+    for (const [command, value, method] of [
+      ["power", true, "setPower"],
+      ["brightness", 40, "setBrightness"],
+      ["colorRgb", "#ff0000", "setColor"],
+      ["colorTemperature", 4000, "setColorTemperature"],
+      ["gradientToggle", true, "setGradient"],
+      ["lightScene", 1, "setScene"],
+      ["diyScene", 1, "setDiyScene"],
+      ["snapshot", 1, "sendPtReal"],
+      ["segmentColor:0", "#ff0000", "setSegmentColor"],
+      ["segmentBrightness:0", 40, "setSegmentBrightness"],
+      ["segmentBatch", "0-1:#ff0000", "setSegmentColor"],
+      ["segmentBatch", "0-1::40", "setSegmentBrightness"],
+    ] as const) {
+      it(`${command} (${method}) whose datagram fails is refused and reported, and the light is asked once`, async () => {
+        const lan = makeLanStub();
+        (lan.client as unknown as Record<string, unknown>)[method] = () => Promise.reject(new Error("send failed"));
+        const clock = recordingTimers();
+        const router = new CommandRouter(mockLog, clock.timers, registry);
+        router.setLanClient(lan.client);
+        const results: unknown[] = [];
+        router.onCommandResult = (_device, entry) => results.push(entry);
+        await expect(router.sendCommand(makeDevice(local), command, value)).rejects.toThrow("send failed");
+        expect(results).toEqual([{ stateId: command, value, transport: "LAN", ok: false, error: "send failed" }]);
+        expect(clock.pending).toHaveLength(1);
+        clock.pending[0].cb();
+        expect(lan.calls.at(-1)).toEqual({ method: "requestStatus", args: ["192.168.1.42"] });
+      });
+    }
+
+    it("a command that never got as far as the send, and one the cloud refused, ask the LAN light once too", async () => {
       const lan = makeLanStub();
-      (lan.client as unknown as { setPower: () => void }).setPower = () => {
-        throw new Error("send failed");
-      };
       const clock = recordingTimers();
       const router = new CommandRouter(mockLog, clock.timers, registry);
       router.setLanClient(lan.client);
-      await expect(router.sendCommand(makeDevice(), "power", true)).rejects.toThrow("send failed");
+      await expect(router.sendCommand(makeDevice(), "lightScene", 9)).rejects.toThrow("invalid scene index");
+      expect(clock.pending).toHaveLength(1);
+      router.setCloudClient(makeCloudStub("devices.capabilities.toggle").client);
+      await expect(
+        router.sendCapabilityCommand(makeDevice(), "devices.capabilities.toggle", "x", true),
+      ).rejects.toThrow("stub-throw");
+      expect(clock.pending.map(p => p.cleared)).toEqual([true, false]);
+    });
+
+    it("a refused command is reported also where there is no cloud to carry it", async () => {
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      const results: unknown[] = [];
+      router.onCommandResult = (_device, entry) => results.push(entry);
+      await expect(
+        router.sendCapabilityCommand(makeDevice({ lanIp: undefined }), "devices.capabilities.toggle", "x", true),
+      ).rejects.toThrow("No Cloud connection");
+      expect(results).toEqual([expect.objectContaining({ stateId: "x", ok: false })]);
+    });
+
+    it("a command the stopping adapter cuts off asks for nothing any more", () => {
+      const lan = makeLanStub();
+      const clock = recordingTimers();
+      const router = new CommandRouter(mockLog, clock.timers, registry);
+      router.setLanClient(lan.client);
+      router.isUnloading = () => true;
+      router.askAfterFailure(makeDevice());
+      expect(clock.pending).toHaveLength(0);
+      router.isUnloading = () => false;
+      router.askAfterFailure(makeDevice());
+      expect(clock.pending).toHaveLength(1);
+    });
+
+    it("a device its LAN answers do not speak for is not asked over LAN after a failure", () => {
+      const lan = makeLanStub();
+      const clock = recordingTimers();
+      const router = new CommandRouter(mockLog, clock.timers, registry);
+      router.setLanClient(lan.client);
+      router.askAfterFailure(makeDevice({ type: "devices.types.heater" }));
+      router.askAfterFailure(makeDevice({ lanIp: undefined }));
       expect(clock.pending).toHaveLength(0);
     });
 

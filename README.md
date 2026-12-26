@@ -169,6 +169,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: scenes and snapshots of the H60A6 ceiling light start over the API, because the light ignores them over LAN
 - Fixed: the full water tank of dehumidifiers such as the H7152 has a translated name and an explanation
 - Fixed: after a failed command an appliance is asked for its real state too, also without a Govee account
+- Fixed: a scene, segment or gradient command that could not be sent over LAN is no longer shown as confirmed, and the light is asked for its real state
 
 ### 3.2.1 (2026-10-15) — stable
 
