@@ -10,7 +10,10 @@ vi.mock("@iobroker/adapter-core", () => ({
 }));
 
 import { buildGroupFanoutHost, updateGroupReachability, type GroupFanoutHandlerAdapter } from "./group-fanout-handler";
+import { DeviceIdRegistry } from "../device-id";
+import { DeviceManager } from "../device-manager";
 import { DeviceRegistry } from "../device-registry";
+import { GroupFanoutHandler } from "../group-fanout";
 import type { GoveeDevice } from "../types";
 import { createTestDevice, mockLog } from "../../../test/test-helpers";
 
@@ -164,5 +167,48 @@ describe("buildGroupFanoutHost — passthrough closures", () => {
     (adapter as { stateManager: unknown }).stateManager = null;
     const host = buildGroupFanoutHost(adapter);
     expect(host.devicePrefix(createTestDevice())).toBe("");
+  });
+});
+
+describe("a group whose member switches over the account broker (K18)", () => {
+  it("stays unconfirmed until that member reports", async () => {
+    const published: string[] = [];
+    const member = createTestDevice({
+      sku: "H9K01",
+      deviceId: "AA:BB:CC:DD:EE:FF:00:18",
+      lanIp: undefined,
+      channels: { lan: false, mqtt: true, cloud: true },
+      iotTopic: "GD/0123456789abcdef0123456789abcd18",
+    });
+    const group = makeGroup([{ sku: member.sku, deviceId: member.deviceId }]);
+    const timers = {
+      setInterval: () => undefined,
+      clearInterval: () => undefined,
+      clearTimeout: () => undefined,
+      setTimeout: () => undefined,
+      delay: () => Promise.resolve(),
+    };
+    const dm = new DeviceManager(
+      mockLog,
+      timers,
+      new DeviceRegistry({ data: { devices: { H9K01: { name: "Strip", type: "light", status: "reported" } } } }),
+      new DeviceIdRegistry(),
+    );
+    const devices = (dm as unknown as { devices: Map<string, GoveeDevice> }).devices;
+    devices.set("m", member);
+    devices.set("g", group);
+    dm.setBrokerClient({
+      connected: true,
+      publishCommand: (topic: string, cmd: string) => {
+        published.push(`${topic} ${cmd}`);
+        return true;
+      },
+    });
+    dm.setCloudClient({ controlDevice: () => Promise.resolve() } as never);
+    const { adapter } = makeAdapter([]);
+    (adapter as { deviceManager: unknown }).deviceManager = dm;
+    const handler = new GroupFanoutHandler(buildGroupFanoutHost(adapter));
+    expect(await handler.fanOut(group, "control.power", true)).toBe(false);
+    expect(published).toEqual(["GD/0123456789abcdef0123456789abcd18 turn"]);
   });
 });

@@ -429,6 +429,18 @@ describe("onStateChange — work-mode routing branch", () => {
   });
 });
 
+/**
+ * Gives the heater of `heaterDevice` the range of a device that counts in °F.
+ *
+ * @param dev the heater
+ */
+function fahrenheitRange(dev: GoveeDevice): void {
+  const params = dev.capabilities.find(c => c.instance === "targetTemperature")?.parameters as {
+    fields: Array<{ fieldName: string; range?: { min: number; max: number; precision: number } }>;
+  };
+  params.fields[0].range = { min: 41, max: 95, precision: 1 };
+}
+
 describe("sendTargetTemperatureCommand", () => {
   it("sends a struct with the unit the device's own field declares", async () => {
     const dev = heaterDevice("Celsius");
@@ -438,6 +450,23 @@ describe("sendTargetTemperatureCommand", () => {
       unit: "°C",
     });
     expect(rig.capCommands[0].value).toEqual({ temperature: 22, unit: "Celsius" });
+  });
+
+  it("converts the written value into the unit the device declares, and confirms it in the shown one (GV-11)", async () => {
+    const fahrenheit = heaterDevice("Fahrenheit");
+    fahrenheit.temperatureUnit = "°C";
+    fahrenheitRange(fahrenheit);
+    const rig = makeRig([fahrenheit]);
+    await write(rig, id("control.target_temperature"), 25);
+    expect(rig.capCommands[0].value).toEqual({ temperature: 77, unit: "Fahrenheit" });
+    expect(rig.acks).toEqual([{ id: id("control.target_temperature"), val: 25 }]);
+
+    const celsius = heaterDevice("Celsius");
+    celsius.temperatureUnit = "°F";
+    const other = makeRig([celsius]);
+    await write(other, id("control.target_temperature"), 77);
+    expect(other.capCommands[0].value).toEqual({ temperature: 25, unit: "Celsius" });
+    expect(other.acks).toEqual([{ id: id("control.target_temperature"), val: 77 }]);
   });
 
   it("refuses the write when the device declares no unit — none is invented, nothing goes out (GV-11)", async () => {

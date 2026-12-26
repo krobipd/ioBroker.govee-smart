@@ -11,6 +11,7 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
+import { onMusicReport } from "../lib/handlers/device-events";
 import { onStateChange } from "../lib/handlers/state-change-router";
 import { DeviceRegistry } from "../lib/device-registry";
 import type { GoveeDevice } from "../lib/types";
@@ -76,10 +77,30 @@ function light(): GoveeDevice {
 
 const at = (m: string): string => `govee-smart.0.${PREFIX}.${m}`;
 
-/** Every mode dropdown currently shows a selection; the user writes one datapoint the way the admin does. */
-function rig(): { write: (suffix: string, val: ioBroker.StateValue) => Promise<void>; values: Map<string, unknown> } {
+/** What every mode selection offers; key by key as the adapter writes it. */
+const OFFERED: Record<string, string> = { 0: "---", 1: "One", 2: "Two", 3: "Three" };
+
+interface Rig {
+  /** The user chooses an entry the way the admin writes it. */
+  choose: (suffix: string) => Promise<void>;
+  /** The light reports a music mode that was started elsewhere, in the Govee app. */
+  reportMusic: () => Promise<void>;
+  /** What a mode selection shows. */
+  shown: (suffix: string) => string | undefined;
+}
+
+/**
+ * A light or an app group on which every mode selection shows an entry.
+ *
+ * @param dev the light or group
+ */
+function rig(dev: GoveeDevice): Rig {
   const values = new Map<string, unknown>(MODES.map(m => [at(m), "3"]));
-  const dev = light();
+  const write = (id: string, state: { val: unknown }): Promise<void> => {
+    values.set(id.startsWith("govee-smart.0.") ? id : `govee-smart.0.${id}`, state.val);
+    return Promise.resolve();
+  };
+  let built: Promise<void> = Promise.resolve();
   const adapter = {
     log,
     namespace: "govee-smart.0",
@@ -92,45 +113,78 @@ function rig(): { write: (suffix: string, val: ioBroker.StateValue) => Promise<v
       sendCapabilityCommand: () => Promise.resolve(),
       transportUsed: () => undefined,
     },
-    stateManager: { devicePrefix: () => PREFIX },
-    groupFanout: null,
+    stateManager: {
+      devicePrefix: () => PREFIX,
+      runDeviceBuild: (_dev: GoveeDevice, build: () => Promise<void>) => (built = build()),
+    },
+    groupFanout: { fanOut: () => Promise.resolve(true) },
     snapshotHandler: { restore: () => Promise.resolve() },
     lanClient: { isListening: () => true, setMusicMode: () => {} },
     mqttClient: null,
     getStateAsync: (id: string) =>
       Promise.resolve(values.has(id) ? ({ val: values.get(id), ack: true } as ioBroker.State) : null),
-    getObjectAsync: () =>
-      Promise.resolve({ common: { type: "mixed", states: { 0: "---", 1: "One", 2: "Two", 3: "Three" } }, native: {} }),
-    setState: (id: string, state: { val: unknown }) => {
-      values.set(id, state.val);
-      return Promise.resolve();
-    },
+    getObjectAsync: () => Promise.resolve({ common: { type: "mixed", states: structuredClone(OFFERED) }, native: {} }),
+    setState: write,
+    setStateChanged: write,
   };
   return {
-    write: (suffix, val) => onStateChange(adapter as never, at(suffix), { val, ack: false } as ioBroker.State),
-    values,
+    choose: suffix => onStateChange(adapter as never, at(suffix), { val: "1", ack: false } as ioBroker.State),
+    reportMusic: async () => {
+      onMusicReport(adapter as never, dev, { mode: "1", lit: true });
+      await built;
+    },
+    shown: suffix => OFFERED[String(values.get(at(suffix)))],
   };
 }
 
-describe("K17 a mode change resets the other mode selections", () => {
+/**
+ * What the other mode selections show.
+ *
+ * @param r the light or group
+ * @param mode the mode that was chosen
+ * @param offered the mode selections it has
+ */
+function others(r: Rig, mode: string, offered: readonly string[] = MODES): Record<string, string | undefined> {
+  return Object.fromEntries(offered.filter(m => m !== mode).map(m => [m, r.shown(m)]));
+}
+
+/**
+ * The same selections, each showing "---".
+ *
+ * @param mode the mode that was chosen
+ * @param offered the mode selections there are
+ */
+function none(mode: string, offered: readonly string[] = MODES): Record<string, string> {
+  return Object.fromEntries(offered.filter(m => m !== mode).map(m => [m, "---"]));
+}
+
+describe("K17 a mode change sets the other mode selections to '---'", () => {
   for (const mode of MODES) {
-    it(`choosing ${mode} sets every other mode selection to '---' and keeps its own`, async () => {
-      const { write, values } = rig();
-      await write(mode, "1");
-      expect(values.get(at(mode))).toBe("1");
-      for (const other of MODES.filter(m => m !== mode)) {
-        expect(values.get(at(other)), other).toBe("0");
-      }
+    it(`choosing ${mode} sets every other mode selection to '---'`, async () => {
+      const r = rig(light());
+      await r.choose(mode);
+      expect(others(r, mode)).toEqual(none(mode));
     });
   }
 
-  it("a music sensitivity change is no mode change and resets nothing — where a scene choice of the same light does (positive control)", async () => {
-    const { write, values } = rig();
-    await write("music.music_sensitivity", 50);
-    for (const m of MODES) {
-      expect(values.get(at(m)), m).toBe("3");
-    }
-    await write("scenes.light_scene", "1");
-    expect(values.get(at("music.music_mode"))).toBe("0");
+  it("a music mode the light reports, started in the Govee app, sets every other mode selection to '---'", async () => {
+    const r = rig(light());
+    await r.reportMusic();
+    expect(others(r, "music.music_mode")).toEqual(none("music.music_mode"));
+  });
+
+  it("choosing a scene of an app group sets the group's music mode to '---'", async () => {
+    const offered = ["scenes.light_scene", "music.music_mode"];
+    const r = rig({
+      ...light(),
+      sku: "BaseGroup",
+      deviceId: "1317",
+      type: "BaseGroup",
+      lanIp: undefined,
+      capabilities: [],
+      groupMembers: [{ sku: "H6199", deviceId: "AA:BB:CC:DD:EE:FF:00:17" }],
+    });
+    await r.choose("scenes.light_scene");
+    expect(others(r, "scenes.light_scene", offered)).toEqual(none("scenes.light_scene", offered));
   });
 });

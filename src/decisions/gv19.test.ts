@@ -45,6 +45,18 @@ function device(sku: string, deviceId: string): GoveeDevice {
   };
 }
 
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
+}
+
 describe("GV-19 no state read for app groups", () => {
   it("the start load asks Govee for the state of a cloud light, never for the app group", async () => {
     const asked: string[] = [];
@@ -72,7 +84,8 @@ describe("GV-19 no state read for app groups", () => {
       setStateChanged: () => Promise.resolve(),
     };
     await loadCloudStates(adapter);
-    expect(asked).toEqual(["H6199"]);
+    need(asked.includes("H6199"), "the light beside it was asked");
+    expect(asked).not.toContain("BaseGroup");
   });
 
   it("the reachability refresh of the first cycle asks the cloud light, never the app group", async () => {
@@ -96,7 +109,8 @@ describe("GV-19 no state read for app groups", () => {
     devices.set("H6199_19", device("H6199", "AA:BB:CC:DD:EE:FF:00:19"));
     await dm.refreshExpiringReachability();
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(asked).toEqual(["H6199"]);
+    need(asked.includes("H6199"), "the light beside it was asked");
+    expect(asked).not.toContain("BaseGroup");
   });
 
   it("the status request over the account broker asks the cloud light, never the app group", () => {
@@ -120,6 +134,7 @@ describe("GV-19 no state read for app groups", () => {
     devices.set("BaseGroup_1234567", { ...device("BaseGroup", "1234567"), iotTopic: "GD/group" });
     devices.set("H6199_19", { ...device("H6199", "AA:BB:CC:DD:EE:FF:00:19"), iotTopic: "GD/light" });
     dm.requestStaleStatuses(Date.now());
-    expect(asked).toEqual(["H6199"]);
+    need(asked.includes("H6199"), "the light beside it was asked");
+    expect(asked).not.toContain("BaseGroup");
   });
 });

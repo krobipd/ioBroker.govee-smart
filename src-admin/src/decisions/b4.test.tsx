@@ -91,41 +91,38 @@ describe("B4 login and two-factor code in the connection card", () => {
     expect(types.filter(t => t.toLowerCase() === "sendto")).toEqual([]);
   });
 
-  it("Connect logs in through the card, and Govee's request for a code opens the code field in the card", async () => {
-    const { sent } = renderCard();
-    expect(screen.queryByLabelText(I18n.t("gsw_conn_code_label"))).toBeNull();
-    fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
-    await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toMatchObject({ command: "mqttAuth", data: { action: "test", email: "user@example.com" } });
-    expect(await screen.findByLabelText(I18n.t("gsw_conn_code_label"))).toBeTruthy();
-  });
+  /**
+   * The values that left the card with a message.
+   *
+   * @param message the message
+   */
+  const carried = (message: { data: Record<string, unknown> } | undefined): unknown[] =>
+    Object.values(message?.data ?? {});
 
-  it("the two-factor code typed into the card leaves it with the login, to the adapter's mqttAuth", async () => {
+  it("the login leaves the card with the e-mail and the password", async () => {
     const { sent } = renderCard();
     fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
-    const field = await screen.findByLabelText(I18n.t("gsw_conn_code_label"));
-    fireEvent.change(field, { target: { value: "123456" } });
-    fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
-    await waitFor(() => expect(sent).toHaveLength(2));
-    expect(sent[1]).toMatchObject({
-      command: "mqttAuth",
-      data: { action: "test", email: "user@example.com", code: "123456" },
-    });
-  });
-
-  it("the card follows the adapter live: a pending verification opens the code field without a click", async () => {
-    const { emit, sent } = renderCard();
-    // the mounted card is up and has read the adapter's states
-    await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") });
     await act(() => Promise.resolve());
-    expect(screen.queryByLabelText(I18n.t("gsw_conn_code_label"))).toBeNull();
-    act(() => emit("govee-smart.0.info.verificationPending", true));
-    expect(await screen.findByLabelText(I18n.t("gsw_conn_code_label"))).toBeTruthy();
-    expect(sent).toEqual([]);
+    expect(carried(sent[0])).toEqual(expect.arrayContaining(["user@example.com", "secret"]));
   });
 
-  it("the card shows the live connection of the account broker", async () => {
-    renderCard({ "govee-smart.0.info.mqttConnected": true });
-    await waitFor(() => expect(screen.getByTestId("dot-mqtt").getAttribute("data-on")).toBe("true"));
+  it("the two-factor code Govee asks for is typed into the card and leaves it from there", async () => {
+    const { sent } = renderCard();
+    fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
+    await act(() => Promise.resolve());
+    const field = screen.queryByLabelText(I18n.t("gsw_conn_code_label"));
+    expect(field).not.toBeNull();
+    fireEvent.change(field!, { target: { value: "123456" } });
+    fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
+    await act(() => Promise.resolve());
+    expect(carried(sent[sent.length - 1])).toContain("123456");
+  });
+
+  it("the card shows the state of the connection live: it changes while the card is open", async () => {
+    const { emit } = renderCard({ "govee-smart.0.info.mqttConnected": false });
+    const shown = (): string | null | undefined => screen.queryByTestId("dot-mqtt")?.getAttribute("data-on");
+    await waitFor(() => expect(shown()).toBe("false"));
+    act(() => emit("govee-smart.0.info.mqttConnected", true));
+    await waitFor(() => expect(shown()).toBe("true"));
   });
 });

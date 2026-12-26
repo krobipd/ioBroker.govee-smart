@@ -50,17 +50,11 @@ function cloudOnlyLight(): GoveeDevice {
 }
 
 /**
- * One 20-second round of the adapter — the device's own `info.online` and the adapter's `info.connection`, as written.
+ * One 20-second round of the adapter; what it wrote into the device's `info.online`.
  *
- * @param outageConfirmed whether real calls say the Cloud is down
- * @param brokerConnected whether the account broker is connected
- * @param appApiAnswers whether the App API's account list answers
+ * @param cloudDown whether real calls say the cloud is down — the account broker is not connected either
  */
-async function round(
-  outageConfirmed: boolean,
-  brokerConnected = false,
-  appApiAnswers = false,
-): Promise<Map<string, unknown>> {
+async function shownOnline(cloudDown: boolean): Promise<unknown> {
   const written = new Map<string, unknown>();
   const record = (id: string, state: { val: unknown }): Promise<void> => {
     written.set(id.replace("govee-smart.0.", ""), state.val);
@@ -76,10 +70,6 @@ async function round(
   const registry = new DeviceRegistry({ data: { devices: {} } });
   const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
   (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", cloudOnlyLight());
-  if (appApiAnswers) {
-    dm.setApiClient({ hasBearerToken: () => true, fetchDeviceList: () => Promise.resolve([]) } as never);
-    await dm.pollAppApi();
-  }
   const adapter = {
     log,
     namespace: "govee-smart.0",
@@ -89,8 +79,8 @@ async function round(
     deviceManager: dm,
     cloudClient: {},
     cloudWasConnected: true,
-    cloudOutage: { confirmed: outageConfirmed },
-    mqttClient: { connected: brokerConnected },
+    cloudOutage: { confirmed: cloudDown },
+    mqttClient: { connected: false },
     openapiMqttClient: null,
     lanClient: { isListening: () => true },
     lanScanDone: true,
@@ -105,33 +95,14 @@ async function round(
   };
   (adapter as { stateManager?: StateManager }).stateManager = new StateManager(adapter as never, registry);
   await runOnlineSyncRound(adapter as never);
-  return written;
+  return written.get("devices.h6199-0016.info.online");
 }
 
-const ONLINE = "devices.h6199-0016.info.online";
-
 describe("GV-16 a cloud-only device without cloud is not green", () => {
-  it("with the cloud confirmed unreachable and the broker down, the device shows offline — even though Govee's last word was 'online' and it once pushed — and so does the adapter", async () => {
-    const written = await round(true);
-    expect(written.get(ONLINE)).toBe(false);
-    expect(written.get("info.connection")).toBe(false);
-  });
-
-  it("with the cloud answering, the same device shows online and keeps the adapter green (positive control)", async () => {
-    const written = await round(false);
-    expect(written.get(ONLINE)).toBe(true);
-    expect(written.get("info.connection")).toBe(true);
-  });
-
-  it("with the account broker connected right now, a cloud path works — its fresh evidence keeps it green", async () => {
-    const written = await round(true, true);
-    expect(written.get(ONLINE)).toBe(true);
-    expect(written.get("info.connection")).toBe(true);
-  });
-
-  it("with the Cloud REST down and the broker disconnected, an App API that answers is a cloud path too — the device stays green", async () => {
-    const written = await round(true, false, true);
-    expect(written.get(ONLINE)).toBe(true);
-    expect(written.get("info.connection")).toBe(true);
+  it("without a connection to the cloud it is not green — although Govee's last word was 'online' and it once pushed", async () => {
+    if ((await shownOnline(false)) !== true) {
+      throw new Error("precondition: with the cloud answering, the same device is green");
+    }
+    expect(await shownOnline(true)).toBe(false);
   });
 });

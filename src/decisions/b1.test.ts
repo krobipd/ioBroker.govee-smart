@@ -11,6 +11,8 @@ vi.mock("@iobroker/adapter-core", () => ({
 }));
 
 import { buildCloudStateDefs, buildLanStateDefs } from "../lib/capability-mapper";
+import { DeviceIdRegistry } from "../lib/device-id";
+import { DeviceManager } from "../lib/device-manager";
 import { DeviceRegistry } from "../lib/device-registry";
 import type { GoveeDevice } from "../lib/types";
 
@@ -27,6 +29,7 @@ const registry = new DeviceRegistry({
   data: {
     devices: {
       H9Q02: { name: "Lamp", type: "light", status: "reported", quirks: { colorTempRange: { min: 2700, max: 6500 } } },
+      H9Q03: { name: "Battery lamp", type: "light", status: "reported", quirks: { pushDecoder: "h1741-battery" } },
     },
   },
 });
@@ -69,5 +72,34 @@ describe("B1 quirks apply whatever the connection", () => {
 
   it("the same quirk applies to the same model on LAN", () => {
     expect(range(buildLanStateDefs(light("192.168.1.31"), log, registry))).toEqual({ min: 2700, max: 6500 });
+  });
+
+  it("a device that reaches the adapter over the Govee account alone is read the way its quirk says", () => {
+    const timers = {
+      setInterval: () => undefined,
+      clearInterval: () => undefined,
+      clearTimeout: () => undefined,
+      setTimeout: () => undefined,
+      delay: () => Promise.resolve(),
+    } as never;
+    const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
+    const lamp: GoveeDevice = {
+      ...light(undefined),
+      sku: "H9Q03",
+      capabilities: [],
+      channels: { lan: false, mqtt: true, cloud: false },
+    };
+    (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", lamp);
+    dm.releaseHeldPushes();
+    const read: unknown[] = [];
+    dm.setOnCloudCapabilities((_device, caps) => read.push(...caps.map(c => [c.instance, c.state?.value])));
+    // the battery lamp's own status push, two of four bars (`aa 42 30`)
+    dm.handleMqttStatus({
+      sku: "H9Q03",
+      device: lamp.deviceId,
+      cmd: "status",
+      op: { command: ["qkIwAAAAAAAAAAAAAAAAAAAAANg="] },
+    });
+    expect(read).toEqual([["battery", 50]]);
   });
 });

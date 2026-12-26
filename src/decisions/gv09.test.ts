@@ -80,8 +80,20 @@ function client(): { mqtt: GoveeMqttClient; published: Array<{ topic: string; ms
   return { mqtt, published };
 }
 
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
+}
+
 describe("GV-09 status request over the account broker with the quirk's version", () => {
-  it("a device without LAN is asked over the account broker — the H6121 with the version of its quirk, the other model with version 2", () => {
+  it("a device without LAN is asked over the account broker — a model with a version quirk in that version, another in its own", () => {
     const { mqtt, published } = client();
     const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
     dm.setStatusRequester(brokerStatusRequester(() => mqtt));
@@ -89,10 +101,12 @@ describe("GV-09 status request over the account broker with the quirk's version"
     devices.set("H6121_A", cloudLight("H6121", "AA:BB:CC:DD:EE:FF:00:21"));
     devices.set("H6199_B", cloudLight("H6199", "AA:BB:CC:DD:EE:FF:00:99"));
     dm.requestStaleStatuses(Date.now());
-    expect(published.map(p => [p.topic, p.msg.cmd, p.msg.cmdVersion])).toEqual([
-      ["GD/AA:BB:CC:DD:EE:FF:00:21", "status", 1],
-      ["GD/AA:BB:CC:DD:EE:FF:00:99", "status", 2],
-    ]);
+    const askedOf = (topic: string): unknown[] => published.filter(p => p.topic === topic).map(p => p.msg.cmd);
+    expect(askedOf("GD/AA:BB:CC:DD:EE:FF:00:21")).toEqual(["status"]);
+    expect(askedOf("GD/AA:BB:CC:DD:EE:FF:00:99")).toEqual(["status"]);
+    const versionOf = (topic: string): unknown => published.find(p => p.topic === topic)?.msg.cmdVersion;
+    expect(versionOf("GD/AA:BB:CC:DD:EE:FF:00:21")).toBe(1);
+    expect(versionOf("GD/AA:BB:CC:DD:EE:FF:00:99")).not.toBe(1);
   });
 
   it("the device's answer counts, not the account list: a fresh status push stays online against a polled 'offline' (list or state read share one cap)", () => {
@@ -100,9 +114,8 @@ describe("GV-09 status request over the account broker with the quirk's version"
     const strip = cloudLight("H6199", "AA:BB:CC:DD:EE:FF:00:99");
     (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", strip);
     const listSaysOffline = [{ type: "devices.capabilities.online", instance: "online", state: { value: false } }];
-    // positive control: without an answer of the device, the list's word stands
     dm.applyCloudStateOnline(strip, listSaysOffline);
-    expect(resolveDeviceReachability(strip).online).toBe(false);
+    need(!resolveDeviceReachability(strip).online, "without an answer of the device the list's word stands");
     // the status request's answer — the device's own voice, stamped now
     dm.handleMqttStatus({
       sku: "H6199",

@@ -17,43 +17,47 @@ const log: ioBroker.Logger = {
   level: "info",
 };
 
-interface Recorded {
-  extended: Array<{ id: string; native: Record<string, unknown> }>;
-  deleted: string[];
-}
+const NAMESPACE = "govee-smart.0";
+const DEVICE = `${NAMESPACE}.devices.h6172-0006`;
+const SKU = "H6172";
+const DEVICE_ID = "AA:BB:CC:DD:EE:FF:00:06";
 
-/** The fleet's stand-in, which notes every object the store writes and deletes. */
-class RecordingAdapter extends FakeAdapter {
-  public readonly rec: Recorded = { extended: [], deleted: [] };
-
-  public override extendObject(id: string, obj: { native: Record<string, unknown> }): Promise<{ id: string }> {
-    this.rec.extended.push({ id, native: obj.native });
-    return super.extendObject(id, obj);
-  }
-
-  public override delObjectAsync(id: string, options?: { recursive?: boolean }): Promise<void> {
-    this.rec.deleted.push(id);
-    return super.delObjectAsync(id, options);
-  }
-}
-
-function store(withLegacyRoot: boolean): { store: LocalSnapshotStore; rec: Recorded } {
-  const adapter = new RecordingAdapter({
-    namespace: "govee-smart.0",
-    objects: {
-      "govee-smart.0.devices.h6172-0006": { type: "device", common: { name: "Strip" }, native: {} },
-      ...(withLegacyRoot
-        ? { "govee-smart.0.snapshots": { type: "meta", common: { name: "Snapshots", type: "meta.user" }, native: {} } }
-        : {}),
-    },
+/**
+ * An instance with one device, over the fleet's stand-in.
+ *
+ * @param more further objects it starts with, by full id
+ */
+function instance(more: Record<string, unknown> = {}): FakeAdapter {
+  return new FakeAdapter({
+    namespace: NAMESPACE,
+    objects: { [DEVICE]: { type: "device", common: { name: "Strip" }, native: {} }, ...more },
   });
-  return {
-    store: new LocalSnapshotStore(adapter as unknown as LocalSnapshotStoreAdapter, log, {
-      idFor: () => "h6172-0006",
-    }),
-    rec: adapter.rec,
-  };
 }
+
+/**
+ * One start of the snapshot store over the instance's objects.
+ *
+ * @param adapter the instance
+ */
+async function started(adapter: FakeAdapter): Promise<LocalSnapshotStore> {
+  const store = new LocalSnapshotStore(adapter as unknown as LocalSnapshotStoreAdapter, log, {
+    idFor: () => "h6172-0006",
+  });
+  await store.init();
+  return store;
+}
+
+/**
+ * The instance's objects as text, by full id.
+ *
+ * @param adapter the instance
+ */
+function objectsOf(adapter: FakeAdapter): Map<string, string> {
+  return new Map([...adapter.objects].map(([id, obj]) => [id, JSON.stringify(obj)]));
+}
+
+/** A folder or datapoint of snapshots below the instance root. */
+const AT_ROOT = /^(?:govee-smart\.0\.)?snapshots(?:\.|$)/;
 
 const snapshot: LocalSnapshot = {
   name: "Evening",
@@ -65,28 +69,40 @@ const snapshot: LocalSnapshot = {
 };
 
 describe("GV-06 local snapshots live in the device", () => {
-  it("a saved snapshot is written into the device object's native.localSnapshots — nowhere else", async () => {
-    const { store: s, rec } = store(false);
-    await s.init();
-    await s.saveSnapshot("H6172", "AA:BB:CC:DD:EE:FF:00:06", snapshot);
-    expect(rec.extended).toHaveLength(1);
-    expect(rec.extended[0].id).toBe("devices.h6172-0006");
-    expect(Object.keys(rec.extended[0].native)).toEqual(["localSnapshots"]);
-    expect(JSON.parse(String(rec.extended[0].native.localSnapshots)).snapshots[0].name).toBe("Evening");
+  it("a snapshot keeps the settings of its device — the next start reads them back from there", async () => {
+    const adapter = instance();
+    await (await started(adapter)).saveSnapshot(SKU, DEVICE_ID, snapshot);
+    expect((await started(adapter)).getSnapshots(SKU, DEVICE_ID)).toEqual([snapshot]);
   });
 
-  it("a root folder 'snapshots' left by an older version is removed at start", async () => {
-    const { store: s, rec } = store(true);
-    await s.init();
-    expect(rec.deleted.map(id => id.replace("govee-smart.0.", ""))).toContain("snapshots");
+  it("saving one changes the device alone, no other object and no file", async () => {
+    const adapter = instance({
+      [`${NAMESPACE}.devices.h6199-0099`]: { type: "device", common: { name: "Other" }, native: {} },
+    });
+    const store = await started(adapter);
+    const before = objectsOf(adapter);
+    await store.saveSnapshot(SKU, DEVICE_ID, snapshot);
+    const changed = [...objectsOf(adapter)].filter(([id, text]) => before.get(id) !== text).map(([id]) => id);
+    expect(changed.filter(id => id !== DEVICE && !id.startsWith(`${DEVICE}.`))).toEqual([]);
+    expect([...adapter.files.keys()]).toEqual([]);
   });
 
-  it("the instance objects declare neither a root 'snapshots' nor 'snapshots.store'", () => {
+  it("after a start nothing named 'snapshots' stands below the root — a folder left there included", async () => {
+    const adapter = instance({
+      [`${NAMESPACE}.snapshots`]: { type: "meta", common: { name: "Snapshots", type: "meta.user" }, native: {} },
+    });
+    await started(adapter);
+    expect([...adapter.objects.keys()].filter(id => AT_ROOT.test(id))).toEqual([]);
+  });
+
+  it("the instance objects declare neither", () => {
     const manifest = JSON.parse(fs.readFileSync(path.join(process.cwd(), "io-package.json"), "utf-8")) as {
       instanceObjects?: Array<{ _id: string }>;
     };
     const ids = (manifest.instanceObjects ?? []).map(o => o._id);
-    expect(ids.length).toBeGreaterThan(0);
-    expect(ids.filter(id => id === "snapshots" || id.startsWith("snapshots."))).toEqual([]);
+    if (ids.length === 0) {
+      throw new Error("precondition: the manifest declares instance objects");
+    }
+    expect(ids.filter(id => AT_ROOT.test(id))).toEqual([]);
   });
 });

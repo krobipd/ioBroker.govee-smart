@@ -193,6 +193,11 @@ describe("DeviceRegistry", () => {
       expect(reg.applyColorTempQuirk("H60A1", 2000, 9000)).toEqual({ min: 2200, max: 6500 });
     });
 
+    it("the option `experimental` of earlier versions changes nothing", () => {
+      const reg = new DeviceRegistry({ data: SAMPLE, experimental: false } as never);
+      expect(reg.getQuirks("H6141")).toEqual({ brokenPlatformApi: true });
+    });
+
     it("two instances built from different catalogs keep their own quirks", () => {
       const plain = new DeviceRegistry({ data: { devices: {} } });
       const other = new DeviceRegistry({ data: SAMPLE });

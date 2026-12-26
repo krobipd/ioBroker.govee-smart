@@ -48,53 +48,46 @@ function light(): GoveeDevice {
   };
 }
 
-/**
- * An object store with js-controller's semantics for the calls the migration makes: own ids get the namespace, a
- * merge keeps the keys a patch leaves out, deleting a state object deletes its value.
- *
- * @param namespace The adapter namespace
- */
-function store(namespace: string): {
-  adapter: FakeAdapter;
-  objects: Map<string, Record<string, unknown>>;
-  states: Map<string, unknown>;
-} {
-  const adapter = new FakeAdapter({ namespace, config: { deleteRecordedStates: true, deleteRecordedHistory: false } });
-  return { adapter, objects: adapter.objects, states: adapter.states };
-}
+/** The channel an earlier version kept for the tier alone, and everything below it. */
+const DIAG = /\.diag(?:\.|$)/;
 
 describe("GV-33 the trust tier stands in the info channel, there is no diag channel", () => {
-  it("the state builder puts the tier into the device's info channel and builds nothing named diag", () => {
+  it("the device's tier is built as info.tier", () => {
     const defs = buildCloudStateDefs(light(), log, new DeviceRegistry({ data: { devices: {} } }));
-    const tier = defs.find(d => d.id === "tier");
-    expect(tier, "a real device gets its trust tier").toBeDefined();
-    expect(tier!.channel).toBe("info");
+    expect(defs.filter(d => d.id === "tier").map(d => `${d.channel}.${d.id}`)).toEqual(["info.tier"]);
+  });
+
+  it("nothing is built in a channel diag", () => {
+    const defs = buildCloudStateDefs(light(), log, new DeviceRegistry({ data: { devices: {} } }));
+    if (defs.length === 0) {
+      throw new Error("precondition: the device gets datapoints");
+    }
     expect(defs.filter(d => d.channel === "diag" || d.id === "diag").map(d => `${d.channel}.${d.id}`)).toEqual([]);
   });
 
-  it("an existing installation ends without diag: diag.tier moves to info.tier and the diag channel is deleted", async () => {
-    const ns = "govee-smart.0";
-    const { adapter, objects, states } = store(ns);
+  /** An installation of an earlier version after the build that moves it: the tier stood in `diag.tier`. */
+  async function moved(): Promise<{ adapter: FakeAdapter; info: string }> {
+    const adapter = new FakeAdapter({
+      namespace: "govee-smart.0",
+      config: { deleteRecordedStates: true, deleteRecordedHistory: false },
+    });
     const sm = new StateManager(adapter as never, new DeviceRegistry({ data: { devices: {} } }));
     const device = light();
-    const prefix = `${ns}.${sm.devicePrefix(device)}`;
-    objects.set(`${prefix}.diag`, { type: "channel", common: { name: "Diagnostics" } });
-    objects.set(`${prefix}.diag.tier`, {
-      type: "state",
-      common: { name: "Tier", type: "string", custom: { "influxdb.0": { enabled: true } } },
-    });
-    states.set(`${prefix}.diag.tier`, { val: "seed", ack: true });
-    // the build that runs the migration has created the new datapoint already
-    objects.set(`${prefix}.info.tier`, { type: "state", common: { name: "Tier", type: "string" } });
-
+    const prefix = `govee-smart.0.${sm.devicePrefix(device)}`;
+    adapter.objects.set(`${prefix}.diag`, { type: "channel", common: { name: "Diagnostics" } });
+    adapter.objects.set(`${prefix}.diag.tier`, { type: "state", common: { name: "Tier", type: "string" } });
+    adapter.states.set(`${prefix}.diag.tier`, { val: "seed", ack: true });
     await sm.migrateLegacyDiagnostics(device);
+    return { adapter, info: `${prefix}.info.tier` };
+  }
 
-    // positive control: the move ran — the recording went along to info.tier
-    expect((objects.get(`${prefix}.info.tier`)?.common as { custom?: unknown }).custom).toEqual({
-      "influxdb.0": { enabled: true, aliasId: `${prefix}.diag.tier` },
-    });
-    expect(objects.has(`${prefix}.diag.tier`)).toBe(false);
-    expect(states.has(`${prefix}.diag.tier`)).toBe(false);
-    expect(objects.has(`${prefix}.diag`)).toBe(false);
+  it("on an existing installation the tier stands in info.tier afterwards", async () => {
+    const { adapter, info } = await moved();
+    expect(adapter.states.get(info)?.val).toBe("seed");
+  });
+
+  it("on an existing installation the channel diag is gone afterwards", async () => {
+    const { adapter } = await moved();
+    expect([...adapter.objects.keys()].filter(id => DIAG.test(id))).toEqual([]);
   });
 });

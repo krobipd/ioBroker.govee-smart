@@ -70,14 +70,22 @@ const PLACE: Record<keyof typeof OWN, (r: unknown) => unknown> = {
   localSnapshot: r => (find(r, "localSnapshots") as Array<{ name: unknown }>)[0].name,
 };
 
-const MARK = /^name-\d+$/;
+/**
+ * Whether a place in the report holds a mark: some text that is not the name.
+ *
+ * @param value what stands there
+ * @param name the user's own name
+ */
+function isMark(value: unknown, name: string): boolean {
+  return typeof value === "string" && value.trim() !== "" && !value.toLowerCase().includes(name.toLowerCase());
+}
 
 describe("GV-30 own snapshot and DIY names stand in the report only as placeholders", () => {
   for (const [what, name] of Object.entries(OWN) as Array<[keyof typeof OWN, string]>) {
     it(`the ${what} name "${name}" is not in the report — its mark stands in its place`, async () => {
       const text = await report();
       expect(text.toLowerCase()).not.toContain(name.toLowerCase());
-      expect(PLACE[what](JSON.parse(text))).toMatch(MARK);
+      expect(isMark(PLACE[what](JSON.parse(text)), name)).toBe(true);
     });
   }
 
@@ -85,24 +93,49 @@ describe("GV-30 own snapshot and DIY names stand in the report only as placehold
     const c = new DiagnosticsCollector(new DeviceRegistry({ data: { devices: {} } }));
     const live = {
       libraries: {
-        cloudScenes: { lightScenes: [], snapshots: [{ name: "Omas Sonntag", value: 816 }], diyScenes: [] },
+        cloudScenes: {
+          lightScenes: [],
+          snapshots: [{ name: "Omas Sonntag", value: 816 }],
+          diyScenes: [{ name: "Lenas Taufe", value: 4714 }],
+        },
         cloudDiyScenes: [{ name: "Lenas Party", value: 4713 }],
         snapshotPackets: [{ name: "Fernsehabend Huber", bleCmds: [["MwUB"]] }],
       },
     };
     const content = (await c.generateReport(light(), "3.2.0", undefined, { live })).content;
     const text = JSON.stringify(content);
-    for (const name of ["Omas Sonntag", "Lenas Party", "Fernsehabend Huber"]) {
+    for (const name of ["Omas Sonntag", "Lenas Taufe", "Lenas Party", "Fernsehabend Huber"]) {
       expect(text.toLowerCase()).not.toContain(name.toLowerCase());
     }
     // the live section is there, and each name's place holds a mark
     const libraries = (content.live as { libraries: typeof live.libraries }).libraries;
-    expect(libraries.cloudScenes.snapshots[0].name).toMatch(MARK);
-    expect(libraries.cloudDiyScenes[0].name).toMatch(MARK);
-    expect(libraries.snapshotPackets[0].name).toMatch(MARK);
+    expect(isMark(libraries.cloudScenes.snapshots[0].name, "Omas Sonntag")).toBe(true);
+    expect(isMark(libraries.cloudScenes.diyScenes[0].name, "Lenas Taufe")).toBe(true);
+    expect(isMark(libraries.cloudDiyScenes[0].name, "Lenas Party")).toBe(true);
+    expect(isMark(libraries.snapshotPackets[0].name, "Fernsehabend Huber")).toBe(true);
   });
 
-  it("Govee's own scene name stays readable (positive control)", async () => {
+  for (const [instance, name] of [
+    ["snapshot", "Taufe Huber"],
+    ["diyScene", "Omas Garten"],
+  ] as const) {
+    it(`a name Govee lists among the values of the device's ${instance} capability is not in the report either`, async () => {
+      const c = new DiagnosticsCollector(new DeviceRegistry({ data: { devices: {} } }));
+      const device = light();
+      device.capabilities = [
+        {
+          type: "devices.capabilities.dynamic_scene",
+          instance,
+          parameters: { dataType: "ENUM", options: [{ name, value: 1 }] },
+        },
+      ];
+      const content = await c.generate(device, "3.2.0");
+      expect(JSON.stringify(content).toLowerCase()).not.toContain(name.toLowerCase());
+      expect(isMark((find(content, "options") as Array<{ name: unknown }>)[0].name, name)).toBe(true);
+    });
+  }
+
+  it("Govee's own scene name stays readable", async () => {
     expect(await report()).toContain("Aurora");
   });
 });

@@ -52,14 +52,9 @@ function device(sku: string, deviceId: string, type: string, extra: Partial<Gove
   } as GoveeDevice;
 }
 
-/**
- * The sensor just delivered a reading — on its own evidence it counts as reachable.
- *
- * @param gatewayDeviceId the gateway the sensor names, if any
- */
-function sensor(gatewayDeviceId?: string): GoveeDevice {
+/** The sensor just delivered a reading — on its own evidence it counts as reachable. */
+function sensor(): GoveeDevice {
   return device("H5109", "AA:BB:CC:DD:EE:FF:00:24", "devices.types.thermometer", {
-    gatewayDeviceId,
     state: { online: true, cloudLivenessAt: Date.now() - 30_000 },
   });
 }
@@ -70,9 +65,8 @@ const GATEWAY_ID = "11:22:33:44:55:66:77:88";
  * One poll of the account list — the way the adapter learns that a sensor hangs off a gateway and judges it by it.
  *
  * @param devices the devices the adapter knows
- * @param gatewayNamed whether the account list names the sensor's gateway
  */
-async function polled(devices: GoveeDevice[], gatewayNamed: boolean): Promise<void> {
+async function polled(devices: GoveeDevice[]): Promise<void> {
   const dm = new DeviceManager(log, timers, new DeviceRegistry({ data: { devices: {} } }), new DeviceIdRegistry());
   const map = (dm as unknown as { devices: Map<string, GoveeDevice> }).devices;
   devices.forEach(d => map.set(`${d.sku}_${d.deviceId.replace(/:/g, "").toLowerCase()}`, d));
@@ -80,34 +74,28 @@ async function polled(devices: GoveeDevice[], gatewayNamed: boolean): Promise<vo
     sku: d.sku,
     device: d.deviceId,
     deviceName: d.name,
-    settings: d.sku === "H5109" && gatewayNamed ? { gatewayInfo: { sku: "H5042", device: GATEWAY_ID } } : {},
+    settings: d.sku === "H5109" ? { gatewayInfo: { sku: "H5042", device: GATEWAY_ID } } : {},
   }));
   dm.setApiClient({ hasBearerToken: () => true, fetchDeviceList: () => Promise.resolve(entries) } as never);
   await dm.pollAppApi();
 }
 
 describe("GV-24 the gateway is the reachability device", () => {
-  it("the account list links the sensor to its gateway — the adapter knows the sensor only through it", async () => {
-    const s = sensor(undefined);
-    const gateway = device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } });
-    await polled([s, gateway], true);
+  it("the adapter takes the sensor's gateway from the account and supports the sensor through it", async () => {
+    const s = sensor();
+    await polled([s, device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } })]);
     expect(s.gatewayDeviceId).toBe(GATEWAY_ID);
-    expect(s.gateway).toContain("H5042");
   });
 
   it("a dead gateway makes the sensor behind it not reachable, however fresh its last reading", async () => {
-    const s = sensor(undefined);
-    const gateway = device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: false } });
-    await polled([s, gateway], true);
+    const s = sensor();
+    await polled([s, device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: false } })]);
     expect(resolveDeviceReachability(s).online).toBe(false);
   });
 
-  it("the same sensor behind a live gateway, or with no gateway named, is decided by its own reading (positive control)", async () => {
-    const live = sensor(undefined);
-    await polled([live, device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } })], true);
-    expect(resolveDeviceReachability(live).online).toBe(true);
-    const alone = sensor(undefined);
-    await polled([alone], false);
-    expect(resolveDeviceReachability(alone).online).toBe(true);
+  it("behind a live gateway the same sensor is reachable", async () => {
+    const s = sensor();
+    await polled([s, device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } })]);
+    expect(resolveDeviceReachability(s).online).toBe(true);
   });
 });

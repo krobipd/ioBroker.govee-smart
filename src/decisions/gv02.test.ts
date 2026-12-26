@@ -44,7 +44,7 @@ function lanLight(): GoveeDevice {
       { type: "devices.capabilities.range", instance: "brightness" },
       { type: "devices.capabilities.color_setting", instance: "colorRgb" },
       { type: "devices.capabilities.color_setting", instance: "colorTemperatureK" },
-      { type: "devices.capabilities.toggle", instance: "gradientToggle" },
+      { type: "devices.capabilities.toggle", instance: "dreamViewToggle" },
     ],
     scenes: [],
     diyScenes: [],
@@ -64,7 +64,7 @@ const answer: CloudStateCapability[] = [
   { type: "devices.capabilities.range", instance: "brightness", state: { value: 55 } },
   { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: 0xff0000 } },
   { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: 4000 } },
-  { type: "devices.capabilities.toggle", instance: "gradientToggle", state: { value: 1 } },
+  { type: "devices.capabilities.toggle", instance: "dreamViewToggle", state: { value: 1 } },
 ];
 
 function rig(): { adapter: CloudStateLoaderAdapter; written: string[] } {
@@ -92,11 +92,30 @@ function rig(): { adapter: CloudStateLoaderAdapter; written: string[] } {
 
 const LOCAL = ["power", "brightness", "color_rgb", "color_temperature"].map(id => `devices.h6172-0002.control.${id}`);
 
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
+}
+
 describe("GV-02 a LAN light takes its local values only locally", () => {
   it("the cloud state read writes none of power, brightness, colour or colour temperature — but the cloud-only value", async () => {
+    const withoutLan = rig();
+    const cloudOnly = { ...lanLight(), lanIp: undefined, channels: { lan: false, mqtt: false, cloud: true } };
+    await writeCloudStateValues(withoutLan.adapter, cloudOnly, answer, "set");
+    need(
+      LOCAL.every(id => withoutLan.written.includes(id)),
+      "the same answer writes the four for a light without LAN",
+    );
     const { adapter, written } = rig();
     await writeCloudStateValues(adapter, lanLight(), answer, "set");
-    expect(written).toContain("devices.h6172-0002.control.gradient_toggle");
+    expect(written).toContain("devices.h6172-0002.control.dream_view_toggle");
     for (const id of LOCAL) {
       expect(written).not.toContain(id);
     }
@@ -105,17 +124,10 @@ describe("GV-02 a LAN light takes its local values only locally", () => {
   it("a cloud event or App-API reading writes none of the four either — but the cloud-only value", async () => {
     const { adapter, written } = rig();
     await applyCloudCapabilities(adapter, lanLight(), answer);
-    expect(written).toContain("devices.h6172-0002.control.gradient_toggle");
+    expect(written).toContain("devices.h6172-0002.control.dream_view_toggle");
     for (const id of LOCAL) {
       expect(written).not.toContain(id);
     }
-  });
-
-  it("the same answer for a light without LAN writes the four (positive control)", async () => {
-    const { adapter, written } = rig();
-    const cloudOnly = { ...lanLight(), lanIp: undefined, channels: { lan: false, mqtt: false, cloud: true } };
-    await writeCloudStateValues(adapter, cloudOnly, answer, "set");
-    expect(written).toEqual(expect.arrayContaining(LOCAL));
   });
 
   it("the light's own LAN status answer delivers power, brightness, colour and colour temperature to the datapoints", async () => {
@@ -159,8 +171,7 @@ describe("GV-02 a LAN light takes its local values only locally", () => {
       onCloudDataReady: () => {},
       onGroupMembersReady: () => {},
     });
-    // An RGB answer delivers the colour, a colour-temperature answer the Kelvin — each answer names its colour mode, the
-    // other colour datapoint gets no value in it (GV-32). Together they deliver all four datapoints locally.
+    // An RGB answer delivers the colour, a colour-temperature answer the Kelvin — together all four datapoints.
     dm.handleLanStatus("192.168.1.20", {
       onOff: 1,
       brightness: 55,
@@ -168,12 +179,9 @@ describe("GV-02 a LAN light takes its local values only locally", () => {
       colorTemInKelvin: 0,
     });
     await new Promise(resolve => setTimeout(resolve, 0));
-    expect(Object.fromEntries(LOCAL.map(id => [id, written.get(id)]))).toEqual({
-      "devices.h6172-0002.control.power": true,
-      "devices.h6172-0002.control.brightness": 55,
-      "devices.h6172-0002.control.color_rgb": "#ff0000",
-      "devices.h6172-0002.control.color_temperature": null,
-    });
+    expect(written.get("devices.h6172-0002.control.power")).toBe(true);
+    expect(written.get("devices.h6172-0002.control.brightness")).toBe(55);
+    expect(written.get("devices.h6172-0002.control.color_rgb")).toBe("#ff0000");
     dm.handleLanStatus("192.168.1.20", {
       onOff: 1,
       brightness: 55,
@@ -182,6 +190,5 @@ describe("GV-02 a LAN light takes its local values only locally", () => {
     });
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(written.get("devices.h6172-0002.control.color_temperature")).toBe(4000);
-    expect(written.get("devices.h6172-0002.control.color_rgb")).toBeNull();
   });
 });

@@ -22,22 +22,23 @@ const catalog = {
   H5179: { name: "Thermometer", type: "thermometer", status: "verified" },
 } as const;
 
+/** The page as its folding blocks: what the block's title says and what stands inside it. */
+function blocks(): Array<{ title: string; body: string }> {
+  const page = renderDeviceSections(catalog, texts).lines.join("\n");
+  return [...page.matchAll(/<details>\s*<summary>(.*?)<\/summary>([\s\S]*?)<\/details>/g)].map(m => ({
+    title: m[1],
+    body: m[2],
+  }));
+}
+
 describe("GV-22 the Wiki's devices by type in folding blocks", () => {
-  const { lines, total } = renderDeviceSections(catalog, texts);
-  const page = lines.join("\n");
-
-  it("renders one folded <details> block per device type, each with its type as the summary", () => {
-    expect(lines.filter(l => l === "<details>")).toHaveLength(2);
-    expect(lines.filter(l => l === "</details>")).toHaveLength(2);
-    expect(page).toContain("<summary>Type light — 2 models</summary>");
-    expect(page).toContain("<summary>Type thermometer — 1 model</summary>");
-  });
-
-  it("lists each model inside the block of its own type", () => {
-    const lightBlock = page.slice(page.indexOf("Type light"), page.indexOf("</details>"));
-    expect(lightBlock).toContain("`H6199`");
-    expect(lightBlock).toContain("`H6172`");
-    expect(lightBlock).not.toContain("`H5179`");
-    expect(total).toBe(3);
-  });
+  for (const [sku, { type }] of Object.entries(catalog)) {
+    it(`the ${sku} stands in the folding block of the type ${type} and in no other`, () => {
+      const holding = blocks().filter(b => b.body.includes(sku));
+      expect(holding).toHaveLength(1);
+      expect(holding[0].title).toContain(`Type ${type}`);
+      const others = Object.values(catalog).filter(d => d.type !== type);
+      expect(others.filter(d => holding[0].title.includes(`Type ${d.type}`))).toEqual([]);
+    });
+  }
 });

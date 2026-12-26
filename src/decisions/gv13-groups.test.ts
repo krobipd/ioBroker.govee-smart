@@ -60,7 +60,6 @@ const MUSIC = {
 interface Bench {
   write: (suffix: string, val: ioBroker.StateValue) => Promise<void>;
   acked: Map<string, unknown>;
-  sent: string[];
 }
 
 function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: Record<string, string> } = {}): Bench {
@@ -71,16 +70,12 @@ function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: 
   const devices = [group, ...members];
   const prefixOf = (d: GoveeDevice): string => (d === group ? "groups.basegroup-4567" : `devices.${d.deviceId}`);
   const acked = new Map<string, unknown>();
-  const sent: string[] = [];
   const failing = new Set(opts.failing ?? []);
   const fanout = new GroupFanoutHandler({
     log,
     namespace: "govee-smart.0",
     getDevices: () => devices,
-    sendCommand: d => {
-      sent.push(d.deviceId);
-      return failing.has(d.deviceId) ? Promise.reject(new Error("no answer")) : Promise.resolve();
-    },
+    sendCommand: d => (failing.has(d.deviceId) ? Promise.reject(new Error("no answer")) : Promise.resolve()),
     devicePrefix: prefixOf,
     stateToCommand: s => stateToCommand(s) ?? undefined,
     awaitsReport: () => false,
@@ -90,10 +85,7 @@ function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: 
           ? ({ common: { states: structuredClone(opts.groupMusic ?? {}) } } as unknown as ioBroker.Object)
           : null,
       ),
-    sendMusicCommand: d => {
-      sent.push(d.deviceId);
-      return Promise.resolve(!failing.has(d.deviceId));
-    },
+    sendMusicCommand: d => Promise.resolve(!failing.has(d.deviceId)),
   });
   const adapter = {
     log,
@@ -125,26 +117,30 @@ function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: 
         ack: false,
       } as ioBroker.State),
     acked,
-    sent,
   };
 }
 
-describe("GV-13 a group is confirmed only when every member took the command", () => {
-  it("every member took it — the group datapoint is confirmed (positive control)", async () => {
+const POWER = "groups.basegroup-4567.control.power";
+const MODE = "groups.basegroup-4567.music.music_mode";
+const GROUP_MUSIC = { 0: "---", 1: "Spectrum" };
+const withMusic = (id: string): GoveeDevice => member(id, { capabilities: [MUSIC as never] });
+
+describe("GV-13 a group is confirmed when every member took the command without an error", () => {
+  it("every member took it — the group is confirmed", async () => {
     const b = bench([member("A"), member("B")]);
     await b.write("control.power", true);
-    expect(b.sent).toEqual(["A", "B"]);
-    expect(b.acked.get("groups.basegroup-4567.control.power")).toBe(true);
+    expect(b.acked.get(POWER)).toBe(true);
   });
 
-  it("a member that failed leaves the group unconfirmed", async () => {
-    const b = bench([member("A"), member("B")], { failing: ["B"] });
-    await b.write("control.power", true);
-    expect(b.sent).toEqual(["A", "B"]);
-    expect(b.acked.has("groups.basegroup-4567.control.power")).toBe(false);
-  });
+  for (const failing of ["A", "B"]) {
+    it(`member ${failing} failed — the group stays unconfirmed`, async () => {
+      const b = bench([member("A"), member("B")], { failing: [failing] });
+      await b.write("control.power", true);
+      expect(b.acked.has(POWER)).toBe(false);
+    });
+  }
 
-  it("a LAN member without power (no fresh answer) gets nothing — and the group stays unconfirmed", async () => {
+  it("a member that is not reachable did not get it — the group stays unconfirmed", async () => {
     const unplugged = member("L", {
       lanIp: "192.168.1.40",
       state: { online: false },
@@ -152,36 +148,20 @@ describe("GV-13 a group is confirmed only when every member took the command", (
     });
     const b = bench([member("A"), unplugged]);
     await b.write("control.power", true);
-    expect(b.sent).toEqual(["A"]);
-    expect(b.acked.has("groups.basegroup-4567.control.power")).toBe(false);
+    expect(b.acked.has(POWER)).toBe(false);
   });
 
-  it("a music mode is confirmed when every member WITH music took it — a member without music does not count", async () => {
-    const b = bench([member("M", { capabilities: [MUSIC as never] }), member("P")], {
-      groupMusic: { 0: "---", 1: "Spectrum" },
+  it("a music mode is confirmed when every member with music took it, beside one without music", async () => {
+    const b = bench([withMusic("M"), withMusic("N"), member("P")], { groupMusic: GROUP_MUSIC });
+    await b.write("music.music_mode", "1");
+    expect(b.acked.get(MODE)).toBe("1");
+  });
+
+  for (const failing of ["M", "N"]) {
+    it(`the member ${failing} with music failed — the music mode stays unconfirmed`, async () => {
+      const b = bench([withMusic("M"), withMusic("N")], { failing: [failing], groupMusic: GROUP_MUSIC });
+      await b.write("music.music_mode", "1");
+      expect(b.acked.has(MODE)).toBe(false);
     });
-    await b.write("music.music_mode", "1");
-    expect(b.sent).toContain("M");
-    expect(b.acked.get("groups.basegroup-4567.music.music_mode")).toBe("1");
-  });
-
-  it("a member with music that took nothing leaves the music mode unconfirmed", async () => {
-    const b = bench(
-      [member("M", { capabilities: [MUSIC as never] }), member("N", { capabilities: [MUSIC as never] })],
-      {
-        failing: ["N"],
-        groupMusic: { 0: "---", 1: "Spectrum" },
-      },
-    );
-    await b.write("music.music_mode", "1");
-    expect(b.sent).toEqual(["M", "N"]);
-    expect(b.acked.has("groups.basegroup-4567.music.music_mode")).toBe(false);
-    // the same group whose two music members both took it is confirmed
-    const both = bench(
-      [member("M", { capabilities: [MUSIC as never] }), member("N", { capabilities: [MUSIC as never] })],
-      { groupMusic: { 0: "---", 1: "Spectrum" } },
-    );
-    await both.write("music.music_mode", "1");
-    expect(both.acked.get("groups.basegroup-4567.music.music_mode")).toBe("1");
-  });
+  }
 });

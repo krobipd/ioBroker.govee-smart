@@ -20,7 +20,6 @@ import { DeviceManager } from "../lib/device-manager";
 import { DeviceRegistry } from "../lib/device-registry";
 import { applyCloudCapabilities, writeCloudStateValues } from "../lib/handlers/cloud-state-loader";
 import * as deviceEvents from "../lib/handlers/device-events";
-import { sendTargetTemperatureCommand } from "../lib/handlers/state-change-router";
 import { StateManager } from "../lib/state-manager";
 import type { CloudCapability, CloudStateCapability, GoveeDevice } from "../lib/types";
 
@@ -63,8 +62,6 @@ function target(unit: "Celsius" | "Fahrenheit" | null): CloudCapability {
 interface Shown {
   val: unknown;
   unit: unknown;
-  min?: unknown;
-  max?: unknown;
 }
 
 /** One device in the adapter's own managers, over a database in memory. */
@@ -82,8 +79,6 @@ interface House {
   api(...caps: CloudStateCapability[]): Promise<void>;
   /** An event of Govee's API. */
   event(...caps: CloudStateCapability[]): Promise<void>;
-  /** A command to the target temperature: what went out, and what the datapoint is confirmed with. */
-  command(value: number): Promise<{ sent: unknown[]; ack: unknown }>;
   /** Put a datapoint of an earlier version into the database. */
   store(id: string, unit: string, val: number): void;
   /** A datapoint, or undefined where there is neither an object nor a value. */
@@ -108,7 +103,6 @@ function house(sku: string, capabilities: CloudCapability[], hasAccount = true):
   // The adapter's own catalogue: which decoder reads a model's push stands there.
   const registry = new DeviceRegistry();
   const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
-  const sent: unknown[] = [];
   const adapter = {
     ...timers,
     log,
@@ -227,28 +221,6 @@ function house(sku: string, capabilities: CloudCapability[], hasAccount = true):
       dm.handleOpenApiEvent({ sku, device: DEVICE_ID, capabilities: caps });
       return settled();
     },
-    command: async value => {
-      const router = {
-        log,
-        namespace: NS,
-        deviceRegistry: registry,
-        getStateAsync: () => Promise.resolve(null),
-        deviceManager: {
-          sendCapabilityCommand: (_d: unknown, _t: string, _i: string, struct: unknown) => {
-            sent.push(struct);
-            return Promise.resolve();
-          },
-        },
-      };
-      const result = await sendTargetTemperatureCommand(
-        router as never,
-        device,
-        sm.devicePrefix(device),
-        "control.target_temperature",
-        value,
-      );
-      return { sent, ack: result?.ack };
-    },
     store: (path, unit, val) => {
       objects.set(id(path), { type: "state", common: { type: "number", role: "value.temperature", unit } });
       states.set(id(path), { val });
@@ -256,9 +228,21 @@ function house(sku: string, capabilities: CloudCapability[], hasAccount = true):
     shown: path => {
       const common = objects.get(id(path))?.common;
       const state = states.get(id(path));
-      return common || state ? { val: state?.val, unit: common?.unit, min: common?.min, max: common?.max } : undefined;
+      return common || state ? { val: state?.val, unit: common?.unit } : undefined;
     },
   };
+}
+
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
 }
 
 const SENSOR = "sensor.temperature";
@@ -268,8 +252,8 @@ describe("GV-11 the unit is the one set in the Govee app, and the datapoint name
   it("a thermometer set to °F shows its reading in °F, one set to °C in °C", async () => {
     const fahrenheit = house("H5179", [MEASURED]);
     await fahrenheit.build();
-    await fahrenheit.account({ fahOpen: true }, 2220);
-    expect(fahrenheit.shown(SENSOR)).toMatchObject({ val: 72, unit: "°F" });
+    await fahrenheit.account({ fahOpen: true }, 2500);
+    expect(fahrenheit.shown(SENSOR)).toMatchObject({ val: 77, unit: "°F" });
 
     const celsius = house("H5179", [MEASURED]);
     await celsius.build();
@@ -280,19 +264,19 @@ describe("GV-11 the unit is the one set in the Govee app, and the datapoint name
   it("a dehumidifier names its setting in another field: 1 is °F", async () => {
     const h = house("H7150", [MEASURED]);
     await h.build();
-    await h.account({ thermometerUnit: 1 }, 2220);
-    expect(h.shown(SENSOR)).toMatchObject({ val: 72, unit: "°F" });
+    await h.account({ thermometerUnit: 1 }, 2500);
+    expect(h.shown(SENSOR)).toMatchObject({ val: 77, unit: "°F" });
   });
 
   it("when the setting changes in the app, value and unit change together — also without a new reading", async () => {
     const h = house("H5179", [MEASURED]);
     await h.build();
-    await h.account({ fahOpen: false }, 2220);
-    expect(h.shown(SENSOR)).toMatchObject({ val: 22.2, unit: "°C" });
+    await h.account({ fahOpen: false }, 2500);
+    expect(h.shown(SENSOR)).toMatchObject({ val: 25, unit: "°C" });
     await h.account({ fahOpen: true });
-    expect(h.shown(SENSOR)).toMatchObject({ val: 72, unit: "°F" });
+    expect(h.shown(SENSOR)).toMatchObject({ val: 77, unit: "°F" });
     await h.account({ fahOpen: false });
-    expect(h.shown(SENSOR)).toMatchObject({ val: 22.2, unit: "°C" });
+    expect(h.shown(SENSOR)).toMatchObject({ val: 25, unit: "°C" });
   });
 
   it("a kettle's own report names its setting: 176 °F of water is 80 °C on a kettle set to °C", async () => {
@@ -304,13 +288,13 @@ describe("GV-11 the unit is the one set in the Govee app, and the datapoint name
     expect(h.shown(SENSOR)).toMatchObject({ val: 80, unit: "°C" });
   });
 
-  it("the target temperature follows the same setting, with its limits", async () => {
+  it("the target temperature follows the same setting", async () => {
     const h = house("H7135", [target("Celsius")]);
     await h.build();
     await h.api({ ...target("Celsius"), state: { value: { targetTemperature: 25, unit: "Celsius" } } });
-    expect(h.shown(TARGET)).toEqual({ val: 25, unit: "°C", min: 5, max: 30 });
+    expect(h.shown(TARGET)).toEqual({ val: 25, unit: "°C" });
     await h.account({ fahOpen: true });
-    expect(h.shown(TARGET)).toEqual({ val: 77, unit: "°F", min: 41, max: 86 });
+    expect(h.shown(TARGET)).toEqual({ val: 77, unit: "°F" });
   });
 });
 
@@ -322,10 +306,11 @@ describe("GV-11 a setting that is not known is °C", () => {
     expect(h.shown(SENSOR)).toMatchObject({ val: 20.3, unit: "°C" });
   });
 
-  it("a target temperature Govee declares in °F is shown in °C, its limits converted", async () => {
+  it("a target temperature Govee declares in °F is shown in °C", async () => {
     const h = house("H7135", [target("Fahrenheit")], false);
     await h.build();
-    expect(h.shown(TARGET)).toMatchObject({ unit: "°C", min: 5, max: 35 });
+    await h.api({ ...target("Fahrenheit"), state: { value: { targetTemperature: 77 } } });
+    expect(h.shown(TARGET)).toEqual({ val: 25, unit: "°C" });
   });
 });
 
@@ -333,53 +318,45 @@ describe("GV-11 the measured temperature comes only over the Govee account", () 
   const reading: CloudStateCapability = { ...MEASURED, state: { value: 73.76 } };
   const humidity: CloudStateCapability = { ...HUMIDITY, state: { value: 48 } };
 
-  it("the API's number reaches no datapoint, neither as an answer nor as an event — its humidity does", async () => {
-    for (const hasAccount of [false, true]) {
+  for (const hasAccount of [false, true]) {
+    it(`the API's answer gives none, ${hasAccount ? "with" : "without"} an account`, async () => {
       const h = house("H5179", [MEASURED, HUMIDITY], hasAccount);
       await h.build();
       await h.api(reading, humidity);
-      expect(h.shown(SENSOR)).toBeUndefined();
-      expect(h.shown("sensor.humidity")).toMatchObject({ val: 48, unit: "%" });
-      await h.event(reading, { ...humidity, state: { value: 51 } });
-      expect(h.shown(SENSOR)).toBeUndefined();
-      expect(h.shown("sensor.humidity")).toMatchObject({ val: 51 });
-    }
-  });
+      need(h.shown("sensor.humidity")?.val === 48, "the answer's humidity arrives");
+      expect(h.shown(SENSOR)?.val ?? null).toBeNull();
+    });
 
-  it("without an account the datapoint of an earlier version goes", async () => {
+    it(`an event of the API gives none, ${hasAccount ? "with" : "without"} an account`, async () => {
+      const h = house("H5179", [MEASURED, HUMIDITY], hasAccount);
+      await h.build();
+      await h.event(reading, humidity);
+      need(h.shown("sensor.humidity")?.val === 48, "the event's humidity arrives");
+      expect(h.shown(SENSOR)?.val ?? null).toBeNull();
+    });
+  }
+
+  it("without an account a value an earlier version took from the API does not stay", async () => {
     const h = house("H5140", [MEASURED], false);
     h.store(SENSOR, "°C", 73.76);
     await h.build();
-    expect(h.shown(SENSOR)).toBeUndefined();
+    expect(h.shown(SENSOR)?.val ?? null).toBeNull();
   });
 
-  it("an account that delivers no temperature leaves none standing either", async () => {
+  it("nor does it with an account that delivers no temperature for the device", async () => {
     const h = house("H5220", [MEASURED]);
     h.store(SENSOR, "°C", 77);
     await h.build();
     await h.account({});
-    expect(h.shown(SENSOR)).toBeUndefined();
-
-    const notNamed = house("H5179", [MEASURED]);
-    notNamed.store(SENSOR, "°C", 73.76);
-    await notNamed.build();
-    await notNamed.otherAccount();
-    expect(notNamed.shown(SENSOR)).toBeUndefined();
+    expect(h.shown(SENSOR)?.val ?? null).toBeNull();
   });
 
-  it("a device that reports its temperature itself has the datapoint, empty until its first report", async () => {
-    const fresh = house("H7175", [MEASURED]);
-    await fresh.build();
-    await fresh.account({});
-    expect(fresh.shown(SENSOR)).toMatchObject({ val: null, unit: "°C" });
-
-    const h = house("H7175", [MEASURED]);
+  it("nor with an account whose list does not name the device", async () => {
+    const h = house("H5179", [MEASURED]);
     h.store(SENSOR, "°C", 73.76);
     await h.build();
-    await h.account({});
-    expect(h.shown(SENSOR)).toMatchObject({ val: null });
-    await h.push("aa100144c001000000000000000000000000003e");
-    expect(h.shown(SENSOR)).toMatchObject({ val: 80, unit: "°C" });
+    await h.otherAccount();
+    expect(h.shown(SENSOR)?.val ?? null).toBeNull();
   });
 });
 
@@ -392,24 +369,14 @@ describe("GV-11 a target temperature is read in the unit Govee names for it", ()
     await h.api({ ...target("Celsius"), state: { value: { targetTemperature: 21 } } });
     expect(h.shown(TARGET)).toMatchObject({ val: 21, unit: "°C" });
   });
-
-  it("a command goes out in the declared unit and is confirmed in the shown one", async () => {
-    const h = house("H7135", [target("Fahrenheit")], false);
-    expect(await h.command(25)).toEqual({ sent: [{ temperature: 77, unit: "Fahrenheit" }], ack: 25 });
-
-    const shownInFahrenheit = house("H7135", [target("Celsius")]);
-    await shownInFahrenheit.account({ fahOpen: true });
-    expect(await shownInFahrenheit.command(77)).toEqual({ sent: [{ temperature: 25, unit: "Celsius" }], ack: 77 });
-  });
 });
 
 describe("GV-11 no unit named, no target temperature", () => {
-  it("no datapoint, no value and no command", async () => {
+  it("neither a datapoint nor a value", async () => {
     const h = house("H7135", [target(null)]);
     await h.build();
     expect(h.shown(TARGET)).toBeUndefined();
     await h.api({ ...target(null), state: { value: { targetTemperature: 77 } } });
     expect(h.shown(TARGET)).toBeUndefined();
-    expect(await h.command(25)).toEqual({ sent: [], ack: undefined });
   });
 });

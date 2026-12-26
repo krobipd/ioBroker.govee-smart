@@ -23,14 +23,26 @@ const log: ioBroker.Logger = {
   level: "info",
 };
 
-function light(scenes: { name: string }[]): GoveeDevice {
-  return {
+/** The two scene lists of a light: Govee's scenes and the user's DIY scenes. */
+const LISTS = {
+  light_scene: { instance: "lightScene", field: "scenes" },
+  diy_scene: { instance: "diyScene", field: "diyScenes" },
+} as const;
+
+/**
+ * What the scene datapoint of a light offers and what it shows before anything is chosen.
+ *
+ * @param id the scene datapoint
+ * @param names the scenes the light has
+ */
+function sceneList(id: keyof typeof LISTS, names: string[]): { offered: string[]; shown: string | undefined } {
+  const device: GoveeDevice = {
     sku: "H6199",
     deviceId: "AA:BB:CC:DD:EE:FF:00:03",
     name: "Strip",
     type: "devices.types.light",
-    capabilities: [{ type: "devices.capabilities.dynamic_scene", instance: "lightScene" }],
-    scenes: scenes.map((s, i) => ({ name: s.name, value: { id: i + 1, paramId: i + 1 } })),
+    capabilities: [{ type: "devices.capabilities.dynamic_scene", instance: LISTS[id].instance }],
+    scenes: [],
     diyScenes: [],
     snapshots: [],
     sceneLibrary: [],
@@ -39,20 +51,22 @@ function light(scenes: { name: string }[]): GoveeDevice {
     skuFeatures: null,
     state: { online: true },
     channels: { lan: false, mqtt: false, cloud: true },
+    [LISTS[id].field]: names.map((name, i) => ({ name, value: { id: i + 1, paramId: i + 1 } })),
   };
-}
-
-function sceneStates(device: GoveeDevice): Record<string, string> | undefined {
   const registry = new DeviceRegistry({ data: { devices: {} } });
-  return buildCloudStateDefs(device, log, registry).find(d => d.id === "light_scene")?.states;
+  const def = buildCloudStateDefs(device, log, registry).find(d => d.id === id);
+  const states: Record<string, string> = def?.states ?? {};
+  return { offered: Object.values(states), shown: states[String(def?.def)] };
 }
 
 describe("GV-03 empty scene list", () => {
-  it("offers the scene datapoint with exactly {0: '---'} when the light has no scenes", () => {
-    expect(sceneStates(light([]))).toEqual({ 0: "---" });
-  });
+  for (const id of Object.keys(LISTS) as Array<keyof typeof LISTS>) {
+    it(`${id} is there for a light without scenes and shows '---'`, () => {
+      expect(sceneList(id, [])).toEqual({ offered: ["---"], shown: "---" });
+    });
 
-  it("puts the scenes behind '---' once the light has some (positive control)", () => {
-    expect(sceneStates(light([{ name: "Aurora" }]))).toEqual({ 0: "---", 1: "Aurora" });
-  });
+    it(`${id} offers the scenes the light gets later`, () => {
+      expect(sceneList(id, ["Aurora"]).offered).toContain("Aurora");
+    });
+  }
 });

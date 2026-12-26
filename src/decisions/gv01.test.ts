@@ -55,6 +55,18 @@ function colourTemperatureRange(registry: DeviceRegistry): { min?: number; max?:
   return { min: ct?.min, max: ct?.max };
 }
 
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
+}
+
 describe("GV-01 a catalog quirk adapts a model without code for it", () => {
   it("a colorTempRange entry for an unknown model sets its colour-temperature range", () => {
     const registry = new DeviceRegistry({
@@ -69,12 +81,9 @@ describe("GV-01 a catalog quirk adapts a model without code for it", () => {
         },
       },
     });
+    const generic = colourTemperatureRange(new DeviceRegistry({ data: { devices: {} } }));
+    need(generic.min !== 2700 && generic.max !== 6500, "without the entry the model has another range");
     expect(colourTemperatureRange(registry)).toEqual({ min: 2700, max: 6500 });
-  });
-
-  it("without the catalog entry the same model keeps the generic LAN range (positive control)", () => {
-    const registry = new DeviceRegistry({ data: { devices: {} } });
-    expect(colourTemperatureRange(registry)).not.toEqual({ min: 2700, max: 6500 });
   });
 
   it("a model the code does not know gets its status-push decoder from the catalog entry alone", () => {
@@ -113,15 +122,15 @@ describe("GV-01 a catalog quirk adapts a model without code for it", () => {
         },
       },
     });
+    need(decoded(new DeviceRegistry({ data: { devices: {} } })).length === 0, "without the entry nothing is decoded");
     expect(decoded(catalog)).toEqual([
       { type: "devices.capabilities.property", instance: "battery", state: { value: 50 } },
     ]);
-    // positive control: without the entry the same push decodes nothing
-    expect(decoded(new DeviceRegistry({ data: { devices: {} } }))).toEqual([]);
   });
 
   it("no model id is written into the product code — not as a text, not as a key", () => {
     const found: string[] = [];
+    let read = 0;
     const walk = (dir: string): void => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const full = path.join(dir, entry.name);
@@ -129,7 +138,8 @@ describe("GV-01 a catalog quirk adapts a model without code for it", () => {
           if (entry.name !== "decisions") {
             walk(full);
           }
-        } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+        } else if (/\.tsx?$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name)) {
+          read++;
           fs.readFileSync(full, "utf-8")
             .split("\n")
             .forEach((line, i) => {
@@ -144,10 +154,11 @@ describe("GV-01 a catalog quirk adapts a model without code for it", () => {
         }
       }
     };
-    const src = path.join(process.cwd(), "src");
-    walk(src);
+    for (const src of ["src", "src-admin/src"]) {
+      const before = read;
+      walk(path.join(process.cwd(), src));
+      need(read > before, `code was read below ${src}`);
+    }
     expect(found).toEqual([]);
-    // positive control: the walk read the code that once carried such keys
-    expect(fs.existsSync(path.join(src, "lib", "appliance-frames.ts"))).toBe(true);
   });
 });

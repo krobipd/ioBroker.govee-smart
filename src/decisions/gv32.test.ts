@@ -89,79 +89,135 @@ function push(dm: DeviceManager, device: GoveeDevice, state: Record<string, unkn
   dm.handleMqttStatus({ sku: device.sku, device: device.deviceId, cmd: "status", state });
 }
 
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
+}
+
+/**
+ * What one cloud state answer gives the two colour datapoints.
+ *
+ * @param rgb the value of `colorRgb` as Govee answers it
+ * @param kelvin the value of `colorTemperatureK`
+ */
+function cloudAnswer(rgb: unknown, kelvin: unknown): Record<string, unknown> {
+  const caps: CloudStateCapability[] = [
+    { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: rgb } },
+    { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: kelvin } },
+  ];
+  return Object.fromEntries(withCloudColorMode(caps, []).map(v => [v.stateId, v.value]));
+}
+
+/**
+ * What one account push gives the two colour datapoints — only the ones it says something about.
+ *
+ * @param state the push's state object
+ */
+function pushed(state: Record<string, unknown>): Partial<DeviceState> {
+  const device = cloudLight();
+  const { dm, last } = rig(device);
+  push(dm, device, { ...state, brightness: 98 });
+  need(last()?.brightness === 98, "the push reached the datapoints");
+  return last();
+}
+
+/**
+ * What one LAN status answer gives the two colour datapoints.
+ *
+ * @param color the reported colour
+ * @param color.r red
+ * @param color.g green
+ * @param color.b blue
+ * @param colorTemInKelvin the reported Kelvin
+ */
+function lanAnswer(color: { r: number; g: number; b: number }, colorTemInKelvin: number): Partial<DeviceState> {
+  const { dm, last } = rig({
+    ...cloudLight(),
+    lanIp: "192.168.1.20",
+    channels: { lan: true, mqtt: false, cloud: true },
+  });
+  dm.handleLanStatus("192.168.1.20", { onOff: 1, brightness: 98, color, colorTemInKelvin });
+  need(last()?.brightness === 98, "the answer reached the datapoints");
+  return last();
+}
+
+// The reports are those of issue #57: the white beside the Kelvin is Govee's placeholder, 255/223/184 is the app's
+// 4500 K sent as a colour.
 describe("GV-32 the colour mode Govee reports decides both colour datapoints", () => {
-  it("colour-temperature mode (Kelvin > 0): color_temperature carries the value and color_rgb null", () => {
-    // #57 16:25:52: 255/255/255 with 6667 K — the white beside the Kelvin is Govee's placeholder
-    const device = cloudLight();
-    const { dm, last } = rig(device);
-    push(dm, device, { onOff: 1, color: { r: 255, g: 255, b: 255 }, colorTemInKelvin: 6667 });
-    expect(last()).toMatchObject({ colorTemperature: 6667, colorRgb: null });
-  });
-
-  it("RGB mode (Kelvin 0): color_rgb carries the colour and color_temperature null", () => {
-    // #57 16:25:44: 255/0/0 with Kelvin 0
-    const device = cloudLight();
-    const { dm, last } = rig(device);
-    push(dm, device, { onOff: 1, color: { r: 255, g: 0, b: 0 }, colorTemInKelvin: 0 });
-    expect(last()).toMatchObject({ colorRgb: "#ff0000", colorTemperature: null });
-  });
-
-  it("an RGB report exactly on Govee's colour-temperature table is a colour temperature: both carry their value", () => {
-    // #57 16:26:15: the app's 4500 K sent as 255/223/184 with Kelvin 0
-    const device = cloudLight();
-    const { dm, last } = rig(device);
-    push(dm, device, { color: { r: 255, g: 223, b: 184 }, colorTemInKelvin: 0 });
-    expect(last()).toMatchObject({ colorRgb: "#ffdfb8", colorTemperature: 4500 });
-  });
-
-  it("only a report carrying both fields decides — a report without them leaves both datapoints alone", () => {
-    const device = cloudLight();
-    const { dm, last } = rig(device);
-    // positive control: the push path runs and delivers what the packet carries
-    push(dm, device, { brightness: 98 });
-    expect(last()).toMatchObject({ brightness: 98 });
-    expect(last()).not.toHaveProperty("colorRgb");
-    expect(last()).not.toHaveProperty("colorTemperature");
-    // a colour without the Kelvin field decides no mode: the colour temperature is not cleared
-    push(dm, device, { color: { r: 0, g: 0, b: 255 } });
-    expect(last()).toMatchObject({ colorRgb: "#0000ff" });
-    expect(last()).not.toHaveProperty("colorTemperature");
-  });
-
-  it("the LAN status answer follows the same mode", () => {
-    const device = { ...cloudLight(), lanIp: "192.168.1.20", channels: { lan: true, mqtt: false, cloud: true } };
-    const { dm, last } = rig(device);
-    dm.handleLanStatus("192.168.1.20", {
-      onOff: 1,
-      brightness: 50,
-      color: { r: 0, g: 0, b: 0 },
-      colorTemInKelvin: 2700,
+  it("push, Kelvin > 0: color_temperature carries the value and color_rgb null", () => {
+    expect(pushed({ color: { r: 255, g: 255, b: 255 }, colorTemInKelvin: 6667 })).toMatchObject({
+      colorTemperature: 6667,
+      colorRgb: null,
     });
-    expect(last()).toMatchObject({ colorTemperature: 2700, colorRgb: null });
-    dm.handleLanStatus("192.168.1.20", {
-      onOff: 1,
-      brightness: 50,
-      color: { r: 255, g: 0, b: 0 },
-      colorTemInKelvin: 0,
-    });
-    expect(last()).toMatchObject({ colorRgb: "#ff0000", colorTemperature: null });
   });
 
-  it("the cloud state answer follows the same mode — and Govee's empty value decides nothing", () => {
-    // the fresh cloud state of #57: colorRgb 16768952 (255/223/184), colorTemperatureK 0
-    const caps = (rgb: unknown, kelvin: unknown): CloudStateCapability[] => [
-      { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: rgb } },
-      { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: kelvin } },
-    ];
-    expect(withCloudColorMode(caps(16768952, 0), [])).toEqual([
-      { stateId: "color_rgb", value: "#ffdfb8" },
-      { stateId: "color_temperature", value: 4500 },
-    ]);
-    expect(withCloudColorMode(caps(0xffffff, 3000), [])).toEqual([
-      { stateId: "color_rgb", value: null },
-      { stateId: "color_temperature", value: 3000 },
-    ]);
-    const before = [{ stateId: "color_rgb", value: "#ff0000" }];
-    expect(withCloudColorMode(caps(0xff0000, ""), before)).toEqual(before);
+  it("push, Kelvin 0: color_rgb carries the colour and color_temperature null", () => {
+    expect(pushed({ color: { r: 255, g: 0, b: 0 }, colorTemInKelvin: 0 })).toMatchObject({
+      colorRgb: "#ff0000",
+      colorTemperature: null,
+    });
+  });
+
+  it("push, a colour exactly on Govee's colour-temperature table: both carry their value", () => {
+    expect(pushed({ color: { r: 255, g: 223, b: 184 }, colorTemInKelvin: 0 })).toMatchObject({
+      colorRgb: "#ffdfb8",
+      colorTemperature: 4500,
+    });
+  });
+
+  it("push, a colour one step beside the table is a colour", () => {
+    expect(pushed({ color: { r: 255, g: 223, b: 185 }, colorTemInKelvin: 0 })).toMatchObject({
+      colorRgb: "#ffdfb9",
+      colorTemperature: null,
+    });
+  });
+
+  it("push without either field: silence decides nothing", () => {
+    const report = pushed({});
+    expect(report).not.toHaveProperty("colorRgb");
+    expect(report).not.toHaveProperty("colorTemperature");
+  });
+
+  it("push with a Kelvin and no colour decides no mode: color_rgb is left alone", () => {
+    expect(pushed({ colorTemInKelvin: 4000 })).not.toHaveProperty("colorRgb");
+  });
+
+  it("push with a colour and no Kelvin decides no mode: color_temperature is left alone", () => {
+    expect(pushed({ color: { r: 255, g: 223, b: 184 } })).not.toHaveProperty("colorTemperature");
+  });
+
+  it("LAN answer, Kelvin > 0: color_temperature carries the value and color_rgb null", () => {
+    expect(lanAnswer({ r: 0, g: 0, b: 0 }, 2700)).toMatchObject({ colorTemperature: 2700, colorRgb: null });
+  });
+
+  it("LAN answer, Kelvin 0: color_rgb carries the colour and color_temperature null", () => {
+    expect(lanAnswer({ r: 255, g: 0, b: 0 }, 0)).toMatchObject({ colorRgb: "#ff0000", colorTemperature: null });
+  });
+
+  it("cloud answer, Kelvin > 0: color_temperature carries the value and color_rgb null", () => {
+    expect(cloudAnswer(0xffffff, 3000)).toEqual({ color_rgb: null, color_temperature: 3000 });
+  });
+
+  it("cloud answer, Kelvin 0: color_rgb carries the colour and color_temperature null", () => {
+    expect(cloudAnswer(0xff0000, 0)).toEqual({ color_rgb: "#ff0000", color_temperature: null });
+  });
+
+  it("cloud answer, a colour exactly on the table: both carry their value", () => {
+    expect(cloudAnswer(16768952, 0)).toEqual({ color_rgb: "#ffdfb8", color_temperature: 4500 });
+  });
+
+  it("cloud answer whose Kelvin is empty decides nothing", () => {
+    expect(cloudAnswer(0xff0000, "")).toEqual({});
+  });
+
+  it("cloud answer whose colour is empty decides nothing", () => {
+    expect(cloudAnswer("", 4000)).toEqual({});
   });
 });

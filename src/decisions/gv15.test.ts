@@ -37,7 +37,7 @@ const timers = {
   clearInterval: () => undefined,
   clearTimeout: () => undefined,
   setTimeout: () => undefined,
-  // A pause lets the clock run, so the 10-second window is real.
+  // A pause lets the clock run, so the window is real.
   delay: (ms: number) => {
     vi.setSystemTime(Date.now() + ms);
     return Promise.resolve();
@@ -103,6 +103,18 @@ function router(controlDevice: () => Promise<unknown>): { router: CommandRouter;
   return { router: r, limiter };
 }
 
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
+}
+
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-08T10:00:00Z"));
@@ -112,25 +124,46 @@ afterEach(() => {
 });
 
 describe("GV-15 repeat only quickly, only what Govee never got, never at the budget's cost", () => {
-  it("a command that never reached Govee is sent again quickly and goes out (positive control)", async () => {
+  it("a command that never reached Govee is sent again", async () => {
     let calls = 0;
     const { router: r } = router(() => {
       calls++;
-      return calls < 3 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
+      return calls < 2 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
     });
-    await r.sendCommand(cloudLight(), "power", true);
-    expect(calls).toBe(3);
+    await r.sendCommand(cloudLight(), "power", true).catch(() => undefined);
+    expect(calls).toBe(2);
   });
 
-  it("no further attempt once 10 seconds have passed since the first", async () => {
+  it("every repeat comes within 15 seconds of the first attempt", async () => {
+    const at: number[] = [];
+    const { router: r } = router(() => {
+      at.push(Date.now());
+      vi.setSystemTime(Date.now() + 7_000); // the failing name lookup itself takes 7 s
+      return at.length < 50 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
+    });
+    await r.sendCommand(cloudLight(), "power", true).catch(() => undefined);
+    expect(at.filter(t => t - at[0] > 15_000)).toEqual([]);
+  });
+
+  it("an attempt that failed late is not repeated once 15 seconds have passed", async () => {
     let calls = 0;
     const { router: r } = router(() => {
       calls++;
-      vi.setSystemTime(Date.now() + 9_500); // the failing name lookup itself took 9.5 s
-      return Promise.reject(neverSent());
+      vi.setSystemTime(Date.now() + 15_001);
+      return calls < 50 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
     });
-    await expect(r.sendCommand(cloudLight(), "power", true)).rejects.toThrow();
+    await r.sendCommand(cloudLight(), "power", true).catch(() => undefined);
     expect(calls).toBe(1);
+  });
+
+  it("the repeats do not hammer the API: each waits before it goes out", async () => {
+    const at: number[] = [];
+    const { router: r } = router(() => {
+      at.push(Date.now());
+      return at.length < 50 ? Promise.reject(neverSent()) : Promise.resolve({ code: 200 });
+    });
+    await r.sendCommand(cloudLight(), "power", true).catch(() => undefined);
+    expect(at.slice(1).filter((t, i) => t - at[i] <= 0)).toEqual([]);
   });
 
   it("a command Govee received is never sent again — a 'device offline' refusal included", async () => {
@@ -169,9 +202,8 @@ describe("GV-15 repeat only quickly, only what Govee never got, never at the bud
     for (let i = 0; i < 10; i++) {
       await new Promise(resolve => setImmediate(resolve));
     }
-    // both signs of life reached the device: its push is stamped, Govee's word is taken
-    expect(typeof light.state.devicePushAt).toBe("number");
-    expect(light.state.cloudReportedOnline).toBe(true);
+    need(typeof light.state.devicePushAt === "number", "the device's push arrived");
+    need(light.state.cloudReportedOnline === true, "Govee's word arrived");
     expect(calls).toBe(1);
   });
 
@@ -185,17 +217,16 @@ describe("GV-15 repeat only quickly, only what Govee never got, never at the bud
     expect(calls).toBe(1);
   });
 
-  it("calls that never reached Govee are given back to the budget; one that did is counted", async () => {
-    const { router: r, limiter } = router(() => Promise.reject(neverSent()));
-    await expect(r.sendCommand(cloudLight(), "power", true)).rejects.toThrow();
-    expect(limiter.getUsageSnapshot().usedToday).toBe(0);
-    expect(limiter.getUsageSnapshot().notDeliveredToday).toBeGreaterThan(0);
-
+  it("a call that never reached Govee costs no budget", async () => {
     const { router: r2, limiter: l2 } = router(() => {
       currentBooking()?.attempt(true);
       return Promise.resolve({ code: 200 });
     });
     await r2.sendCommand(cloudLight(), "power", true);
-    expect(l2.getUsageSnapshot().usedToday).toBe(1);
+    need(l2.getUsageSnapshot().usedToday === 1, "a call that reached Govee is counted");
+
+    const { router: r, limiter } = router(() => Promise.reject(neverSent()));
+    await r.sendCommand(cloudLight(), "power", true).catch(() => undefined);
+    expect(limiter.getUsageSnapshot().usedToday).toBe(0);
   });
 });

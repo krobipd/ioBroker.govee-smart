@@ -470,6 +470,42 @@ describe("temperature_setting unit", () => {
     expect(mapCapabilities(caps).find(s => s.id === "target_temperature")!.unit).toBe("°C");
   });
 
+  it("converts the limits a device declares in °F into the unit the datapoint shows (GV-11)", () => {
+    const caps: CloudCapability[] = [
+      {
+        type: "devices.capabilities.temperature_setting",
+        instance: "targetTemperature",
+        parameters: {
+          dataType: "STRUCT",
+          fields: [
+            {
+              fieldName: "temperature",
+              dataType: "INTEGER",
+              range: { min: 41, max: 95, precision: 1 },
+              required: true,
+            },
+            {
+              fieldName: "unit",
+              defaultValue: "Fahrenheit",
+              dataType: "ENUM",
+              options: [
+                { name: "Celsius", value: "Celsius" },
+                { name: "Fahrenheit", value: "Fahrenheit" },
+              ],
+              required: true,
+            },
+          ],
+        },
+      },
+    ];
+    const shown = (temperatureUnit: "°C" | "°F"): unknown =>
+      buildCloudStateDefsRaw(createTestDevice({ capabilities: caps, temperatureUnit }), mockLog, registry).find(
+        s => s.id === "target_temperature",
+      );
+    expect(shown("°C")).toMatchObject({ unit: "°C", min: 5, max: 35 });
+    expect(shown("°F")).toMatchObject({ unit: "°F", min: 41, max: 95 });
+  });
+
   it("gives no target temperature when the device declares no unit — none is invented (GV-11, C11)", () => {
     const caps: CloudCapability[] = [
       {
