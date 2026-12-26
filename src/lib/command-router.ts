@@ -1267,7 +1267,10 @@ export class CommandRouter {
       ip,
       this.timers.setTimeout(() => {
         this.lanReadBack.delete(ip);
-        this.lanClient?.requestStatus(ip);
+        // Its address of now — a device whose gateway became known meanwhile has none any more (GV-24)
+        if (device.lanIp) {
+          this.lanClient?.requestStatus(device.lanIp);
+        }
       }, LAN_STATUS_AFTER_COMMAND_MS),
     );
   }

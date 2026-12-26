@@ -1076,6 +1076,14 @@ describe("DiagnosticsCollector", () => {
       expect(dev.accountMissCount).toBe(2);
     });
 
+    it("a device behind a gateway is named as such, and its missing topic is no gap (GV-24)", async () => {
+      const c = new DiagnosticsCollector(registry);
+      const report = async (extra: Partial<GoveeDevice>): Promise<Record<string, unknown>> =>
+        (await c.generate(makeDevice(extra), "3.3.0")).device as Record<string, unknown>;
+      expect(await report({ gatewayDeviceId: "GW:01" })).toMatchObject({ behindGateway: true, brokerTopicKnown: null });
+      expect(await report({})).toMatchObject({ behindGateway: false, brokerTopicKnown: false });
+    });
+
     it("says so when no topic is known and nothing was ever asked", async () => {
       const c = new DiagnosticsCollector(registry);
       const dev = (await c.generate(makeDevice(), "2.39.1")).device as Record<string, unknown>;

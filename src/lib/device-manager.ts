@@ -4,7 +4,9 @@ import { DiagnosticsCollector } from "./diagnostics";
 import { GOVEE_DEVICE_TYPE, isAppGroup, isPseudoGroupSku, APP_GROUP_SKU } from "./govee-constants";
 import { LogOnce } from "./log-once";
 import {
+  behindGateway,
   deviceKey as deviceKeyHelper,
+  dropOwnAddresses,
   effectiveSegmentCount,
   isOneSurface,
   findDeviceBySkuAndId as findDeviceBySkuAndIdHelper,
@@ -1702,13 +1704,16 @@ export class DeviceManager {
    * match, which would otherwise bind its reply to another light of its model.
    *
    * @param lanDevice Discovered LAN device
-   * @returns false for a deleted light — the caller asks it nothing
+   * @returns false for a deleted light and for a device behind a gateway (GV-24) — the caller asks it nothing
    */
   handleLanDiscovery(lanDevice: LanDevice): boolean {
     if (this.isExcluded(lanDevice.sku, lanDevice.device)) {
       return false;
     }
     const matched = this.findDeviceForLanDiscovery(lanDevice);
+    if (matched && behindGateway(matched)) {
+      return false;
+    }
     if (matched) {
       this.applyLanDiscoveryToExisting(matched, lanDevice);
     } else {
@@ -1731,7 +1736,9 @@ export class DeviceManager {
         return dev;
       }
     }
-    const skuMatches = Array.from(this.devices.values()).filter(dev => dev.sku === lanDevice.sku && !dev.lanIp);
+    const skuMatches = Array.from(this.devices.values()).filter(
+      dev => dev.sku === lanDevice.sku && !dev.lanIp && !behindGateway(dev),
+    );
     return skuMatches.length === 1 ? skuMatches[0] : undefined;
   }
 
@@ -2580,20 +2587,14 @@ export class DeviceManager {
       if (!device) {
         continue;
       }
+      if (entry.versionHard) {
+        device.accountHardware = entry.versionHard;
+      }
       // Gateway-connected sensor (e.g. H5109 behind an H5042): capture which
       // gateway it hangs off. Set-only-when-present — NEVER cleared on a poll
       // that omits gatewayInfo, so a flaky/partial response can't churn the
       // object tree. Independent of the reading caps below, so it happens even
       // on a poll that carried no fresh temperature.
-      // The broker topic — the address of a status request (2.39.0). Set only
-      // when present; a partial answer never clears it.
-      const topic = entry.settings?.topic;
-      if (typeof topic === "string" && topic) {
-        device.iotTopic = topic;
-      }
-      if (entry.versionHard) {
-        device.accountHardware = entry.versionHard;
-      }
       const gw = formatGatewayLabel(entry.settings?.gatewayInfo);
       if (gw && device.gateway !== gw) {
         device.gateway = gw;
@@ -2605,6 +2606,16 @@ export class DeviceManager {
       const gwId = entry.settings?.gatewayInfo?.device;
       if (typeof gwId === "string" && gwId && device.gatewayDeviceId !== gwId) {
         device.gatewayDeviceId = gwId;
+      }
+      // The broker topic — the address of a status request (2.39.0). Set only
+      // when present; a partial answer never clears it. A device behind a
+      // gateway gets none, although some lists name one, and loses a LAN
+      // address learned before its gateway was known (GV-24).
+      const topic = entry.settings?.topic;
+      if (behindGateway(device)) {
+        dropOwnAddresses(device);
+      } else if (typeof topic === "string" && topic) {
+        device.iotTopic = topic;
       }
       const hasHumidityCap = device.capabilities.some(c => c.instance === "sensorHumidity");
       const caps = buildCapabilitiesFromAppEntryHelper(entry, Date.now(), hasHumidityCap);

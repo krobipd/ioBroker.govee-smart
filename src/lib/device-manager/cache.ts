@@ -2,7 +2,7 @@ import { GOVEE_DEVICE_TYPE } from "../govee-constants";
 import type { CachedDeviceData, SkuCache } from "../sku-cache";
 import { temperatureUnitOf } from "../temperature";
 import { deviceLabel, type GoveeDevice, type SnapshotPackets } from "../types";
-import { plausibleSegmentCount, plausibleSegmentIndices } from "./lookups";
+import { behindGateway, dropOwnAddresses, plausibleSegmentCount, plausibleSegmentIndices } from "./lookups";
 
 /**
  * Adapter surface required by the cache helpers — DeviceManager exposes
@@ -121,7 +121,7 @@ function withoutRuntimeFields<T extends object>(obj: T): Omit<T, RuntimeOnlyKey>
  */
 export function cachedToGoveeDevice(cached: CachedDeviceData): GoveeDevice {
   const { cachedAt: _cachedAt, ...rest } = withoutRuntimeFields(cached as CachedDeviceData & Partial<GoveeDevice>);
-  return {
+  const device: GoveeDevice = {
     ...(rest as Omit<GoveeDevice, RuntimeOnlyKey>),
     // Host-local, editable file: a corrupt count or index list must not become
     // the device's segment map (same gate as the Cloud/MQTT/wizard sources).
@@ -146,6 +146,10 @@ export function cachedToGoveeDevice(cached: CachedDeviceData): GoveeDevice {
     // the device (resolveTransport answered skip/no-channel).
     channels: { lan: false, mqtt: false, cloud: rest.capabilities.length > 0 },
   };
+  if (behindGateway(device)) {
+    dropOwnAddresses(device);
+  }
+  return device;
 }
 
 /**
@@ -184,6 +188,10 @@ export function mergeCachedIntoLive(live: GoveeDevice, cached: CachedDeviceData)
     lastSeenOnNetwork: newer(live.lastSeenOnNetwork, restored.lastSeenOnNetwork),
     lastLanSeenAt: newer(live.lastLanSeenAt, restored.lastLanSeenAt),
   });
+  // The cache may know a gateway the session has not heard of yet (GV-24)
+  if (behindGateway(live)) {
+    dropOwnAddresses(live);
+  }
 }
 
 /**

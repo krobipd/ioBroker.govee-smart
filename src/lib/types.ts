@@ -440,7 +440,7 @@ export interface GoveeDevice {
   /**
    * The device's publish topic on the account broker (`settings.topic` of the
    * account list, `GD/…`) — the address of a status request. Memory only:
-   * never cached, never in the report.
+   * never cached, never in the report. A device behind a gateway has none (GV-24).
    */
   iotTopic?: string;
   /**

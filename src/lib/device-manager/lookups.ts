@@ -448,6 +448,30 @@ export function isLanDriven(device: GoveeDevice, now: number = Date.now()): bool
   return typeof device.lastLanSeenAt === "number" && now - device.lastLanSeenAt < LAN_CAPABLE_MEMORY_MS;
 }
 
+/**
+ * Whether a device hangs off a Govee gateway — then the gateway alone supports it, and the adapter never addresses the
+ * device itself (GV-24).
+ *
+ * @param device The device
+ */
+export function behindGateway(device: GoveeDevice): boolean {
+  return Boolean(device.gateway) || Boolean(device.gatewayDeviceId);
+}
+
+/**
+ * Take the device its own addresses, the one on the LAN and the one on the account broker. Every way to a device starts
+ * from one of the two, so nothing is sent to it any more.
+ *
+ * @param device A device behind a gateway
+ */
+export function dropOwnAddresses(device: GoveeDevice): void {
+  delete device.lanIp;
+  delete device.lastLanReplyAt;
+  delete device.lastLanSeenAt;
+  delete device.iotTopic;
+  device.channels.lan = false;
+}
+
 /** Number of addressable segment slots (SEGMENT_HARD_MAX + 1 = 56). */
 export const SEGMENT_COUNT_MAX = SEGMENT_HARD_MAX + 1;
 

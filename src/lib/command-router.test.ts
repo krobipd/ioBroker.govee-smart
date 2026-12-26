@@ -255,6 +255,22 @@ describe("CommandRouter", () => {
       expect(results).toEqual([expect.objectContaining({ stateId: "x", ok: false })]);
     });
 
+    it("the question goes to the address of now — a device that lost its own meanwhile is not asked (GV-24)", () => {
+      const lan = makeLanStub();
+      const clock = recordingTimers();
+      const router = new CommandRouter(mockLog, clock.timers, registry);
+      router.setLanClient(lan.client);
+      const moved = makeDevice();
+      router.askAfterFailure(moved);
+      moved.lanIp = "192.168.1.43";
+      clock.pending[0].cb();
+      expect(lan.calls).toEqual([{ method: "requestStatus", args: ["192.168.1.43"] }]);
+      router.askAfterFailure(moved);
+      delete moved.lanIp;
+      clock.pending[1].cb();
+      expect(lan.calls).toHaveLength(1);
+    });
+
     it("a command the stopping adapter cuts off asks for nothing any more", () => {
       const lan = makeLanStub();
       const clock = recordingTimers();

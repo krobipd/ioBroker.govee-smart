@@ -6,7 +6,7 @@ import type { FrozenBuffers, LogMentions } from "../diagnostics";
 import type { ReportBody, ReportSource, ReportSourceDevice } from "../diagnostics/report-jobs";
 import type { GoveeCloudClient } from "../govee-cloud-client";
 import { isAppGroup } from "../govee-constants";
-import { resolveDeviceReachability } from "../device-manager/lookups";
+import { behindGateway, resolveDeviceReachability } from "../device-manager/lookups";
 import { applianceBudget, limiterDeviceKey, type RateLimiter } from "../rate-limiter";
 import type { StateManager } from "../state-manager";
 import { REPORT_STATUS_WAIT_MS } from "../timing-constants";
@@ -164,7 +164,7 @@ export function makeReportSource(adapter: DiagnosticsReportAdapter): ReportSourc
 async function askBroker(dm: DeviceManager, device: GoveeDevice): Promise<Record<string, unknown>> {
   // Keys, not sentences: what a reason means stands in the adapter's CLAUDE.md, not in every report.
   if (!device.iotTopic) {
-    return { sent: false, reason: "noTopic" };
+    return { sent: false, reason: behindGateway(device) ? "behindGateway" : "noTopic" };
   }
   const result = await dm.askStatus(device, REPORT_STATUS_WAIT_MS);
   return { ...result, waitedMs: REPORT_STATUS_WAIT_MS, ...(!result.sent ? { reason: "brokerDown" } : {}) };

@@ -202,6 +202,13 @@ describe("the govee report source behind the fleet's report jobs", () => {
     };
     expect(a.live.error).toContain('"reason":"noTopic"');
 
+    const sensor = { ...noTopic, gatewayDeviceId: "GW:01" };
+    const behind = rig([sensor], { cloudFails: true });
+    const g = JSON.parse((await fetch(new ReportJobs(makeReportSource(behind.adapter)), "h6199-b24d")).content) as {
+      live: { error: string };
+    };
+    expect(g.live.error).toContain('"reason":"behindGateway"');
+
     const down = rig([connected()], { cloudState: [{ instance: "powerSwitch" }] });
     (down.adapter.deviceManager as unknown as { askStatus: () => Promise<unknown> }).askStatus = () =>
       Promise.resolve({ sent: false });

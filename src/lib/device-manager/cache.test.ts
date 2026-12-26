@@ -148,8 +148,6 @@ describe("cache.cachedToGoveeDevice / goveeDeviceToCached", () => {
         sceneSpeed: 3,
         librariesCheckedAt: 1_700_000_000_000,
         accountMissCount: 1,
-        gateway: "H5042 (gw)",
-        gatewayDeviceId: "GW:01",
         lastSeenOnNetwork: 1_000,
         lastLanSeenAt: 1_000,
       } as never;
@@ -168,8 +166,6 @@ describe("cache.cachedToGoveeDevice / goveeDeviceToCached", () => {
       expect(live.sceneSpeed).toBe(3);
       expect(live.librariesCheckedAt).toBe(1_700_000_000_000);
       expect(live.accountMissCount).toBe(1);
-      expect(live.gateway).toBe("H5042 (gw)");
-      expect(live.gatewayDeviceId).toBe("GW:01");
       expect(live.name).toBe(makeFullDevice().name);
       expect(live.lanIp).toBe("10.0.0.9");
       expect(live.state).toEqual({ online: true });
@@ -177,6 +173,26 @@ describe("cache.cachedToGoveeDevice / goveeDeviceToCached", () => {
       expect(live.lastLanReplyAt).toBe(5_000);
       expect(live.lastSeenOnNetwork).toBe(5_000);
       expect(live.lastLanSeenAt).toBe(5_000);
+    });
+
+    it("a device behind a gateway comes out of the cache without an address of its own, also over a light found before (GV-24)", () => {
+      const entry = {
+        ...goveeDeviceToCached(makeFullDevice()),
+        gateway: "H5044 (gw)",
+        gatewayDeviceId: "GW:01",
+        lastLanSeenAt: 1_000,
+        iotTopic: "GD/old",
+      } as never;
+      const live = { ...makeFullDevice(), iotTopic: "GD/new", lastLanReplyAt: 5_000, lastLanSeenAt: 5_000 };
+      mergeCachedIntoLive(live, entry);
+      for (const device of [cachedToGoveeDevice(entry), live]) {
+        expect(device.gateway).toBe("H5044 (gw)");
+        expect(device.gatewayDeviceId).toBe("GW:01");
+        expect(device.channels.lan).toBe(false);
+        for (const key of ["lanIp", "iotTopic", "lastLanReplyAt", "lastLanSeenAt"]) {
+          expect(device).not.toHaveProperty(key);
+        }
+      }
     });
 
     it("does NOT persist 'lastLanReplyAt' to cache (live LAN-freshness timestamp) — L11", () => {

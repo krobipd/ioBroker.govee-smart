@@ -9,6 +9,7 @@ import type { DeviceRegistry } from "./device-registry";
 import { errText, type GoveeDevice } from "./types";
 import { isAppGroup } from "./govee-constants";
 import {
+  behindGateway,
   effectiveSegmentCount,
   resolveDeviceReachability,
   resolveSegmentCount,
@@ -1363,8 +1364,12 @@ export class DiagnosticsCollector {
         groupMembers: device.groupMembers ?? null,
         // Whether the account list handed this device a broker topic — the
         // topic itself is an address and stays out. Without one, no status
-        // request can reach the device at all.
-        brokerTopicKnown: typeof device.iotTopic === "string" && device.iotTopic.length > 0,
+        // request can reach the device at all. Null for a device behind a
+        // gateway: it is never asked itself (GV-24), so nothing is missing.
+        behindGateway: behindGateway(device),
+        brokerTopicKnown: behindGateway(device)
+          ? null
+          : typeof device.iotTopic === "string" && device.iotTopic.length > 0,
         // When the adapter last asked it for its status over the broker
         // (2.39.0), and when it last renewed its cloud reachability proof.
         lastStatusRequestAt: device.lastStatusRequestAt ?? null,

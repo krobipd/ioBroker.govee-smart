@@ -5921,6 +5921,74 @@ describe("requestStaleStatuses — the status request over the account broker (i
     expect(dm.requestStaleStatuses(Date.now())).toBe(0);
   });
 
+  describe("a device behind a gateway has no address of its own (GV-24)", () => {
+    const LAN = { ip: "192.168.1.77", device: "AABBCCDDEEFF0011", sku: "H5110" };
+    const gatewayInfo = { sku: "H5044", device: "11:22:33:44:55:66:77:88" };
+
+    /**
+     * An H5110 the light search found before the account list named its gateway.
+     *
+     * @param settings what the account list says about it, poll by poll
+     */
+    async function polled(...settings: Array<Record<string, unknown>>): Promise<{ dm: DeviceManager; d: GoveeDevice }> {
+      const dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+      const d = createTestDevice({
+        sku: "H5110",
+        type: "devices.types.thermometer",
+        deviceId: LAN.device,
+        lanIp: undefined,
+        lastLanSeenAt: undefined,
+      });
+      (dm as any).devices.set("H5110_aabbccddeeff0011", d);
+      expect(dm.handleLanDiscovery(LAN)).toBe(true);
+      expect(d.lanIp).toBe(LAN.ip);
+      for (const current of settings) {
+        dm.setApiClient({
+          hasBearerToken: () => true,
+          fetchDeviceList: () =>
+            Promise.resolve([
+              { sku: "H5110", device: LAN.device, deviceName: "Sensor", lastData: {}, settings: current },
+            ]),
+        } as never);
+        await dm.pollAppApi();
+      }
+      return { dm, d };
+    }
+
+    it("the topic beside its gateway is not taken, and an address learned before goes", async () => {
+      const { d } = await polled({ topic: "GD/own", gatewayInfo });
+      expect(d.gatewayDeviceId).toBe(gatewayInfo.device);
+      for (const key of ["lanIp", "iotTopic", "lastLanReplyAt", "lastLanSeenAt"]) {
+        expect(d).not.toHaveProperty(key);
+      }
+      expect(d.channels.lan).toBe(false);
+    });
+
+    it("a gateway named only by its model or only by its id counts", async () => {
+      for (const only of [{ sku: "H5044" }, { device: gatewayInfo.device }]) {
+        const { d } = await polled({ topic: "GD/own", gatewayInfo: only });
+        expect(d.iotTopic).toBeUndefined();
+        expect(d.lanIp).toBeUndefined();
+      }
+    });
+
+    it("a topic learned before the gateway goes, and a later answer without the gateway gives none back", async () => {
+      const before = await polled({ topic: "GD/own" });
+      expect(before.d.iotTopic).toBe("GD/own");
+      const { d } = await polled({ topic: "GD/own" }, { gatewayInfo }, { topic: "GD/own" });
+      expect(d.iotTopic).toBeUndefined();
+    });
+
+    it("its answer to the light search binds no address, and it is asked nothing — a twin of its model still binds", async () => {
+      const { dm, d } = await polled({ gatewayInfo });
+      expect(dm.handleLanDiscovery(LAN)).toBe(false);
+      expect(d.lanIp).toBeUndefined();
+      expect(dm.handleLanDiscovery({ ...LAN, ip: "192.168.1.78", device: "AABBCCDDEEFF0099" })).toBe(true);
+      expect(d.lanIp).toBeUndefined();
+      expect(dm.getDevices().find(x => x.deviceId === "AABBCCDDEEFF0099")?.lanIp).toBe("192.168.1.78");
+    });
+  });
+
   it("a later list answer without a topic leaves the known one in place — a partial answer never takes the address away", async () => {
     const dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
     const d = createTestDevice({ lanIp: undefined, lastLanSeenAt: undefined });
