@@ -24036,7 +24036,7 @@
         "zh-cn": "水箱已满"
       },
       "type": "boolean",
-      "role": "indicator.maintenance",
+      "role": "indicator.alarm",
       "read": true,
       "write": false,
       "def": false,

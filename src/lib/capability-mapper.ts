@@ -609,7 +609,7 @@ export const EVENT_STATE_ROLES = {
   lack_water_event: { role: "indicator.maintenance" },
   ice_full: { role: "indicator.maintenance" },
   ice_full_event: { role: "indicator.maintenance" },
-  water_full_event: { role: "indicator.maintenance" },
+  water_full_event: { role: "indicator.alarm" },
   body_appeared: { role: "sensor.motion" },
   body_appeared_event: { role: "sensor.motion" },
   dirt_detected: { role: "indicator.maintenance" },
