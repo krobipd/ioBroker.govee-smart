@@ -58,8 +58,17 @@ function linesFor(sku: string): string[] {
 }
 
 /** A statement that something runs. */
-const RUNS =
-  /\b(?:works|runs|(?:should|will|does)\s+(?:\w+\s+)?(?:work|run)|(?:is|are|already|fully)\s+(?:\w+\s+)?(?:working|running|supported))\b/i;
+const RUNS = new RegExp(
+  `\\b(?:${[
+    "works|runs",
+    "(?:should|will|does)\\s+(?:\\w+\\s+)?(?:work|run)",
+    // "should already be working", "will be fully supported"
+    "(?:should|will|would)\\s+(?:\\w+\\s+)?be\\s+(?:\\w+\\s+)?(?:working|running|supported)",
+    "(?:known|expected|seems?|appears?)\\s+to\\s+(?:work|run|be\\s+(?:\\w+\\s+)?(?:working|running|supported))",
+    "(?:is|are|already|fully)\\s+(?:\\w+\\s+)?(?:working|running|supported)",
+  ].join("|")})\\b(?!\\s+on\\s+(?:it|this|that|support)\\b)`,
+  "i",
+);
 /** From here on a clause asks or sets a condition: "tell us whether it works" claims nothing. */
 const ASKED = /\b(?:whether|if|how|what|which|until|once|confirm|check|verify)\b.*$/i;
 /** A clause that denies it or leaves it open: "it may not work". */

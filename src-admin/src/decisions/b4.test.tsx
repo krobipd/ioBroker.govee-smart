@@ -81,6 +81,56 @@ beforeEach(() => {
 const carried = (message: { data: Record<string, unknown> } | undefined): unknown[] =>
   Object.values(message?.data ?? {});
 
+/** The settings a login is made of. */
+const LOGIN_SETTINGS = /goveeEmail|goveePassword|mqttVerificationCode/;
+/** Words for logging in. "the log in a new tab" is none. */
+const LOGIN_WORDS =
+  /\blogins?\b|\b(?:log|sign)[ -]?(?:in|on)\b(?!\s+(?:an?|the|your|this)\b)|\bsignin\b|\bauthenticat(?:e|es|ion)\b/;
+/** Words for the two-factor code. A code of something else, an error or a scene, is none. */
+const CODE_WORDS = new RegExp(
+  [
+    "2\\s?fa|\\b(?:two|second)[ -]?factor|\\botp\\b|\\bverification\\b",
+    "\\b(?:security|confirmation|access|one[ -]time) codes?\\b",
+    "\\b(?:send|submit|enter|type|confirm|check|verify|request|resend|get|use|apply)\\s+(?:(?:an?|the|your|this|new|e-?mail|sms)\\s+)*code\\b(?!\\s+(?:of|for)\\b)",
+    "\\bcode\\s+(?:send|submit|confirm|check|verify)\\b",
+    "^(?:the\\s+)?code$",
+  ].join("|"),
+);
+
+/** A button of the settings page, as far as the user or the adapter gets something from it. */
+interface FlatButton {
+  type?: unknown;
+  command?: unknown;
+  label?: unknown;
+  title?: unknown;
+  data?: unknown;
+  jsonData?: unknown;
+}
+
+/**
+ * Whether a button of the settings page logs in or sends the two-factor code: by what it hands over — `data` or
+ * `jsonData`; `useNative` only takes an answer back —, else by its command and by what the user reads on it.
+ *
+ * @param button the button
+ * @param texts the English texts of the settings page
+ */
+function logsIn(button: FlatButton, texts: Record<string, string>): boolean {
+  if (LOGIN_SETTINGS.test(JSON.stringify([button.data, button.jsonData]))) {
+    return true;
+  }
+  return [button.command, button.label, button.title]
+    .map(said => (said && typeof said === "object" ? (said as { en?: unknown }).en : said))
+    .filter(said => typeof said === "string")
+    .map(said =>
+      (texts[said] ?? said)
+        .replace(/([a-z])([A-Z\d])/g, "$1 $2")
+        .replace(/_/g, " ")
+        .toLowerCase()
+        .trim(),
+    )
+    .some(said => LOGIN_WORDS.test(said) || CODE_WORDS.test(said));
+}
+
 describe("B4 login and two-factor code in the connection card", () => {
   it("the settings page mounts the connection card, and no flat button beside it sends the login or the code", async () => {
     const { sent } = renderCard();
@@ -103,13 +153,11 @@ describe("B4 login and two-factor code in the connection card", () => {
       if (key === "name" && typeof value === "string") {
         names.push(value);
       }
-      const { command, label } = (value ?? {}) as { command?: unknown; label?: unknown };
-      if (typeof command === "string") {
-        // What the user reads on it and what it hands over tell a login or code button under any command.
-        const said = `${JSON.stringify(value)} ${typeof label === "string" ? (texts[label] ?? "") : ""}`;
-        if (ofTheCard.has(command) || /\blog-?\s?in|\bsign-?\s?in|login|code|verif|factor|2fa/i.test(said)) {
-          flat.push(command);
-        }
+      const button = (value ?? {}) as FlatButton;
+      const command = typeof button.command === "string" ? button.command : "send";
+      const sends = typeof button.command === "string" || /sendto$/i.test(String(button.type));
+      if (sends && (ofTheCard.has(command) || logsIn(button, texts))) {
+        flat.push(command);
       }
       return value;
     });

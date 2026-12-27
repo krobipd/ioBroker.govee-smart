@@ -98,6 +98,101 @@ function need(ok: boolean, what: string): void {
   }
 }
 
+/**
+ * Where the string that opens at a position ends.
+ *
+ * @param code the source text
+ * @param at the position of its opening quote
+ */
+function endOfString(code: string, at: number): number {
+  let i = at + 1;
+  while (i < code.length && code[i] !== code[at]) {
+    if (code[i] === "\\") {
+      i++;
+    } else if (code[at] === "`" && code.startsWith("${", i)) {
+      i = endOfBlock(code, i + 1);
+    }
+    i++;
+  }
+  return i;
+}
+
+/**
+ * Where the bracket that opens at a position closes.
+ *
+ * @param code the source text
+ * @param at the position of the opening bracket
+ */
+function endOfBlock(code: string, at: number): number {
+  let i = at + 1;
+  while (i < code.length && !/[)\]}]/.test(code[i])) {
+    if (/["'`]/.test(code[i])) {
+      i = endOfString(code, i);
+    } else if (/[([{]/.test(code[i])) {
+      i = endOfBlock(code, i);
+    }
+    i++;
+  }
+  return i;
+}
+
+/**
+ * The properties an object literal carries itself, each with its source text.
+ *
+ * @param code the source text
+ * @param at the position of its opening brace
+ */
+function propertiesOf(code: string, at: number): Map<string, string> {
+  const properties = new Map<string, string>();
+  const end = endOfBlock(code, at);
+  let start = at + 1;
+  for (let i = start; i <= end; i++) {
+    if (i === end || code[i] === ",") {
+      const [, name, value] = /^\s*(?:async\s+)?["']?(\w+)["']?\s*([\s\S]*)$/.exec(code.slice(start, i)) ?? [];
+      if (name) {
+        properties.set(name, value);
+      }
+      start = i + 1;
+    } else if (/["'`]/.test(code[i])) {
+      i = endOfString(code, i);
+    } else if (/[([{]/.test(code[i])) {
+      i = endOfBlock(code, i);
+    }
+  }
+  return properties;
+}
+
+/** Elements of a form that only show something. */
+const SHOWS_ONLY = /^:\s*["'](?:static\w*|header|divider|infoBox)["']/;
+
+/**
+ * What a source file of the device manager offers to press or to fill in, one text each: an action (it has a handler)
+ * and an element of a form with their name and label, and the title of a dialog. A text that is only shown is no offer.
+ *
+ * @param code the source text without comments
+ * @param texts the English texts of the adapter
+ */
+function offers(code: string, texts: Record<string, string>): string[] {
+  const found: string[] = [];
+  for (let at = code.indexOf("{"); at >= 0; at = code.indexOf("{", at + 1)) {
+    const own = propertiesOf(code, at);
+    const element = own.get("type");
+    const isElement = element !== undefined && /^:\s*["']/.test(element) && !SHOWS_ONLY.test(element);
+    if (own.has("handler") || isElement || own.has("title")) {
+      const key = /(\w+)["']?\s*:\s*$/.exec(code.slice(0, at))?.[1] ?? "";
+      const said = ["id", "label", "description", "title", "inputBefore"].map(name => own.get(name) ?? "");
+      const read = said.join(" ").replace(/["'](\w+)["']/g, (all, name: string) => `${all} ${texts[name] ?? ""}`);
+      found.push(`${key} ${read}`.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase());
+    }
+  }
+  return found;
+}
+
+/** A wizard — one of another kind, for pairing or the set-up, is named so. */
+const ANY_WIZARD = /(?<!\b(?:pairing|set-?up|network|connection|account|login|device) )(?:wizard|assistant)/;
+/** The work of the segment wizard: to find out the segments. To enter their number is not its work. */
+const MEASURES = /measur|detect|find out|determin/;
+
 const WIZARD = path.join(ADMIN, "SegmentWizard.tsx");
 
 describe("GV-27 the segment wizard is the adapter's own React component", () => {
@@ -130,12 +225,15 @@ describe("GV-27 the segment wizard is the adapter's own React component", () => 
 
   it("the adapter's device manager offers no segment wizard", () => {
     const managers = sources(ADAPTER).filter(file => importsOf(file).includes("@iobroker/dm-utils"));
-    const code = managers.map(file => fs.readFileSync(file, "utf-8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""));
+    const code = managers.map(file => fs.readFileSync(file, "utf-8").replace(/\/\*[\s\S]*?\*\/|(?<!:)\/\/.*$/gm, ""));
     need(
       code.some(text => /extends\s+DeviceManagement\b/.test(text)),
       "the device manager was read",
     );
-    const wizard = /\w*(?:wizard|assistant|segment\w*(?:detect|measur)|(?:detect|measur)\w*segment)\w*/gi;
-    expect(code.flatMap(text => text.match(wizard) ?? [])).toEqual([]);
+    const english = path.join(process.cwd(), "..", "admin", "i18n", "en.json");
+    const texts = JSON.parse(fs.readFileSync(english, "utf-8")) as Record<string, string>;
+    const offered = code.flatMap(text => offers(text, texts));
+    need(offered.length > 0, "what the device manager offers was read");
+    expect(offered.filter(o => ANY_WIZARD.test(o) || (o.includes("segment") && MEASURES.test(o)))).toEqual([]);
   });
 });
