@@ -57,7 +57,26 @@ function linesFor(sku: string): string[] {
   return lines;
 }
 
-const CLAIMS_TO_WORK = /\bworks?\b|\bworking\b|\bruns\b|\brunning\b|\bsupported\b/i;
+/** A statement that something runs. */
+const RUNS =
+  /\b(?:works|runs|(?:should|will|does)\s+(?:\w+\s+)?(?:work|run)|(?:is|are|already|fully)\s+(?:\w+\s+)?(?:working|running|supported))\b/i;
+/** From here on a clause asks or sets a condition: "tell us whether it works" claims nothing. */
+const ASKED = /\b(?:whether|if|how|what|which|until|once|confirm|check|verify)\b.*$/i;
+/** A clause that denies it or leaves it open: "it may not work". */
+const DENIED = /\b(?:not|never|no|cannot|may|might|could|unknown|unclear)\b|n't\b/i;
+
+/**
+ * Whether a log line claims that the model runs — clause by clause; a question for it or a doubt is no claim.
+ *
+ * @param line the log line
+ */
+function claimsToRun(line: string): boolean {
+  return line
+    .split(/[.,;:!?()–—]|\b(?:but|and)\b/i)
+    .map(clause => clause.replace(ASKED, ""))
+    .some(clause => RUNS.test(clause) && !DENIED.test(clause));
+}
+
 const ROOT = path.resolve(__dirname, "..", "..");
 
 /**
@@ -83,7 +102,7 @@ describe("GV-25 an untested model says so; there is no switch; a correction appl
     });
 
     it(`(b) the untested ${sku} never claims that it runs`, () => {
-      expect(linesFor(sku).filter(line => CLAIMS_TO_WORK.test(line))).toEqual([]);
+      expect(linesFor(sku).filter(claimsToRun)).toEqual([]);
     });
   }
 

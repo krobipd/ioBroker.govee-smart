@@ -15,10 +15,10 @@ import { GOVEE_CAP_TYPE, isAppGroup } from "../govee-constants";
 import { limiterDeviceKey, applianceBudget, type RateLimiter } from "../rate-limiter";
 import type { StateManager } from "../state-manager";
 import {
-  declaredTargetUnit,
   shownTemperature,
   shownTemperatureUnit,
   targetReadingsShown,
+  targetUnitOf,
   withoutMeasuredTemperature,
   type TemperatureUnit,
 } from "../temperature";
@@ -120,6 +120,7 @@ export async function writeCloudStateValues(
     );
     return false;
   }
+  await targetUnitTakenOver(adapter, device, caps);
   const prefix = adapter.stateManager.devicePrefix(device);
 
   const writes: Promise<unknown>[] = [];
@@ -128,10 +129,9 @@ export async function writeCloudStateValues(
   const ignored = ignoredCloudCapabilities(device.sku, adapter.deviceRegistry);
   // The API's measured temperature names no unit and is never written; a target temperature is read in the unit Govee
   // names and shown in the device's (GV-11).
-  const targetCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
   const known = withoutMeasuredTemperature(caps.filter(c => !ignored.has(c.instance)));
   const readingsIn = (unit: TemperatureUnit): CloudStateCapability[] =>
-    targetReadingsShown(known, declaredTargetUnit(targetCap), unit);
+    targetReadingsShown(known, targetUnitOf(device), unit);
   const readings = readingsIn(shownTemperatureUnit(device));
   // One capability can carry two datapoints (work_mode → mode + level),
   // so the list is flattened first and the LAN-shadow rule below applies
@@ -166,6 +166,24 @@ export async function writeCloudStateValues(
   await Promise.all(writes);
   adapter.log.debug(`Cloud state written for ${deviceLabel(device)}`);
   return true;
+}
+
+/**
+ * A target temperature whose unit Govee names only beside the value has its datapoint once the device was built with
+ * that unit: the build is awaited, so that the value finds its object.
+ *
+ * @param adapter Adapter surface
+ * @param device The device
+ * @param caps The answer
+ */
+async function targetUnitTakenOver(
+  adapter: CloudStateLoaderAdapter,
+  device: GoveeDevice,
+  caps: CloudStateCapability[],
+): Promise<void> {
+  if (adapter.deviceManager?.noteTargetUnit(device, caps)) {
+    await adapter.stateManager?.runDeviceBuild(device, () => Promise.resolve());
+  }
 }
 
 /**
@@ -297,10 +315,10 @@ export async function applyCloudCapabilities(
     return;
   }
   const sm = adapter.stateManager;
+  await targetUnitTakenOver(adapter, device, caps);
   const prefix = sm.devicePrefix(device);
-  const targetCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
   const readingsIn = (unit: TemperatureUnit): CloudStateCapability[] =>
-    targetReadingsShown(caps, declaredTargetUnit(targetCap), unit);
+    targetReadingsShown(caps, targetUnitOf(device), unit);
   const planned = planCloudCapabilityWrites(
     readingsIn(shownTemperatureUnit(device)),
     Boolean(device.lanIp),

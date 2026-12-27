@@ -489,6 +489,16 @@ describe("sendTargetTemperatureCommand", () => {
     expect(rig.warns.join(" ")).toContain("names no unit");
   });
 
+  it("sends in the unit Govee names only beside the value (GV-11)", async () => {
+    const dev = heaterDevice();
+    fahrenheitRange(dev);
+    dev.targetTemperatureUnit = "°F";
+    const rig = makeRig([dev]);
+    await write(rig, id("control.target_temperature"), 25);
+    expect(rig.capCommands[0].value).toEqual({ temperature: 77 });
+    expect(rig.acks).toEqual([{ id: id("control.target_temperature"), val: 25 }]);
+  });
+
   it("a wish the adapter itself wrote in the new unit is no command", async () => {
     const dev = heaterDevice("Celsius");
     const rig = makeRig([dev]);

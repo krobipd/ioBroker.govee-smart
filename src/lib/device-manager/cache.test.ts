@@ -120,17 +120,24 @@ describe("cache.cachedToGoveeDevice / goveeDeviceToCached", () => {
     });
 
     it("the unit of its temperatures and their proof survive a restart, junk in the file does not (GV-11)", () => {
-      const known = { temperatureUnit: "°F", temperatureCalibration: -1.5, temperatureReported: true } as const;
+      const known = {
+        temperatureUnit: "°F",
+        targetTemperatureUnit: "°C",
+        temperatureCalibration: -1.5,
+        temperatureReported: true,
+      } as const;
       const cached = goveeDeviceToCached({ ...makeFullDevice(), ...known });
       expect(cachedToGoveeDevice(cached)).toMatchObject(known);
       const junk = cachedToGoveeDevice({
         ...cached,
         temperatureUnit: "K",
+        targetTemperatureUnit: "K",
         temperatureCalibration: "1",
         temperatureReported: "yes",
       } as never);
       expect(junk.temperatureCalibration).toBeUndefined();
       expect(junk.temperatureUnit).toBeUndefined();
+      expect(junk.targetTemperatureUnit).toBeUndefined();
       expect(junk.temperatureReported).toBeUndefined();
     });
 

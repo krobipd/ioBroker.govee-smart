@@ -25,6 +25,7 @@ import {
   shownTemperature,
   shownTemperatureUnit,
   temperatureUnitOf,
+  withTargetUnit,
 } from "./temperature";
 import { optionLabel } from "./value-labels";
 
@@ -2268,7 +2269,7 @@ export function buildCloudStateDefs(
   const stateDefs: StateDefinition[] = skipCapabilities
     ? []
     : mapCapabilities(
-        device.capabilities.filter(c => !ignored.has(c.instance)),
+        device.capabilities.filter(c => !ignored.has(c.instance)).map(c => withTargetUnit(c, device)),
         log,
         device.type,
       ).filter(d => noLanPhase || !LAN_STATE_IDS.has(d.id));

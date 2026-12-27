@@ -41,4 +41,13 @@ describe("GV-22 the Wiki's devices by type in folding blocks", () => {
       expect(others.filter(d => holding[0].title.includes(`Type ${d.type}`))).toEqual([]);
     });
   }
+
+  for (const type of new Set(Object.values(catalog).map(d => d.type))) {
+    it(`the type ${type} has one block, and every device of the type stands in it`, () => {
+      const ofType = blocks().filter(b => b.title.includes(`Type ${type}`));
+      expect(ofType).toHaveLength(1);
+      const skus = Object.entries(catalog).flatMap(([sku, d]) => (d.type === type ? [sku] : []));
+      expect(skus.filter(sku => !ofType[0].body.includes(sku))).toEqual([]);
+    });
+  }
 });

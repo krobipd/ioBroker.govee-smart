@@ -68,9 +68,12 @@ const catalog = {
   },
 } as const;
 
-interface Sent {
-  /** The ways the command took. */
+/** One light in the adapter's own managers, and what goes out for it. */
+interface House {
+  /** The ways the commands took. */
   ways: Array<"LAN" | "broker" | "Cloud">;
+  /** The user writes the light's power datapoint. */
+  write: (on: boolean) => Promise<void>;
   /** Whether the datapoint is confirmed by now. */
   confirmed: () => boolean;
   /** The light reports that it is on, over the Govee account. */
@@ -78,26 +81,29 @@ interface Sent {
 }
 
 /**
- * Switch one light on the way a user does, through the real device manager, command router and state manager.
+ * One light behind the whole command way of the adapter: device manager, command router and state manager.
  *
  * @param dev the light
  * @param broker the account broker: connected, disconnected, or none at all (no Govee account)
+ * @param client the account's client; without one a stand-in that takes every command
  */
-async function switchOn(dev: GoveeDevice, broker: "up" | "down" | "none" = "up"): Promise<Sent> {
-  const ways: Sent["ways"] = [];
+function house(dev: GoveeDevice, broker: "up" | "down" | "none", client?: GoveeMqttClient): House {
+  const ways: House["ways"] = [];
   const written = new Map<string, unknown>();
   const registry = new DeviceRegistry({ data: structuredClone(catalog) });
   const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
   (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", dev);
   // Optional call: a build without the broker route has no such method — the guard must then fail on its assertions.
   if (broker !== "none") {
-    (dm as unknown as { setBrokerClient?: (client: unknown) => void }).setBrokerClient?.({
-      connected: broker === "up",
-      publishCommand: () => {
-        ways.push("broker");
-        return true;
+    (dm as unknown as { setBrokerClient?: (client: unknown) => void }).setBrokerClient?.(
+      client ?? {
+        connected: broker === "up",
+        publishCommand: () => {
+          ways.push("broker");
+          return true;
+        },
       },
-    });
+    );
   }
   dm.setCloudClient({
     controlDevice: () => {
@@ -135,7 +141,7 @@ async function switchOn(dev: GoveeDevice, broker: "up" | "down" | "none" = "up")
     lastConnectionState: null,
     groupReachabilityPrimed: true,
     lanClient,
-    mqttClient: broker === "none" ? null : { connected: broker === "up" },
+    mqttClient: broker === "none" ? null : (client ?? { connected: broker === "up" }),
     getStateAsync: () => Promise.resolve(null),
     getObjectAsync: () => Promise.resolve(structuredClone({ common: { type: "boolean" }, native: {} })),
     getObjectViewAsync: () => Promise.resolve({ rows: [] }),
@@ -151,15 +157,27 @@ async function switchOn(dev: GoveeDevice, broker: "up" | "down" | "none" = "up")
     onGroupMembersReady: () => {},
   });
   const power = `${states.devicePrefix(dev)}.control.power`;
-  await onStateChange(adapter as never, `govee-smart.0.${power}`, { val: true, ack: false } as ioBroker.State);
   return {
     ways,
+    write: on => onStateChange(adapter as never, `govee-smart.0.${power}`, { val: on, ack: false } as ioBroker.State),
     confirmed: () => written.get(power) === true,
     report: async () => {
       dm.handleMqttStatus({ sku: dev.sku, device: dev.deviceId, cmd: "status", state: { onOff: 1 } });
       await new Promise(resolve => setTimeout(resolve, 0));
     },
   };
+}
+
+/**
+ * Switch one light on the way a user does.
+ *
+ * @param dev the light
+ * @param broker the account broker, see {@link house}
+ */
+async function switchOn(dev: GoveeDevice, broker: "up" | "down" | "none" = "up"): Promise<House> {
+  const h = house(dev, broker);
+  await h.write(true);
+  return h;
 }
 
 describe("K18 commands over the account broker", () => {
@@ -207,7 +225,7 @@ describe("K18 commands over the account broker", () => {
     }
   });
 
-  it("the account client sends no more commands than that limit allows", () => {
+  it("however many commands the user writes, no more reach the broker than that limit allows", async () => {
     const allowed = counterpartFor("tcp-write", HOST, 8883)?.limits[0]?.max ?? 0;
     let published = 0;
     const socket = {
@@ -228,12 +246,13 @@ describe("K18 commands over the account broker", () => {
         openAccountBroker: (endpoint: string, account: string, certs: Record<string, string>) => void;
       }
     ).openAccountBroker(HOST, "account", { key: "k", cert: "c", ca: "a" });
+    const h = house(light("H9K01"), "up", mqtt);
     for (let i = 0; i < allowed + 10; i++) {
-      mqtt.publishCommand(TOPIC, "turn", { value: 1 });
+      // Not awaited: a command may wait for its turn, and no clock runs here.
+      void h.write(i % 2 === 0).catch(() => undefined);
+      await new Promise(resolve => setImmediate(resolve));
     }
-    if (published === 0) {
-      throw new Error("precondition: commands go out");
-    }
+    expect(published).toBeGreaterThan(0);
     expect(published).toBeLessThanOrEqual(allowed);
   });
 });

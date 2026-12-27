@@ -3738,6 +3738,34 @@ describe("DeviceManager — loadFromCache merge", () => {
         expect(dev.temperatureUnit).toBeUndefined();
       });
 
+      it("takes the unit Govee names beside a target temperature whose capability names none — once, and keeps it", () => {
+        const { dm: dm2, dev, builds } = rig("H7135");
+        const saved = vi.spyOn(dm2 as unknown as { saveDevicesToCache(): void }, "saveDevicesToCache");
+        const type = "devices.capabilities.temperature_setting";
+        const range = { min: 41, max: 95, precision: 1 };
+        const answer = (value: unknown): CloudStateCapability[] => [
+          { type, instance: "targetTemperature", state: { value } },
+        ];
+        expect(dm2.noteTargetUnit(dev, answer({ temperature: 77, unit: "Fahrenheit" })), "no such capability").toBe(
+          false,
+        );
+        dev.capabilities = [
+          { type, instance: "targetTemperature", parameters: { dataType: "INTEGER", range, unit: "unit.celsius" } },
+        ];
+        expect(dm2.noteTargetUnit(dev, answer({ temperature: 77, unit: "Fahrenheit" })), "declares its own").toBe(
+          false,
+        );
+        dev.capabilities = [{ type, instance: "targetTemperature", parameters: { dataType: "INTEGER", range } }];
+        expect(dm2.noteTargetUnit(dev, answer({ temperature: 77 })), "nobody names one").toBe(false);
+        expect(dev.targetTemperatureUnit).toBeUndefined();
+        expect([builds.length, saved.mock.calls.length]).toEqual([0, 0]);
+        for (const value of [{ temperature: 77, unit: "Fahrenheit" }, { temperature: 78, unit: "Fahrenheit" }, 79]) {
+          expect(dm2.noteTargetUnit(dev, answer(value))).toBe(true);
+        }
+        expect(dev.targetTemperatureUnit).toBe("°F");
+        expect([builds.length, saved.mock.calls.length]).toEqual([1, 1]);
+      });
+
       it("names a device without a reading once, and never one the account has delivered a reading of", async () => {
         const without = rig("H5220");
         await without.poll({});

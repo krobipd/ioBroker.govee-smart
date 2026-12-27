@@ -139,6 +139,35 @@ export function declaredTargetUnit(cap: CloudCapability | undefined): Temperatur
   );
 }
 
+/**
+ * The device's target temperature capability with its unit. When Govee names the unit only beside the value, the
+ * capability takes the one an answer brought ({@link targetUnitBesideValue}); one it declares itself stays.
+ *
+ * @param cap One of the device's capabilities
+ * @param device The device
+ */
+export function withTargetUnit(
+  cap: CloudCapability,
+  device: Pick<GoveeDevice, "targetTemperatureUnit">,
+): CloudCapability {
+  const learned = device.targetTemperatureUnit;
+  return learned && cap?.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING && cap.parameters && !declaredTargetUnit(cap)
+    ? { ...cap, parameters: { ...cap.parameters, unit: learned } }
+    : cap;
+}
+
+/**
+ * The unit a device's target temperature is declared in, by its capability or by an answer ({@link withTargetUnit}).
+ *
+ * @param device The device
+ */
+export function targetUnitOf(
+  device: Pick<GoveeDevice, "capabilities" | "targetTemperatureUnit">,
+): TemperatureUnit | undefined {
+  const cap = device.capabilities.find(c => c?.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
+  return cap && declaredTargetUnit(withTargetUnit(cap, device));
+}
+
 /** The names Govee gives the number inside a target temperature STRUCT. */
 const TARGET_KEYS = ["targetTemperature", "temperature", "temp"] as const;
 
@@ -153,11 +182,30 @@ function numberOf(raw: unknown): number | null {
 }
 
 /**
+ * The unit an answer names beside a target temperature.
+ *
+ * @param caps The capabilities Govee's API reported
+ */
+export function targetUnitBesideValue(caps: CloudStateCapability[]): TemperatureUnit | undefined {
+  for (const cap of caps) {
+    const raw = cap?.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING ? cap.state?.value : undefined;
+    if (typeof raw === "object" && raw !== null) {
+      const value = raw as Record<string, unknown>;
+      const unit = temperatureUnitOf(value.unit ?? value.temperatureUnit);
+      if (unit && TARGET_KEYS.some(key => numberOf(value[key]) !== null)) {
+        return unit;
+      }
+    }
+  }
+  return undefined;
+}
+
+/**
  * `/device/state` target temperatures in the unit the datapoint carries. A value is read in the unit it names itself,
  * else in the one the capability declares; a value nobody names a unit for is dropped.
  *
  * @param caps One `/device/state` answer
- * @param declared The unit the capability declares ({@link declaredTargetUnit})
+ * @param declared The unit declared for the device ({@link targetUnitOf})
  * @param shown The datapoint's unit ({@link shownTemperatureUnit})
  */
 export function targetReadingsShown(

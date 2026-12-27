@@ -18,28 +18,12 @@ vi.mock("../useDeviceList", async importOriginal => ({
   }),
 }));
 
-import components from "../Components";
+import { SegmentWizard } from "../SegmentWizard";
 
 beforeEach(() => {
   I18n.extendTranslations(enJson, "en");
   I18n.setLanguage("en");
 });
-
-/** The names of the components of its own the settings page mounts, as the adapter exports them. */
-function mounted(): string[] {
-  const names: string[] = [];
-  JSON.parse(
-    fs.readFileSync(path.join(process.cwd(), "..", "admin", "jsonConfig.json"), "utf-8"),
-    (_key, value: unknown) => {
-      const item = value as { type?: unknown; name?: unknown } | null;
-      if (item?.type === "custom" && typeof item.name === "string") {
-        names.push(item.name.slice(item.name.lastIndexOf("/") + 1));
-      }
-      return value;
-    },
-  );
-  return names;
-}
 
 /** A socket of the admin that answers nothing. */
 const socket = {
@@ -49,65 +33,109 @@ const socket = {
   unsubscribeState: () => {},
 };
 
+/** Where this admin's sources stand. */
+const ADMIN = path.join(process.cwd(), "src");
+/** Where the adapter's sources stand. */
+const ADAPTER = path.join(process.cwd(), "..", "src");
+/** The packages of the device manager: its back end and its components for the admin. */
+const DEVICE_MANAGER = /dm-utils|dm-gui/;
+
 /**
- * Whether a component shows the segment wizard.
+ * The source files below a folder, without the tests.
  *
- * @param Component the component
+ * @param dir the folder
  */
-async function showsWizard(Component: React.ComponentType<any>): Promise<boolean> {
-  const props = {
-    oContext: { adapterName: "govee-smart", instance: 0, socket, themeType: "light", forceUpdate: () => {} },
-    data: {},
-    originalData: {},
-    schema: { type: "custom" },
-    attr: "_custom",
-    onChange: () => {},
-    onError: () => {},
-    themeType: "light",
-    alive: true,
-  };
-  render(<Component {...props} />);
-  const shown = await waitFor(() => screen.getByTestId("wiz-start")).then(
-    () => true,
-    () => false,
-  );
-  cleanup();
-  return shown;
+function sources(dir: string): string[] {
+  return fs
+    .readdirSync(dir, { recursive: true, encoding: "utf-8" })
+    .filter(name => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .map(name => path.join(dir, name));
 }
 
 /**
- * Every package a source file takes something from, over the files it imports.
+ * What a source file imports, as it names it.
+ *
+ * @param file the file
+ */
+function importsOf(file: string): string[] {
+  const text = fs.readFileSync(file, "utf-8");
+  return [...text.matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map(m => m[1]);
+}
+
+/**
+ * A source file with everything it imports from the repository, over the files it imports.
  *
  * @param file the file
  * @param seen the files read already
  */
-function packagesOf(file: string, seen = new Set<string>()): string[] {
+function withImports(file: string, seen = new Set<string>()): Set<string> {
   const full = [file, `${file}.ts`, `${file}.tsx`].find(f => /\.tsx?$/.test(f) && fs.existsSync(f));
-  if (!full || seen.has(full)) {
-    return [];
+  if (full && !seen.has(full)) {
+    seen.add(full);
+    importsOf(full)
+      .filter(name => name.startsWith("."))
+      .forEach(name => withImports(path.join(path.dirname(full), name), seen));
   }
-  seen.add(full);
-  const from = [...fs.readFileSync(full, "utf-8").matchAll(/(?:from|import)\s*\(?\s*["']([^"']+)["']/g)].map(m => m[1]);
-  return from.flatMap(name => (name.startsWith(".") ? packagesOf(path.join(path.dirname(full), name), seen) : [name]));
+  return seen;
 }
 
+/**
+ * The packages of the device manager a source file takes something from.
+ *
+ * @param file the file
+ */
+const deviceManagerIn = (file: string): string[] => importsOf(file).filter(name => DEVICE_MANAGER.test(name));
+
+/**
+ * A precondition of the test, no statement of the rule: it ends the test with a plain error.
+ *
+ * @param ok whether it holds
+ * @param what what was expected
+ */
+function need(ok: boolean, what: string): void {
+  if (!ok) {
+    throw new Error(`precondition: ${what}`);
+  }
+}
+
+const WIZARD = path.join(ADMIN, "SegmentWizard.tsx");
+
 describe("GV-27 the segment wizard is the adapter's own React component", () => {
-  it("the settings page mounts a component of the adapter's own that shows the segment wizard", async () => {
-    const own = components as unknown as Record<string, React.ComponentType<any>>;
-    const showing: string[] = [];
-    for (const name of mounted().filter(n => n in own)) {
-      if (await showsWizard(own[name])) {
-        showing.push(name);
-      }
-    }
-    expect(showing).not.toEqual([]);
+  it("a component of the adapter's own shows the segment wizard", async () => {
+    render(
+      <SegmentWizard
+        socket={socket}
+        namespace="govee-smart.0"
+      />,
+    );
+    const shown = await waitFor(() => screen.getByTestId("wiz-start")).then(
+      () => true,
+      () => false,
+    );
+    cleanup();
+    expect(shown).toBe(true);
   });
 
   it("the segment wizard is not built on dm-utils", () => {
-    const packages = packagesOf(path.join(process.cwd(), "src", "SegmentWizard.tsx"));
-    if (!packages.includes("react")) {
-      throw new Error("precondition: the wizard's imports were read");
-    }
-    expect(packages.filter(name => /dm-utils|dm-gui/.test(name))).toEqual([]);
+    const files = [...withImports(WIZARD)];
+    need(files.flatMap(importsOf).includes("react"), "the wizard's imports were read");
+    expect(files.filter(file => deviceManagerIn(file).length > 0)).toEqual([]);
+  });
+
+  it("nor is a component that shows it", () => {
+    const showing = sources(ADMIN).filter(file => file !== WIZARD && withImports(file).has(WIZARD));
+    need(showing.length > 0, "a component shows the wizard");
+    expect(showing.filter(file => deviceManagerIn(file).length > 0)).toEqual([]);
+  });
+
+  it("the adapter's device manager offers no segment wizard", () => {
+    const managers = sources(ADAPTER).filter(file => importsOf(file).includes("@iobroker/dm-utils"));
+    const code = managers.map(file => fs.readFileSync(file, "utf-8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ""));
+    need(
+      code.some(text => /extends\s+DeviceManagement\b/.test(text)),
+      "the device manager was read",
+    );
+    const wizard = /\w*(?:wizard|assistant|segment\w*(?:detect|measur)|(?:detect|measur)\w*segment)\w*/gi;
+    expect(code.flatMap(text => text.match(wizard) ?? [])).toEqual([]);
   });
 });

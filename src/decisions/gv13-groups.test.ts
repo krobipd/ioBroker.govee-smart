@@ -140,8 +140,8 @@ describe("GV-13 a group is confirmed when every member took the command without 
     });
   }
 
-  it("a music mode is confirmed when every member with music took it, beside one without music", async () => {
-    const b = bench([withMusic("M"), withMusic("N"), member("P")], { groupMusic: GROUP_MUSIC });
+  it("a music mode is confirmed when every member with music took it, beside one without music that cannot", async () => {
+    const b = bench([withMusic("M"), withMusic("N"), member("P")], { failing: ["P"], groupMusic: GROUP_MUSIC });
     await b.write("music.music_mode", "1");
     expect(b.acked.get(MODE)).toBe("1");
   });

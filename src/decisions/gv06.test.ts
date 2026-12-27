@@ -4,9 +4,9 @@
 // snapshots.store"; 2026-10-07 10:09: "local snapshots are something else … saved settings/shortcuts"
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeAdapter } from "../lib/adapter-fake";
-import { LocalSnapshotStore, type LocalSnapshot, type LocalSnapshotStoreAdapter } from "../lib/local-snapshots";
+import type { LocalSnapshot, LocalSnapshotStore, LocalSnapshotStoreAdapter } from "../lib/local-snapshots";
 
 const log: ioBroker.Logger = {
   info: () => {},
@@ -35,11 +35,14 @@ function instance(more: Record<string, unknown> = {}): FakeAdapter {
 }
 
 /**
- * One start of the snapshot store over the instance's objects.
+ * One start of the snapshot store over the instance's objects, in a process of its own: nothing an earlier start kept
+ * in memory is there.
  *
  * @param adapter the instance
  */
 async function started(adapter: FakeAdapter): Promise<LocalSnapshotStore> {
+  vi.resetModules();
+  const { LocalSnapshotStore } = await import("../lib/local-snapshots.js");
   const store = new LocalSnapshotStore(adapter as unknown as LocalSnapshotStoreAdapter, log, {
     idFor: () => "h6172-0006",
   });
@@ -48,12 +51,22 @@ async function started(adapter: FakeAdapter): Promise<LocalSnapshotStore> {
 }
 
 /**
- * The instance's objects as text, by full id.
+ * The instance's objects and values as text, by full id.
  *
  * @param adapter the instance
  */
-function objectsOf(adapter: FakeAdapter): Map<string, string> {
-  return new Map([...adapter.objects].map(([id, obj]) => [id, JSON.stringify(obj)]));
+function contentOf(adapter: FakeAdapter): Map<string, string> {
+  const ids = new Set([...adapter.objects.keys(), ...adapter.states.keys()]);
+  return new Map([...ids].map(id => [id, JSON.stringify([adapter.objects.get(id), adapter.states.get(id)])]));
+}
+
+/**
+ * Whether an object or value stands in the device: at the device itself or below it.
+ *
+ * @param id its full id
+ */
+function inDevice(id: string): boolean {
+  return id === DEVICE || id.startsWith(`${DEVICE}.`);
 }
 
 /** A folder or datapoint of snapshots below the instance root. */
@@ -69,10 +82,26 @@ const snapshot: LocalSnapshot = {
 };
 
 describe("GV-06 local snapshots live in the device", () => {
-  it("a snapshot keeps the settings of its device — the next start reads them back from there", async () => {
+  it("a snapshot stands in its device — a start that is given nothing but the device reads it back", async () => {
     const adapter = instance();
-    await (await started(adapter)).saveSnapshot(SKU, DEVICE_ID, snapshot);
-    expect((await started(adapter)).getSnapshots(SKU, DEVICE_ID)).toEqual([snapshot]);
+    const store = await started(adapter);
+    const before = contentOf(adapter);
+    await store.saveSnapshot(SKU, DEVICE_ID, snapshot);
+    const changed = [...contentOf(adapter)].filter(([id, text]) => before.get(id) !== text).map(([id]) => id);
+    expect(changed.filter(inDevice)).not.toEqual([]);
+
+    const next = instance();
+    for (const [id, obj] of adapter.objects) {
+      if (inDevice(id)) {
+        next.objects.set(id, structuredClone(obj));
+      }
+    }
+    for (const [id, state] of adapter.states) {
+      if (inDevice(id)) {
+        next.states.set(id, structuredClone(state));
+      }
+    }
+    expect((await started(next)).getSnapshots(SKU, DEVICE_ID)).toEqual([snapshot]);
   });
 
   it("saving one changes the device alone, no other object and no file", async () => {
@@ -80,10 +109,10 @@ describe("GV-06 local snapshots live in the device", () => {
       [`${NAMESPACE}.devices.h6199-0099`]: { type: "device", common: { name: "Other" }, native: {} },
     });
     const store = await started(adapter);
-    const before = objectsOf(adapter);
+    const before = contentOf(adapter);
     await store.saveSnapshot(SKU, DEVICE_ID, snapshot);
-    const changed = [...objectsOf(adapter)].filter(([id, text]) => before.get(id) !== text).map(([id]) => id);
-    expect(changed.filter(id => id !== DEVICE && !id.startsWith(`${DEVICE}.`))).toEqual([]);
+    const changed = [...contentOf(adapter)].filter(([id, text]) => before.get(id) !== text).map(([id]) => id);
+    expect(changed.filter(id => !inDevice(id))).toEqual([]);
     expect([...adapter.files.keys()]).toEqual([]);
   });
 

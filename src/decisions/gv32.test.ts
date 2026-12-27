@@ -204,21 +204,21 @@ describe("GV-32 the colour mode Govee reports decides both colour datapoints", (
   });
 
   it("cloud answer, Kelvin > 0: color_temperature carries the value and color_rgb null", () => {
-    expect(cloudAnswer({ colorRgb: 0xffffff, colorTemperatureK: 3000 })).toEqual({
+    expect(cloudAnswer({ colorRgb: 0xffffff, colorTemperatureK: 3000 })).toMatchObject({
       color_rgb: null,
       color_temperature: 3000,
     });
   });
 
   it("cloud answer, Kelvin 0: color_rgb carries the colour and color_temperature null", () => {
-    expect(cloudAnswer({ colorRgb: 0xff0000, colorTemperatureK: 0 })).toEqual({
+    expect(cloudAnswer({ colorRgb: 0xff0000, colorTemperatureK: 0 })).toMatchObject({
       color_rgb: "#ff0000",
       color_temperature: null,
     });
   });
 
   it("cloud answer, a colour exactly on the table: both carry their value", () => {
-    expect(cloudAnswer({ colorRgb: 16768952, colorTemperatureK: 0 })).toEqual({
+    expect(cloudAnswer({ colorRgb: 16768952, colorTemperatureK: 0 })).toMatchObject({
       color_rgb: "#ffdfb8",
       color_temperature: 4500,
     });

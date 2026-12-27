@@ -8,9 +8,9 @@ import type { StateManager } from "../state-manager";
 import { describeError } from "../error-category";
 import {
   convertTemperature,
-  declaredTargetUnit,
   shownTemperature,
   shownTemperatureUnit,
+  targetUnitOf,
   type TemperatureUnit,
 } from "../temperature";
 import { deviceLabel, errText, type GoveeDevice } from "../types";
@@ -261,7 +261,7 @@ export async function sendTargetTemperatureCommand(
   const range = fields.find(f => f && f.fieldName === "temperature")?.range;
   // The user wrote in the unit the datapoint carries, the command goes out in the one Govee declares
   // (GV-11). A converted value goes out in whole degrees, and the datapoint is confirmed with what went out.
-  const declared = declaredTargetUnit(cap);
+  const declared = targetUnitOf(device);
   if (!declared) {
     adapter.log.warn(`${deviceLabel(device)}: Govee names no unit for the target temperature — ignoring the write`);
     return null;

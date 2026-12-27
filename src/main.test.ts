@@ -307,7 +307,7 @@ import {
 import { StateManager } from "./lib/state-manager";
 import * as cloudCredsModule from "./lib/handlers/cloud-creds-handler";
 import type { DeviceManager } from "./lib/device-manager";
-import type { GoveeDevice } from "./lib/types";
+import type { CloudStateCapability, GoveeDevice } from "./lib/types";
 import { httpsRequest } from "./lib/http-client";
 import type { CallGate } from "./lib/call-gate";
 import { deriveGoveeClientId } from "./lib/govee-constants";
@@ -4329,14 +4329,18 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
   function likeController(
     adapter: GoveeAdapter,
     onDefault: Listener = () => Promise.resolve(),
-  ): { unchanged: string[] } {
+  ): { unchanged: string[]; orphans: string[] } {
     const i = internalOf(adapter);
     const unchanged: string[] = [];
+    const orphans: string[] = [];
     const own = (id: string): string => id.replace(`${i.namespace}.`, "");
     const turn = (): Promise<void> => new Promise(resolve => setImmediate(resolve));
     const put = (id: string, state: { val?: unknown; ack?: boolean }): void => {
       const before = i.states.get(own(id));
       const now = { val: state.val, ack: state.ack === true };
+      if (!i.objects.has(own(id))) {
+        orphans.push(own(id));
+      }
       if (before && before.val === now.val && before.ack === now.ack) {
         unchanged.push(`${own(id)} = ${String(now.val)}`);
       }
@@ -4378,7 +4382,7 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
         }
       }
     }) as never);
-    return { unchanged };
+    return { unchanged, orphans };
   }
 
   const raw = (hex: string): string => Buffer.from(hex, "hex").toString("base64");
@@ -4424,6 +4428,8 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
     push(...command: string[]): void;
     /** The account's device list. */
     account(settings: Record<string, unknown>, lastData?: Record<string, unknown>): void;
+    /** The values written before their object was there — js-controller warns about each. */
+    orphans: string[];
     /** What one datapoint shows once everything has settled. */
     seen(id: string): Promise<Seen>;
     /** The database refuses a datapoint the unit °F this many times, by default until it is called again with 0. */
@@ -4457,7 +4463,7 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
     dm.devices.set(`${sku}_aabbccddeeff0012`, device);
     dm.onCloudDataReady(device, [device]);
     await settle(20);
-    const { unchanged } = likeController(adapter, onDefault);
+    const { unchanged, orphans } = likeController(adapter, onDefault);
     const path = `${i.stateManager!.devicePrefix(device)}.`;
     type Extend = (id: string, patch: { common?: Common }) => Promise<unknown>;
     const extend = vi.mocked(adapter.extendObject).getMockImplementation() as unknown as Extend;
@@ -4472,6 +4478,7 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
     }) as never);
     return {
       device,
+      orphans,
       host: i.handlerHost as unknown as CloudStateLoaderAdapter,
       push: (...command: string[]): void => dm.handleMqttStatus({ sku, device: DEVICE_ID, state: {}, op: { command } }),
       account: (settings: Record<string, unknown>, lastData: Record<string, unknown> = {}): void => {
@@ -4597,6 +4604,40 @@ describe("GoveeAdapter — a value arrives while its datapoint is being created"
       });
     },
   );
+
+  // Govee declares the capability without a unit and names it beside the value: 77 °F, then 80 °F.
+  const range = { min: 41, max: 95, precision: 1 };
+  const SILENT = { ...TARGET, parameters: { dataType: "INTEGER", range } };
+  const beside = (value: unknown): CloudStateCapability[] => [{ ...SILENT, state: { value } }];
+  it.each(["read", "event"] as const)(
+    "a target temperature whose unit stands only beside the value (%s) has its datapoint before the value",
+    async way => {
+      const h = await house("H7130", undefined, [SILENT]);
+      expect((await h.seen("control.target_temperature")).shown.unit, "no unit, no target temperature").toBeUndefined();
+      const arrives = (value: unknown): void =>
+        void (way === "read"
+          ? writeCloudStateValues(h.host, h.device, beside(value), "changed")
+          : applyCloudCapabilities(h.host, h.device, beside(value)));
+      arrives({ targetTemperature: 77, unit: "Fahrenheit" });
+      expect(await h.seen("control.target_temperature")).toEqual({
+        shown: { val: 25, ack: true, unit: "°C" },
+        unchanged: [],
+      });
+      expect(h.orphans).toEqual([]);
+      arrives({ targetTemperature: 86 });
+      expect((await h.seen("control.target_temperature")).shown, "read in the unit named before").toMatchObject({
+        val: 30,
+      });
+      expect(await h.write("control.target_temperature", 20)).toEqual([{ temperature: 68 }]);
+    },
+  );
+
+  it("a newer answer never stands behind the one whose build it waited for", async () => {
+    const h = await house("H7130", undefined, [SILENT]);
+    void writeCloudStateValues(h.host, h.device, beside({ targetTemperature: 77, unit: "Fahrenheit" }), "changed");
+    void applyCloudCapabilities(h.host, h.device, beside({ targetTemperature: 86 }));
+    expect((await h.seen("control.target_temperature")).shown).toEqual({ val: 30, ack: true, unit: "°C" });
+  });
 
   it("a unit the database refuses leaves every reading in the one the datapoint carries", async () => {
     const h = await house("H7131");

@@ -173,10 +173,14 @@ async function addressed(polls: Array<Record<string, unknown>>): Promise<Sent> {
 }
 
 describe("GV-24 the gateway is the reachability device", () => {
-  it("the adapter takes the sensor's gateway from the account and supports the sensor through it", async () => {
+  it("the sensor follows the gateway the account names for it: reachable with it, gone with it", async () => {
     const s = sensor();
-    await polled([s, device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } })]);
-    expect(s.gatewayDeviceId).toBe(GATEWAY_ID);
+    const gateway = device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } });
+    await polled([s, gateway]);
+    expect(resolveDeviceReachability(s).online).toBe(true);
+    gateway.state.online = false;
+    await polled([s, gateway]);
+    expect(resolveDeviceReachability(s).online).toBe(false);
   });
 
   for (const [when, polls] of [

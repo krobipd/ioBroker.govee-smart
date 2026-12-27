@@ -3250,6 +3250,19 @@ describe("LAN colour-temperature limits follow the device's declared range (audi
     expect(withCloudColorMode(caps("", 4000), [])).toEqual([]);
   });
 
+  it("a cloud state answer gives the two colour datapoints and nothing else (GV-32)", () => {
+    const answer = (rgb: number, kelvin: number): Record<string, unknown> => {
+      const caps: CloudStateCapability[] = [
+        { type: "devices.capabilities.color_setting", instance: "colorRgb", state: { value: rgb } },
+        { type: "devices.capabilities.color_setting", instance: "colorTemperatureK", state: { value: kelvin } },
+      ];
+      return Object.fromEntries(withCloudColorMode(caps, []).map(v => [v.stateId, v.value]));
+    };
+    expect(answer(0xffffff, 3000)).toEqual({ color_rgb: null, color_temperature: 3000 });
+    expect(answer(0xff0000, 0)).toEqual({ color_rgb: "#ff0000", color_temperature: null });
+    expect(answer(16768952, 0)).toEqual({ color_rgb: "#ffdfb8", color_temperature: 4500 });
+  });
+
   it("the cloud state answer reads a table colour as Kelvin only inside that range", () => {
     // 1000 K of the app's table = #ff3800, sent as RGB with Kelvin 0
     const caps: CloudStateCapability[] = [

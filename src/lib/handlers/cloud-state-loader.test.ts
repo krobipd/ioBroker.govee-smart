@@ -50,6 +50,7 @@ function makeRig(devices: GoveeDevice[], deviceRegistry = new DeviceRegistry({ d
     cloudClient: { getDeviceState: (sku: string, id: string) => getDeviceState(sku, id) } as never,
     deviceManager: {
       getDevices: () => devices,
+      noteTargetUnit: () => false,
       // The state read carries Govee's own reachability for the device — the
       // loader hands it straight on, so the stub has to accept it or the whole
       // load throws before any value is written.

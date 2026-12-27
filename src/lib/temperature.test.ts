@@ -8,8 +8,11 @@ import {
   shownTemperature,
   shownTemperatureUnit,
   targetReadingsShown,
+  targetUnitBesideValue,
+  targetUnitOf,
   temperatureUnitOf,
   withoutMeasuredTemperature,
+  withTargetUnit,
 } from "./temperature";
 import type { CloudCapability, CloudStateCapability } from "./types";
 
@@ -107,6 +110,38 @@ describe("the API's answers (GV-11)", () => {
     expect(shown({ temperature: 77 }, "°F", "°C")).toMatchObject({ temperature: 25 });
     expect(shown({ temperature: 25, autoStop: 1 }, "°C", "°F")).toEqual({ temperature: 77, autoStop: 1 });
     expect(shown(25, "°C", "°F")).toBe(77);
+  });
+
+  it("finds the unit an answer names beside a target temperature, and only beside one", () => {
+    const beside = (...values: unknown[]): unknown => targetUnitBesideValue(values.map(target));
+    expect(beside({ targetTemperature: 77, unit: "Fahrenheit" })).toBe("°F");
+    expect(beside({ temperature: "21", temperatureUnit: "Celsius" })).toBe("°C");
+    expect(beside(77, null, { temp: 77 }, { temp: 77, unit: "°F" })).toBe("°F");
+    for (const value of [
+      77,
+      { unit: "Celsius" },
+      { temperature: "", unit: "Celsius" },
+      { temperature: 7, unit: "K" },
+    ]) {
+      expect(beside(value)).toBeUndefined();
+    }
+    const other = { ...HUMIDITY, state: { value: { temperature: 21, unit: "Celsius" } } };
+    expect(targetUnitBesideValue([null as never, other])).toBeUndefined();
+  });
+
+  it("a capability that names no unit takes the one an answer brought, one that names its own keeps it", () => {
+    const silent = declared({ range: { min: 41, max: 95 } });
+    const own = declared({ unit: "unit.celsius" });
+    const learned = { targetTemperatureUnit: "°F" } as const;
+    expect(declaredTargetUnit(withTargetUnit(silent, learned))).toBe("°F");
+    expect(withTargetUnit(silent, learned).parameters).toMatchObject({ range: { min: 41, max: 95 } });
+    expect(withTargetUnit(silent, {})).toBe(silent);
+    expect(withTargetUnit(own, learned)).toBe(own);
+    expect(withTargetUnit(HUMIDITY, learned)).toBe(HUMIDITY);
+    expect(targetUnitOf({ capabilities: [HUMIDITY, silent], ...learned })).toBe("°F");
+    expect(targetUnitOf({ capabilities: [own], ...learned })).toBe("°C");
+    expect(targetUnitOf({ capabilities: [silent] })).toBeUndefined();
+    expect(targetUnitOf({ capabilities: [HUMIDITY], ...learned })).toBeUndefined();
   });
 
   it("drops a target temperature nobody names a unit for, or one it does not know", () => {

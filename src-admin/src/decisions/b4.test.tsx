@@ -73,35 +73,49 @@ beforeEach(() => {
   I18n.setLanguage("en");
 });
 
+/**
+ * The values that left the card with a message.
+ *
+ * @param message the message
+ */
+const carried = (message: { data: Record<string, unknown> } | undefined): unknown[] =>
+  Object.values(message?.data ?? {});
+
 describe("B4 login and two-factor code in the connection card", () => {
-  it("the settings page mounts the connection card, and no flat button beside it sends what the card sends", async () => {
+  it("the settings page mounts the connection card, and no flat button beside it sends the login or the code", async () => {
     const { sent } = renderCard();
     fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
     await act(() => Promise.resolve());
+    // Both messages of the card: the login, and the one that carries the code Govee then asks for.
+    const field = screen.queryByLabelText(I18n.t("gsw_conn_code_label"));
+    if (field) {
+      fireEvent.change(field, { target: { value: "123456" } });
+      fireEvent.click(await screen.findByRole("button", { name: I18n.t("gsw_conn_connect_btn") }));
+      await act(() => Promise.resolve());
+    }
     const ofTheCard = new Set(sent.map(message => message.command));
-    const text = fs.readFileSync(path.join(process.cwd(), "..", "admin", "jsonConfig.json"), "utf-8");
+
+    const page = path.join(process.cwd(), "..", "admin");
+    const texts = JSON.parse(fs.readFileSync(path.join(page, "i18n", "en.json"), "utf-8")) as Record<string, string>;
     const names: string[] = [];
-    const commands: string[] = [];
-    JSON.parse(text, (key, value: unknown) => {
+    const flat: string[] = [];
+    JSON.parse(fs.readFileSync(path.join(page, "jsonConfig.json"), "utf-8"), (key, value: unknown) => {
       if (key === "name" && typeof value === "string") {
         names.push(value);
       }
-      if (key === "command" && typeof value === "string") {
-        commands.push(value);
+      const { command, label } = (value ?? {}) as { command?: unknown; label?: unknown };
+      if (typeof command === "string") {
+        // What the user reads on it and what it hands over tell a login or code button under any command.
+        const said = `${JSON.stringify(value)} ${typeof label === "string" ? (texts[label] ?? "") : ""}`;
+        if (ofTheCard.has(command) || /\blog-?\s?in|\bsign-?\s?in|login|code|verif|factor|2fa/i.test(said)) {
+          flat.push(command);
+        }
       }
       return value;
     });
     expect(names.some(n => n.endsWith("/ConnectionConfig"))).toBe(true);
-    expect(commands.filter(command => ofTheCard.has(command))).toEqual([]);
+    expect(flat).toEqual([]);
   });
-
-  /**
-   * The values that left the card with a message.
-   *
-   * @param message the message
-   */
-  const carried = (message: { data: Record<string, unknown> } | undefined): unknown[] =>
-    Object.values(message?.data ?? {});
 
   it("the login runs through the card: its button sends it", async () => {
     const { sent } = renderCard();

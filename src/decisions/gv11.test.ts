@@ -361,13 +361,23 @@ describe("GV-11 the measured temperature comes only over the Govee account", () 
 });
 
 describe("GV-11 a target temperature is read in the unit Govee names for it", () => {
-  it("a value that names its own unit is read in it, one that names none in the declared unit", async () => {
-    const h = house("H7135", [target("Celsius")], false);
+  it("Govee names it beside the value: 77 in °F is 25 °C", async () => {
+    const h = house("H7135", [target(null)], false);
     await h.build();
-    await h.api({ ...target("Celsius"), state: { value: { targetTemperature: 77, unit: "Fahrenheit" } } });
+    await h.api({ ...target(null), state: { value: { targetTemperature: 77, unit: "Fahrenheit" } } });
     expect(h.shown(TARGET)).toMatchObject({ val: 25, unit: "°C" });
-    await h.api({ ...target("Celsius"), state: { value: { targetTemperature: 21 } } });
-    expect(h.shown(TARGET)).toMatchObject({ val: 21, unit: "°C" });
+  });
+
+  it("Govee names it where it declares the capability: 77 in °F is 25 °C, 21 in °C is 21 °C", async () => {
+    for (const [unit, value, val] of [
+      ["Fahrenheit", 77, 25],
+      ["Celsius", 21, 21],
+    ] as const) {
+      const h = house("H7135", [target(unit)], false);
+      await h.build();
+      await h.api({ ...target(unit), state: { value: { targetTemperature: value } } });
+      expect(h.shown(TARGET)).toMatchObject({ val, unit: "°C" });
+    }
   });
 });
 

@@ -1,7 +1,7 @@
 import { CommandRouter, type BrokerCommandClient, type TransportDecision } from "./command-router";
 import type { DeviceRegistry } from "./device-registry";
 import { DiagnosticsCollector } from "./diagnostics";
-import { GOVEE_DEVICE_TYPE, isAppGroup, isPseudoGroupSku, APP_GROUP_SKU } from "./govee-constants";
+import { APP_GROUP_SKU, GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE, isAppGroup, isPseudoGroupSku } from "./govee-constants";
 import { LogOnce } from "./log-once";
 import {
   behindGateway,
@@ -72,8 +72,10 @@ import {
   appTemperatureCalibration,
   appTemperatureUnit,
   carriesTemperature,
+  declaredTargetUnit,
   isMeasuredTemperature,
   shownTemperatureUnit,
+  targetUnitBesideValue,
   withoutMeasuredTemperature,
   type TemperatureUnit,
 } from "./temperature";
@@ -1988,6 +1990,29 @@ export class DeviceManager {
     if (before !== unit && carriesTemperature(device)) {
       this.onCloudDataReady?.(device, this.getDevices());
     }
+  }
+
+  /**
+   * Remember the unit an answer names beside a target temperature whose capability names none (GV-11). The device is
+   * built again with it: only now has it a target temperature.
+   *
+   * @param device The device
+   * @param caps The answer
+   * @returns whether the device's target temperature stands on such a unit — every answer then waits for the builds
+   *   queued before it, so that the first finds its datapoint and no later one overtakes it
+   */
+  noteTargetUnit(device: GoveeDevice, caps: CloudStateCapability[]): boolean {
+    const cap = device.capabilities.find(c => c?.type === GOVEE_CAP_TYPE.TEMPERATURE_SETTING);
+    if (!cap || declaredTargetUnit(cap)) {
+      return false;
+    }
+    const unit = targetUnitBesideValue(caps);
+    if (unit && device.targetTemperatureUnit !== unit) {
+      device.targetTemperatureUnit = unit;
+      this.saveDevicesToCache();
+      this.onCloudDataReady?.(device, this.getDevices());
+    }
+    return device.targetTemperatureUnit !== undefined;
   }
 
   /**
