@@ -16,9 +16,7 @@ import { makeConnectionApi } from "./useConnectionApi";
 export interface ConnectionSocketFull {
   /** Fire a `mqttAuth` action at the adapter instance. */
   sendTo(instance: string, command: string, data: unknown): Promise<unknown>;
-  /** Read one state once (for the initial dot color). */
-  getState(id: string): Promise<ioBroker.State | null | undefined>;
-  /** Subscribe to a state; `cb` fires on every change. */
+  /** Subscribe to a state; `cb` gets its current value right away and fires on every change. */
   subscribeState(id: string, cb: ioBroker.StateChangeHandler): Promise<void> | void;
   /** Drop a subscription — must be called with the SAME `cb` reference. */
   unsubscribeState(id: string, cb: ioBroker.StateChangeHandler): void;
@@ -63,8 +61,10 @@ interface LiveConnected {
  * `info.verificationPending` and return their live values. The change handlers
  * are created once per (socket, namespace) effect run and used for BOTH
  * subscribe and unsubscribe, so no subscription leaks on unmount or namespace
- * change. The card only ever reads these — it never triggers a login, so it
- * cannot contribute to the account-login storm guard (#39).
+ * change. The current value comes with the subscription: a read of our own could
+ * answer late and set a newer value back. The card only ever reads these — it
+ * never triggers a login, so it cannot contribute to the account-login storm
+ * guard (#39).
  *
  * @param socket    Admin socket, or null before it is ready
  * @param namespace Adapter instance namespace
@@ -97,15 +97,6 @@ function useLiveConnected(socket: ConnectionSocketFull | null, namespace: string
       }
     };
 
-    void Promise.resolve(socket.getState(cloudId))
-      .then(s => onCloud(cloudId, s))
-      .catch(() => undefined);
-    void Promise.resolve(socket.getState(mqttId))
-      .then(s => onMqtt(mqttId, s))
-      .catch(() => undefined);
-    void Promise.resolve(socket.getState(verifyId))
-      .then(s => onVerify(verifyId, s))
-      .catch(() => undefined);
     void Promise.resolve(socket.subscribeState(cloudId, onCloud)).catch(() => undefined);
     void Promise.resolve(socket.subscribeState(mqttId, onMqtt)).catch(() => undefined);
     void Promise.resolve(socket.subscribeState(verifyId, onVerify)).catch(() => undefined);

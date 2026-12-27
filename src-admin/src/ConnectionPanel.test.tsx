@@ -9,8 +9,8 @@ import type { AuthResponse } from "../../src/lib/auth-status";
 type Handler = (id: string, state: { val: unknown } | null | undefined) => void;
 
 /**
- * Scriptable fake admin socket: records `sendTo` calls, serves initial state
- * values, and lets a test `emit` a live state change to the subscribers. No
+ * Scriptable fake admin socket: records `sendTo` calls, serves each state's value
+ * on subscribing, and lets a test `emit` a live state change to the subscribers. No
  * real socket — the panel drives the real `makeConnectionApi` + live-status
  * hook against this.
  *
@@ -32,10 +32,11 @@ function fakeSocket(opts: { states?: Record<string, unknown>; auth?: AuthRespons
       sent.push({ command, data: data as Record<string, unknown> });
       return Promise.resolve(auth);
     },
-    getState: (id: string) => Promise.resolve(id in states ? { val: states[id] } : null),
-    subscribeState: (id: string, cb: Handler) => {
+    // As the admin's socket client does it: it subscribes, then reads the value and hands it to the same handler.
+    subscribeState: async (id: string, cb: Handler) => {
       subs.set(id, [...(subs.get(id) ?? []), cb]);
-      return Promise.resolve();
+      await Promise.resolve();
+      cb(id, id in states ? { val: states[id] } : null);
     },
     unsubscribeState: (id: string, cb: Handler) => {
       subs.set(
@@ -217,7 +218,7 @@ describe("ConnectionPanel", () => {
 
   it("info.verificationPending opens the code field passively — without a click", async () => {
     const { emit, sent } = renderPanel();
-    // Let the live-status effect subscribe + settle the initial getState reads.
+    // Let the live-status effect subscribe + settle the values the socket hands over.
     await act(() => Promise.resolve());
     expect(screen.queryByLabelText(I18n.t("gsw_conn_code_label"))).toBeNull();
     act(() => emit("govee-smart.0.info.verificationPending", true));
@@ -229,6 +230,32 @@ describe("ConnectionPanel", () => {
     renderPanel({ states: { "govee-smart.0.info.mqttConnected": true } });
     await waitFor(() => expect(screen.getByTestId("dot-mqtt").getAttribute("data-on")).toBe("true"));
     expect(screen.getByTestId("dot-cloud").getAttribute("data-on")).toBe("false");
+  });
+
+  it("a state that changes while the card opens is not set back by an older answer", async () => {
+    const { socket, emit } = fakeSocket({});
+    const answers: Array<() => void> = [];
+    (socket as { getState?: unknown }).getState = () =>
+      new Promise(resolve => answers.push(() => resolve({ val: false })));
+    render(
+      <ConnectionPanel
+        socket={socket}
+        namespace="govee-smart.0"
+        values={{ apiKey: "", email: "", password: "", code: "" }}
+        onChange={vi.fn()}
+      />,
+    );
+    await act(() => Promise.resolve());
+    act(() => {
+      emit("govee-smart.0.info.cloudConnected", true);
+      emit("govee-smart.0.info.mqttConnected", true);
+    });
+    await act(async () => {
+      answers.forEach(answer => answer());
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(screen.getByTestId("dot-cloud").getAttribute("data-on")).toBe("true");
+    expect(screen.getByTestId("dot-mqtt").getAttribute("data-on")).toBe("true");
   });
 
   it("disables Connect until both email and password are present", () => {
