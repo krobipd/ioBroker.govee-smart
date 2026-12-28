@@ -107,12 +107,10 @@ interface Sent {
 }
 
 /**
- * Both devices have addresses of their own: the account names a topic for each, and each answers the LAN search. Then the
- * adapter's periodic status check runs, and the user switches both.
- *
- * @param polls what the account says about the device's gateway, poll by poll
+ * Both devices have addresses of their own: the account names a topic for each — and for the one its gateway —, and each
+ * answers the LAN search. Then the adapter's periodic status check runs, and the user switches both.
  */
-async function addressed(polls: Array<Record<string, unknown>>): Promise<Sent> {
+async function addressed(): Promise<Sent> {
   const sent: Sent = { topics: [], ips: [] };
   const now = {
     ...(timers as object),
@@ -152,17 +150,15 @@ async function addressed(polls: Array<Record<string, unknown>>): Promise<Sent> {
       dm.handleLanDiscovery({ sku, device: id, ip });
     });
   found();
-  for (const gateway of polls) {
-    const entries = [BEHIND, ALONE].map(({ sku, id, topic }) => ({
-      sku,
-      device: id,
-      deviceName: sku,
-      lastData: {},
-      settings: { topic, ...(sku === BEHIND.sku ? gateway : {}) },
-    }));
-    dm.setApiClient({ hasBearerToken: () => true, fetchDeviceList: () => Promise.resolve(entries) } as never);
-    await dm.pollAppApi();
-  }
+  const entries = [BEHIND, ALONE].map(({ sku, id, topic }) => ({
+    sku,
+    device: id,
+    deviceName: sku,
+    lastData: {},
+    settings: { topic, ...(sku === BEHIND.sku ? { gatewayInfo: { sku: "H5044", device: GATEWAY_ID } } : {}) },
+  }));
+  dm.setApiClient({ hasBearerToken: () => true, fetchDeviceList: () => Promise.resolve(entries) } as never);
+  await dm.pollAppApi();
   found();
   // Without the address on the LAN the status check asks over the account; with it the switch goes over the LAN
   dm.requestStaleStatuses(Date.now());
@@ -183,22 +179,17 @@ describe("GV-24 the gateway is the reachability device", () => {
     expect(resolveDeviceReachability(s).online).toBe(false);
   });
 
-  for (const [when, polls] of [
-    ["", [{ gatewayInfo: { sku: "H5044", device: GATEWAY_ID } }]],
-    [", also when a later list leaves its gateway out", [{ gatewayInfo: { sku: "H5044", device: GATEWAY_ID } }, {}]],
-  ] as const) {
-    it(`a device with a gateway is never asked itself over the account${when}`, async () => {
-      const { topics } = await addressed([...polls]);
-      need(topics.includes(ALONE.topic), "the device without a gateway was asked");
-      expect(topics).not.toContain(BEHIND.topic);
-    });
+  it("a device with a gateway is never asked itself over the account", async () => {
+    const { topics } = await addressed();
+    need(topics.includes(ALONE.topic), "the device without a gateway was asked");
+    expect(topics).not.toContain(BEHIND.topic);
+  });
 
-    it(`a device with a gateway never gets a LAN datagram itself${when}`, async () => {
-      const { ips } = await addressed([...polls]);
-      need(ips.includes(ALONE.ip), "the device without a gateway got its command");
-      expect(ips).not.toContain(BEHIND.ip);
-    });
-  }
+  it("a device with a gateway never gets a LAN datagram itself", async () => {
+    const { ips } = await addressed();
+    need(ips.includes(ALONE.ip), "the device without a gateway got its command");
+    expect(ips).not.toContain(BEHIND.ip);
+  });
 
   it("a dead gateway makes the sensor behind it not reachable, however fresh its last reading", async () => {
     const s = sensor();

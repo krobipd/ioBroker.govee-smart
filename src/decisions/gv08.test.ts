@@ -16,6 +16,8 @@ import { CommandRouter } from "../lib/command-router";
 import { DeviceManager } from "../lib/device-manager";
 import { DeviceIdRegistry } from "../lib/device-id";
 import { DeviceRegistry } from "../lib/device-registry";
+import { loadCloudStates } from "../lib/handlers/cloud-state-loader";
+import { makeReportSource } from "../lib/handlers/diagnostics-report";
 import { RateLimiter, type CallLane } from "../lib/rate-limiter";
 import type { GoveeDevice } from "../lib/types";
 
@@ -38,6 +40,11 @@ const timers = {
 
 const call = (): Promise<void> => Promise.resolve();
 
+/**
+ * A light with a snapshot saved in the Govee app — its packets come over the App interface too.
+ *
+ * @param deviceId the id it carries
+ */
 function light(deviceId: string): GoveeDevice {
   return {
     sku: "H6199",
@@ -56,6 +63,11 @@ function light(deviceId: string): GoveeDevice {
           ],
         },
       },
+      {
+        type: "devices.capabilities.dynamic_scene",
+        instance: "snapshot",
+        parameters: { dataType: "ENUM", options: [{ name: "Evening", value: 1 }] },
+      },
     ],
     scenes: [],
     diyScenes: [],
@@ -72,40 +84,20 @@ function light(deviceId: string): GoveeDevice {
 const A = light("AA:BB:CC:DD:EE:FF:00:0A");
 const B = light("AA:BB:CC:DD:EE:FF:00:0B");
 
-/** A light with a snapshot saved in the Govee app — its packets come over the App interface too. */
-const WITH_SNAPSHOT: GoveeDevice = {
-  ...A,
-  capabilities: [
-    ...A.capabilities,
-    {
-      type: "devices.capabilities.dynamic_scene",
-      instance: "snapshot",
-      parameters: { dataType: "ENUM", options: [{ name: "Evening", value: 1 }] },
-    },
-  ],
-};
-
 /** The pot a caller names; one that names none gets the limiter's own default. */
 type Booked = CallLane | undefined;
 
 /** The pot the running call was booked on. */
 const running = new AsyncLocalStorage<{ lane: Booked }>();
 
-/** A limiter that records the pot of every call the adapter books. */
-function recording(): { limiter: RateLimiter; lanes: Booked[] } {
+/** A limiter with every window empty; a call that runs knows the pot it was booked on. */
+function limiterOf(): RateLimiter {
   const limiter = new RateLimiter(log, timers, undefined, () => 1_000_000);
-  const lanes: Booked[] = [];
   const tracked = limiter.executeTracked.bind(limiter);
-  limiter.executeTracked = (fn, lane, ...rest) => {
-    lanes.push(lane);
-    return tracked(() => running.run({ lane }, fn), lane, ...rest);
-  };
+  limiter.executeTracked = (fn, lane, ...rest) => tracked(() => running.run({ lane }, fn), lane, ...rest);
   const tried = limiter.tryExecute.bind(limiter);
-  limiter.tryExecute = (fn, lane, ...rest) => {
-    lanes.push(lane);
-    return tried(() => running.run({ lane }, fn), lane, ...rest);
-  };
-  return { limiter, lanes };
+  limiter.tryExecute = (fn, lane, ...rest) => tried(() => running.run({ lane }, fn), lane, ...rest);
+  return limiter;
 }
 
 /**
@@ -123,86 +115,158 @@ function need(ok: boolean, what: string): void {
 const POTS = ["device list", "App interface", "commands to A", "commands to B", "reads of A", "reads of B"] as const;
 type Pot = (typeof POTS)[number];
 
-/** Govee's App interface: every call notes the pot it was booked on. */
-function appInterface(): { client: unknown; lanes: Booked[] } {
-  const lanes: Booked[] = [];
-  const answer = (): Promise<unknown[]> => {
-    lanes.push(running.getStore()?.lane);
+/** What reached Govee, each call filed by what it is, whoever made it. */
+interface Reached {
+  /** The pots the calls of each kind were booked on, each pot once. */
+  pots: Record<Pot, Booked[]>;
+  /** The calls to Govee's cloud that no limiter ran. */
+  past: string[];
+  /** Every call by its kind, in its order. */
+  calls: string[];
+}
+
+/** Govee's servers: every call notes the pot it was booked on. */
+function govee(): { reached: Reached; cloud: unknown; app: unknown } {
+  const reached: Reached = {
+    pots: {
+      "device list": [],
+      "App interface": [],
+      "commands to A": [],
+      "commands to B": [],
+      "reads of A": [],
+      "reads of B": [],
+    },
+    past: [],
+    calls: [],
+  };
+  const book = (pot: Pot, lane: Booked): void => {
+    if (!reached.pots[pot].some(known => JSON.stringify(known) === JSON.stringify(lane))) {
+      reached.pots[pot].push(lane);
+    }
+  };
+  const asked = <T>(what: string, pot: Pot, answer: T): Promise<T> => {
+    const booked = running.getStore();
+    reached.calls.push(what);
+    if (booked) {
+      book(pot, booked.lane);
+    } else {
+      reached.past.push(what);
+    }
+    return Promise.resolve(answer);
+  };
+  const appAnswer = (): Promise<unknown[]> => {
+    reached.calls.push("App interface");
+    book("App interface", running.getStore()?.lane);
     return Promise.resolve([]);
   };
+  const who = (deviceId: string): "A" | "B" => (deviceId === A.deviceId ? "A" : "B");
+  const listed = [A, B].map(({ sku, deviceId, name, type, capabilities }) => ({
+    sku,
+    device: deviceId,
+    deviceName: name,
+    type,
+    capabilities,
+  }));
   return {
-    lanes,
-    client: {
+    reached,
+    cloud: {
+      getDevices: () => asked("device list", "device list", listed),
+      getDeviceState: (_sku: string, id: string) => asked(`state of ${who(id)}`, `reads of ${who(id)}`, []),
+      // no DIY scene among them: only then the adapter asks for the DIY scenes on their own
+      getScenes: (_sku: string, id: string) =>
+        asked(`scenes of ${who(id)}`, `reads of ${who(id)}`, {
+          lightScenes: [],
+          diyScenes: [],
+          snapshots: [{ name: "Evening", value: { id: 1 } }],
+        }),
+      getDiyScenes: (_sku: string, id: string) => asked(`DIY scenes of ${who(id)}`, `reads of ${who(id)}`, []),
+      controlDevice: (_sku: string, id: string) => asked(`command to ${who(id)}`, `commands to ${who(id)}`, undefined),
+    },
+    app: {
       hasBearerToken: () => true,
-      fetchSceneLibrary: answer,
-      fetchMusicLibrary: answer,
-      fetchDiyLibrary: answer,
-      fetchSkuFeatures: answer,
-      fetchSnapshots: answer,
+      fetchSceneLibrary: appAnswer,
+      fetchMusicLibrary: appAnswer,
+      fetchDiyLibrary: appAnswer,
+      fetchSkuFeatures: appAnswer,
+      fetchSnapshots: appAnswer,
     },
   };
 }
 
-/**
- * The pots the real callers book: the router its commands, the device manager the device list, the state reads and what
- * it asks the App interface — when a light's scenes are loaded and for the diagnostics report.
- */
-async function realPots(): Promise<Record<Pot, Booked[]>> {
-  const empty = new DeviceRegistry({ data: { devices: {} } });
-  const router = new CommandRouter(log, timers, empty);
-  router.setCloudClient({ controlDevice: () => Promise.resolve() } as never);
-  const commands = recording();
-  router.setRateLimiter(commands.limiter);
-  await router.sendCommand(A, "power", true);
-  await router.sendCommand(B, "power", true);
-
-  const cloud = {
-    getDeviceState: () => Promise.resolve([]),
-    getDevices: () => Promise.resolve([]),
-    getScenes: () =>
-      Promise.resolve({ lightScenes: [], diyScenes: [], snapshots: [{ name: "Evening", value: { id: 1 } }] }),
-    getDiyScenes: () => Promise.resolve([]),
-  };
-  const dm = new DeviceManager(log, timers, empty, new DeviceIdRegistry());
-  dm.setCloudClient(cloud as never);
-  const list = recording();
-  dm.setRateLimiter(list.limiter);
-  await dm.loadFromCloud();
-  const reads = recording();
-  dm.setRateLimiter(reads.limiter);
-  const devices = (dm as unknown as { devices: Map<string, GoveeDevice> }).devices;
-  devices.set("A", { ...A, state: { online: true } });
-  devices.set("B", { ...B, state: { online: true } });
-  await dm.refreshExpiringReachability();
-
-  const loader = new DeviceManager(log, timers, empty, new DeviceIdRegistry());
-  const { sku, deviceId, name, type, capabilities } = WITH_SNAPSHOT;
-  const listed = { sku, device: deviceId, deviceName: name, type, capabilities };
-  loader.setCloudClient({ ...cloud, getDevices: () => Promise.resolve([listed]) } as never);
-  await loader.loadFromCloud();
-  const load = appInterface();
-  loader.setApiClient(load.client as never);
-  loader.setRateLimiter(recording().limiter);
-  await loader.refreshSceneDataForDevice(deviceId);
-  const report = appInterface();
-  loader.setApiClient(report.client as never);
-  loader.setRateLimiter(recording().limiter);
-  await loader.readLibrariesLive(loader.getDevices()[0]);
-
-  need(
-    commands.lanes.length === 2 && list.lanes.length === 1 && reads.lanes.length === 2,
-    "every caller booked its call",
-  );
-  need(load.lanes.length > 0 && report.lanes.length > 0, "the App interface was asked");
-  return {
-    "device list": list.lanes,
-    "App interface": [...load.lanes, ...report.lanes],
-    "commands to A": [commands.lanes[0]],
-    "commands to B": [commands.lanes[1]],
-    "reads of A": [reads.lanes[0]],
-    "reads of B": [reads.lanes[1]],
-  };
+/** The scenes a light gets when the list was loaded come in the background. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 10; i++) {
+    await new Promise(resolve => setImmediate(resolve));
+  }
 }
+
+/**
+ * The calls of the real callers for the lights A and B: the router its commands, the device manager the device list, the
+ * scenes and the reachability, the state load of the start, and the live read of the diagnostics report.
+ */
+async function realCalls(): Promise<Reached> {
+  const registry = new DeviceRegistry({ data: { devices: {} } });
+  const { reached, cloud, app } = govee();
+  const router = new CommandRouter(log, timers, registry);
+  const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
+  router.setCloudClient(cloud as never);
+  dm.setCloudClient(cloud as never);
+  dm.setApiClient(app as never);
+
+  /**
+   * One caller with every window empty, so that nothing of it waits. What it asks for is its own business.
+   *
+   * @param who the caller
+   * @param run what it does with the limiter
+   */
+  const caller = async (who: string, run: (limiter: RateLimiter) => Promise<unknown>): Promise<void> => {
+    const before = reached.calls.length;
+    const limiter = limiterOf();
+    router.setRateLimiter(limiter);
+    dm.setRateLimiter(limiter);
+    await run(limiter);
+    await settle();
+    need(reached.calls.length > before, `${who} reached Govee`);
+  };
+
+  await caller("the command", async () => {
+    await router.sendCommand(A, "power", true);
+    await router.sendCommand(B, "power", true);
+  });
+  await caller("the load", () => dm.loadFromCloud());
+  await caller("the reachability check", () => dm.refreshExpiringReachability());
+  const adapter = {
+    log,
+    cloudClient: cloud,
+    deviceManager: dm,
+    stateManager: { devicePrefix: (d: GoveeDevice) => `devices.${d.deviceId}` },
+    deviceRegistry: registry,
+    setState: () => Promise.resolve(),
+    setStateChanged: () => Promise.resolve(),
+  };
+  await caller("the state load", limiter => loadCloudStates({ ...adapter, rateLimiter: limiter } as never));
+  for (const x of ["A", "B"]) {
+    const { deviceId } = x === "A" ? A : B;
+    const device = dm.getDevices().find(d => d.deviceId === deviceId);
+    if (!device) {
+      throw new Error(`precondition: the adapter knows light ${x}`);
+    }
+    await caller("the refresh of a light", () => dm.refreshSceneDataForDevice(deviceId));
+    await caller("the scenes of the report", () => dm.readLibrariesLive(device));
+    await caller("the report", limiter =>
+      makeReportSource({ ...adapter, rateLimiter: limiter } as never).readLive(deviceId),
+    );
+  }
+  // Every kind of call arrived from one of them, so that no pot is judged empty.
+  const kinds = ["A", "B"].flatMap(x => ["state of", "scenes of", "DIY scenes of", "command to"].map(k => `${k} ${x}`));
+  for (const kind of ["device list", "App interface", ...kinds]) {
+    need(reached.calls.includes(kind), `${kind} arrived`);
+  }
+  return reached;
+}
+
+/** The pots the real callers book. */
+const realPots = async (): Promise<Record<Pot, Booked[]>> => (await realCalls()).pots;
 
 /**
  * Spend calls on a pot until the limiter stops running them at once.
@@ -220,6 +284,10 @@ async function drain(limiter: RateLimiter, lanes: Booked[], run = call): Promise
 }
 
 describe("GV-08 one pot per actor", () => {
+  it("every call to Govee's cloud is booked on a pot", async () => {
+    expect((await realCalls()).past).toEqual([]);
+  });
+
   for (const spent of POTS) {
     it(`the pot of the ${spent} is its own: spent, it holds none of the others`, async () => {
       const pots = await realPots();

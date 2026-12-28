@@ -66,6 +66,82 @@ const MUSIC = {
     ],
   },
 } as CloudCapability;
+const BASIC: CloudCapability[] = [ON_OFF, { type: "devices.capabilities.range", instance: "brightness" }, MUSIC];
+const COLOUR: CloudCapability[] = [
+  { type: "devices.capabilities.color_setting", instance: "colorRgb" },
+  { type: "devices.capabilities.color_setting", instance: "colorTemperatureK" },
+];
+/** What a strip takes over the API besides power, brightness, colour and music. */
+const OF_A_STRIP = [
+  { type: "devices.capabilities.dynamic_scene", instance: "lightScene" },
+  { type: "devices.capabilities.dynamic_scene", instance: "diyScene" },
+  { type: "devices.capabilities.dynamic_scene", instance: "snapshot" },
+  {
+    type: "devices.capabilities.mode",
+    instance: "presetScene",
+    parameters: { dataType: "ENUM", options: [{ name: "Reading", value: 1 }] },
+  },
+  { type: "devices.capabilities.segment_color_setting", instance: "segmentedColorRgb" },
+  { type: "devices.capabilities.segment_color_setting", instance: "segmentedBrightness" },
+  { type: "devices.capabilities.toggle", instance: "gradientToggle" },
+] as CloudCapability[];
+/** A switch the adapter has no command of its own for: its datapoint names the capability it writes. */
+const SWITCH = { type: "devices.capabilities.toggle", instance: "oscillationToggle" };
+const SWITCH_AT = "control.oscillation_toggle";
+/** What an appliance takes: its modes with their levels, a target temperature in °C with the auto stop, a switch. */
+const OF_AN_APPLIANCE = [
+  {
+    type: "devices.capabilities.work_mode",
+    instance: "workMode",
+    parameters: {
+      dataType: "STRUCT",
+      fields: [
+        {
+          fieldName: "workMode",
+          dataType: "ENUM",
+          options: [
+            { name: "gearMode", value: 1 },
+            { name: "Auto", value: 2 },
+          ],
+        },
+        {
+          fieldName: "modeValue",
+          dataType: "ENUM",
+          options: [
+            {
+              name: "gearMode",
+              options: [
+                { name: "Low", value: 1 },
+                { name: "High", value: 3 },
+              ],
+            },
+            { name: "Auto", defaultValue: 0 },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    type: "devices.capabilities.temperature_setting",
+    instance: "targetTemperature",
+    parameters: {
+      dataType: "STRUCT",
+      fields: [
+        {
+          fieldName: "autoStop",
+          dataType: "ENUM",
+          options: [
+            { name: "Auto Stop", value: 1 },
+            { name: "Maintain", value: 0 },
+          ],
+        },
+        { fieldName: "temperature", dataType: "INTEGER", range: { min: 5, max: 30, precision: 1 } },
+        { fieldName: "unit", dataType: "ENUM", defaultValue: "Celsius" },
+      ],
+    },
+  },
+  SWITCH,
+] as CloudCapability[];
 
 function light(extra: Partial<GoveeDevice>): GoveeDevice {
   return {
@@ -73,7 +149,7 @@ function light(extra: Partial<GoveeDevice>): GoveeDevice {
     deviceId: "AA:BB:CC:DD:EE:FF:00:13",
     name: "Desk",
     type: "devices.types.light",
-    capabilities: [ON_OFF, { type: "devices.capabilities.range", instance: "brightness" }, MUSIC],
+    capabilities: BASIC,
     scenes: [],
     diyScenes: [],
     snapshots: [],
@@ -100,12 +176,24 @@ const lanLight = (): GoveeDevice =>
     segmentCount: 5,
   });
 /** A light without LAN and without a Govee account: no report of it reaches the adapter. */
-const cloudLight = (): GoveeDevice => light({});
+const cloudLight = (): GoveeDevice =>
+  light({
+    capabilities: [...BASIC, ...COLOUR, ...OF_A_STRIP],
+    scenes: [{ name: "Aurora", value: { id: 1 } }],
+    diyScenes: [{ name: "Mine", value: { id: 2 } }],
+    snapshots: [{ name: "Evening", value: 1 }] as never,
+    segmentCount: 5,
+  });
 /** An appliance without a Govee account: Govee grants it a small number of calls a day of its own. */
-const appliance = (): GoveeDevice => light({ sku: "H7127", type: "devices.types.air_purifier" });
+const appliance = (): GoveeDevice =>
+  light({ sku: "H7127", type: "devices.types.air_purifier", capabilities: [ON_OFF, ...OF_AN_APPLIANCE] });
 /** A light without LAN whose status push arrives over the Govee account. */
 const accountLight = (): GoveeDevice =>
-  light({ iotTopic: "GD/desk", channels: { lan: false, mqtt: true, cloud: true } });
+  light({
+    iotTopic: "GD/desk",
+    channels: { lan: false, mqtt: true, cloud: true },
+    capabilities: [...BASIC, ...COLOUR],
+  });
 
 /**
  * A precondition of the test, no statement of the rule: it ends the test with a plain error.
@@ -138,6 +226,8 @@ interface Home {
   asked(): number;
   /** How many datagrams with a command went to the LAN socket. */
   sent(): number;
+  /** How many commands arrived at Govee's server. */
+  arrived(): number;
 }
 
 /**
@@ -153,6 +243,7 @@ function home(
 ): Home {
   let asked = 0;
   let sent = 0;
+  let arrived = 0;
   const registry = new DeviceRegistry({ data: { devices: {} } });
   const adapter = new FakeAdapter({ namespace: NS });
   const timers = {
@@ -175,6 +266,8 @@ function home(
         asked++;
         const capabilities = [{ ...ON_OFF, state: { value: opts.power ?? 0 } }];
         value = { code: 200, msg: "success", payload: { sku: dev.sku, device: dev.deviceId, capabilities } };
+      } else {
+        arrived++;
       }
       return Promise.resolve({ value, statusCode: 200 });
     }) as never),
@@ -241,6 +334,11 @@ function home(
     await writeCloudStateValues(adapter as never, d, caps, "changed");
   });
   const id = (suffix: string): string => `${NS}.${states.devicePrefix(dev)}.${suffix}`;
+  adapter.objects.set(id(SWITCH_AT), {
+    type: "state",
+    common: { type: "boolean", role: "switch", read: true, write: true },
+    native: { capabilityType: SWITCH.type, capabilityInstance: SWITCH.instance },
+  });
   const settled = async (): Promise<void> => {
     for (let i = 0; i < 10; i++) {
       await new Promise(resolve => setImmediate(resolve));
@@ -273,6 +371,7 @@ function home(
     },
     asked: () => asked,
     sent: () => sent,
+    arrived: () => arrived,
   };
 }
 
@@ -406,6 +505,21 @@ describe("GV-13 where Govee delivers a report, only the report confirms", () => 
   for (const [what, suffix, wish, before, after] of [
     ["power", POWER, true, { onOff: 0 }, { onOff: 1 }],
     ["brightness", "control.brightness", 40, { brightness: 10 }, { brightness: 40 }],
+    // a push carries colour and colour temperature side by side: only both together name the mode the light is in
+    [
+      "colour",
+      "control.color_rgb",
+      "#ff0000",
+      { color: { r: 0, g: 0, b: 255 }, colorTemInKelvin: 0 },
+      { color: { r: 255, g: 0, b: 0 }, colorTemInKelvin: 0 },
+    ],
+    [
+      "colour temperature",
+      "control.color_temperature",
+      4000,
+      { color: { r: 0, g: 0, b: 0 }, colorTemInKelvin: 2700 },
+      { color: { r: 0, g: 0, b: 0 }, colorTemInKelvin: 4000 },
+    ],
   ] as const) {
     it(`with an account Govee's "success" does not confirm the ${what} the device's push carries`, async () => {
       const h = home(accountLight());
@@ -441,13 +555,37 @@ describe("GV-13 where Govee delivers no report, the clean send or Govee's succes
     });
   }
 
-  for (const [suffix, val] of [
-    [POWER, true],
-    ["control.brightness", 40],
-  ] as const) {
+  const MUSIC_CHOSEN = ["music.music_mode", "1"] as const;
+  for (const [suffix, val, dev, first] of [
+    [POWER, true, cloudLight],
+    ["control.brightness", 40, cloudLight],
+    ["control.color_rgb", "#ff0000", cloudLight],
+    ["control.color_temperature", 4000, cloudLight],
+    ["scenes.light_scene", "1", cloudLight],
+    ["scenes.diy_scene", "1", cloudLight],
+    ["control.scene", "1", cloudLight],
+    ["snapshots.snapshot_cloud", "1", cloudLight],
+    ["segments.0.color", "#00ff00", cloudLight],
+    ["segments.0.brightness", 30, cloudLight],
+    ["segments.command", "1-3:#00ff00:30", cloudLight],
+    ["control.gradient_toggle", true, cloudLight],
+    ["music.music_mode", "1", cloudLight],
+    ["music.music_sensitivity", 50, cloudLight, MUSIC_CHOSEN],
+    ["music.music_auto_color", true, cloudLight, MUSIC_CHOSEN],
+    ["control.work_mode", "1", appliance],
+    ["control.mode_value", "3", appliance, ["control.work_mode", "1"]],
+    ["control.target_temperature", 22, appliance],
+    ["control.auto_stop", "1", appliance, ["control.target_temperature", 22]],
+    [SWITCH_AT, true, appliance],
+  ] as Array<[string, ioBroker.StateValue, () => GoveeDevice, (readonly [string, ioBroker.StateValue])?]>) {
     it(`over the cloud ${suffix} of a device without a push is confirmed by Govee's "success"`, async () => {
-      const h = home(cloudLight());
+      const h = home(dev());
+      if (first) {
+        await h.user(...first);
+      }
+      const before = h.arrived();
       await h.user(suffix, val);
+      need(h.arrived() > before, "the command arrived at Govee's server");
       expect(h.shown(suffix)).toEqual({ val, ack: true });
     });
   }

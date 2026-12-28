@@ -6015,6 +6015,12 @@ describe("requestStaleStatuses — the status request over the account broker (i
       expect(d.lanIp).toBeUndefined();
       expect(dm.getDevices().find(x => x.deviceId === "AABBCCDDEEFF0099")?.lanIp).toBe("192.168.1.78");
     });
+
+    it("a later list that leaves its gateway out gives the light search nothing to bind either", async () => {
+      const { dm, d } = await polled({ gatewayInfo }, {});
+      expect(dm.handleLanDiscovery(LAN)).toBe(false);
+      expect(d.lanIp).toBeUndefined();
+    });
   });
 
   it("a later list answer without a topic leaves the known one in place — a partial answer never takes the address away", async () => {
