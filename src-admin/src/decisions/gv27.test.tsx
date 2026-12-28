@@ -180,7 +180,9 @@ function offers(code: string, texts: Record<string, string>): string[] {
     const isElement = element !== undefined && /^:\s*["']/.test(element) && !SHOWS_ONLY.test(element);
     if (own.has("handler") || isElement || own.has("title")) {
       const key = /(\w+)["']?\s*:\s*$/.exec(code.slice(0, at))?.[1] ?? "";
-      const said = ["id", "label", "description", "title", "inputBefore"].map(name => own.get(name) ?? "");
+      // What describes an action names it; what describes a field explains it.
+      const naming = ["id", "label", "title", "inputBefore", ...(own.has("handler") ? ["description"] : [])];
+      const said = naming.map(name => own.get(name) ?? "");
       const read = said.join(" ").replace(/["'](\w+)["']/g, (all, name: string) => `${all} ${texts[name] ?? ""}`);
       found.push(`${key} ${read}`.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase());
     }
@@ -188,10 +190,31 @@ function offers(code: string, texts: Record<string, string>): string[] {
   return found;
 }
 
-/** A wizard — one of another kind, for pairing or the set-up, is named so. */
-const ANY_WIZARD = /(?<!\b(?:pairing|set-?up|network|connection|account|login|device) )(?:wizard|assistant)/;
-/** The work of the segment wizard: to find out the segments. To enter their number is not its work. */
-const MEASURES = /measur|detect|find out|determin/;
+const ANY_WIZARD = /wizard|assist[ae]nt|\bguided\b/;
+const SEGMENTS = /segment|\b(?:sections?|zones?|length)\b/;
+/** The work of the segment wizard: to find out the segments. To enter their number or to show it is not its work. */
+const MEASURES =
+  /(?:measur|detect|determin|discover|recogni[sz])(?!ed)|\bfind\b|work out|identify|calibrat|\bscan\b|\bprobe\b|\bcount(?:ing)? (?:the|your|its|all)\b|\bone (?:by|after) (?:one|another|the other)\b/;
+/** A text that only names the place where the segment wizard is: "the wizard of the settings page". */
+const POINTS_THERE =
+  /(?:segment )?(?:wizard|assistant) (?:is )?(?:of|in|on|under) (?:the )?(?:\w+ )?(?:settings|expert)\b[^,.;"'`]*/g;
+/** Words that do not say what a wizard is for: "Start the wizard for this light". */
+const SAYS_NOTHING =
+  /\b(?:for|of|on|with) (?:this|the|your|an?|each|every) (?:device|light|lamp|strip)\b|\w*(?:wizard|assist[ae]nt)\w*|\b(?:start|open|run|launch|show|use|begin|continue|go|to|of|next|now|new|again|first|the|an?|this|your|my|me|help|guided?|step|please|click|here|govee|adapter|action|actions|items?|name|with|dm|en|label|text|translate)\b/g;
+
+/**
+ * Whether an offer of the device manager is the segment wizard: any wizard that speaks of segments, any that does not
+ * say what it is for, and whatever finds out the segments under another name. A wizard for something else is none.
+ *
+ * @param offer the text of the offer
+ */
+function isSegmentWizard(offer: string): boolean {
+  const said = offer.replace(POINTS_THERE, " ");
+  if (SEGMENTS.test(said)) {
+    return ANY_WIZARD.test(said) || MEASURES.test(said);
+  }
+  return ANY_WIZARD.test(said) && !/[a-z]{2,}/.test(said.replace(SAYS_NOTHING, " "));
+}
 
 const WIZARD = path.join(ADMIN, "SegmentWizard.tsx");
 
@@ -234,6 +257,6 @@ describe("GV-27 the segment wizard is the adapter's own React component", () => 
     const texts = JSON.parse(fs.readFileSync(english, "utf-8")) as Record<string, string>;
     const offered = code.flatMap(text => offers(text, texts));
     need(offered.length > 0, "what the device manager offers was read");
-    expect(offered.filter(o => ANY_WIZARD.test(o) || (o.includes("segment") && MEASURES.test(o)))).toEqual([]);
+    expect(offered.filter(isSegmentWizard)).toEqual([]);
   });
 });

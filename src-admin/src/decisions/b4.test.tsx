@@ -83,19 +83,34 @@ const carried = (message: { data: Record<string, unknown> } | undefined): unknow
 
 /** The settings a login is made of. */
 const LOGIN_SETTINGS = /goveeEmail|goveePassword|mqttVerificationCode/;
-/** Words for logging in. "the log in a new tab" is none. */
-const LOGIN_WORDS =
-  /\blogins?\b|\b(?:log|sign)[ -]?(?:in|on)\b(?!\s+(?:an?|the|your|this)\b)|\bsignin\b|\bauthenticat(?:e|es|ion)\b/;
+/** Words that may stand between a verb and what it is about: "with your Govee", "the new". */
+const BETWEEN =
+  "(?:(?:to|with|using|via|through|over|in|into|at|for|an?|the|your|this|new|adapter|instance|govee|e-?mail|sms|received|\\S+-digit)\\s+)*";
+/** Words for logging in, connecting to the account among them. "the log in a new tab" is none. */
+const LOGIN_WORDS = new RegExp(
+  [
+    "\\blogins?\\b|\\b(?:log|sign)[ -]?(?:in|on)\\b(?!\\s+(?:an?|the|your|this)\\b)|\\bsignin\\b",
+    "\\bauth(?:enticat(?:e|es|ion))?\\b|\\bauthori[sz](?:e|es|ation)\\b|\\bcredentials?\\b|\\baccess data\\b",
+    `\\b(?:(?:re)?connect|link|bind|pair|couple|register|access|unlock|test|check|verify|validate|switch|change)\\s+${BETWEEN}account\\b(?!\\s+(?:devices?|lights?|list|data|groups?)\\b)`,
+    `\\bconnection\\s+(?:to|with)\\s+${BETWEEN}account\\b`,
+    "\\baccount\\s+(?:connect|link|access|test|check)\\b",
+    `\\b(?:re)?connect\\s+(?:(?:to|with)\\s+)?(?:the\\s+)?govee\\b(?!\\s+(?:devices?|lights?|lamps?|gateways?|groups?)\\b)`,
+    "\\bpassword\\b(?!\\s+(?:field|manager)\\b)",
+    `\\b(?:get|request|renew|fetch)\\s+${BETWEEN}(?:(?:account|access)\\s+)?token\\b`,
+  ].join("|"),
+);
 /** Words for the two-factor code. A code of something else, an error or a scene, is none. */
 const CODE_WORDS = new RegExp(
   [
-    "2\\s?fa|\\b(?:two|second)[ -]?factor|\\botp\\b|\\bverification\\b",
-    "\\b(?:security|confirmation|access|one[ -]time) codes?\\b",
-    "\\b(?:send|submit|enter|type|confirm|check|verify|request|resend|get|use|apply)\\s+(?:(?:an?|the|your|this|new|e-?mail|sms)\\s+)*code\\b(?!\\s+(?:of|for)\\b)",
+    "2\\s?fa|\\b(?:two|second)[ -]?factor|\\botp\\b|\\bverification\\b(?!\\s+of\\b)",
+    "\\b(?:security|confirmation|access|one[ -]time) (?:codes?|pin|password)\\b",
+    `\\b(?:send|submit|enter|type|confirm|check|verify|request|resend|get|use|apply)\\s+${BETWEEN}(?:code|pin|passcode|tan)\\b(?!\\s+(?:of|for)\\b)`,
     "\\bcode\\s+(?:send|submit|confirm|check|verify)\\b",
-    "^(?:the\\s+)?code$",
+    "\\bresend\\s+(?:the\\s+)?e-?mail\\b",
   ].join("|"),
 );
+/** What only shows or clears something: "Show the last login". */
+const NO_LOGIN = /^(?:show|list|count|copy|export|download|delete|remove|clear|forget|reset)\b/;
 
 /** A button of the settings page, as far as the user or the adapter gets something from it. */
 interface FlatButton {
@@ -118,17 +133,24 @@ function logsIn(button: FlatButton, texts: Record<string, string>): boolean {
   if (LOGIN_SETTINGS.test(JSON.stringify([button.data, button.jsonData]))) {
     return true;
   }
-  return [button.command, button.label, button.title]
-    .map(said => (said && typeof said === "object" ? (said as { en?: unknown }).en : said))
-    .filter(said => typeof said === "string")
-    .map(said =>
-      (texts[said] ?? said)
+  const said = [button.command, button.label, button.title]
+    .map(text => (text && typeof text === "object" ? (text as { en?: unknown }).en : text))
+    .filter(text => typeof text === "string")
+    .map(text =>
+      (texts[text] ?? text)
         .replace(/([a-z])([A-Z\d])/g, "$1 $2")
         .replace(/_/g, " ")
         .toLowerCase()
         .trim(),
-    )
-    .some(said => LOGIN_WORDS.test(said) || CODE_WORDS.test(said));
+    );
+  // What stands on the button alone: "Connect" or "Code" without a word on what.
+  if (/^(?:(?:re)?connect(?: now)?|(?:the )?code)$/.test(said[1] ?? said[0] ?? "")) {
+    return true;
+  }
+  return said
+    .flatMap(text => text.split(/[,;:.!?()–—]|\b(?:and|then)\b/))
+    .map(part => part.trim())
+    .some(part => !NO_LOGIN.test(part) && (LOGIN_WORDS.test(part) || CODE_WORDS.test(part)));
 }
 
 describe("B4 login and two-factor code in the connection card", () => {
