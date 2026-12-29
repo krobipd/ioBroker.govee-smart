@@ -3930,6 +3930,24 @@ describe("GoveeAdapter — the LAN poll keeps control.power honest", () => {
 
     expect(i.states.get(`${prefix}.control.power`)?.val).toBe(false);
   });
+
+  it("a devStatus reply writes the colour as #rrggbb in lower case", async () => {
+    const { adapter } = await setupReady();
+    const i = internalOf(adapter);
+    const light = makeDevice({ lanIp: "10.0.0.7", lastLanReplyAt: Date.now() });
+    (i.deviceManager as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6172_aabbccddee11", light);
+    const prefix = i.stateManager!.devicePrefix(light);
+
+    (i.deviceManager as unknown as DeviceManager).handleLanStatus("10.0.0.7", {
+      onOff: 1,
+      brightness: 40,
+      color: { r: 255, g: 0, b: 171 },
+      colorTemInKelvin: 0,
+    });
+    await settle(4);
+
+    expect(i.states.get(`${prefix}.control.color_rgb`)?.val).toBe("#ff00ab");
+  });
 });
 
 /**

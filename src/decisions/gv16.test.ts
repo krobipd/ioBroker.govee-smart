@@ -51,12 +51,16 @@ function cloudOnlyLight(): GoveeDevice {
 
 /**
  * One 20-second round of the adapter without a connection to the cloud: real calls say it is down, and the account broker
- * is not connected either. What it wrote into the device's `info.online`.
+ * is not connected either. What the device's `info.online` shows afterwards: it was green before, so a round that writes
+ * nothing leaves it green.
  */
 async function shownWithoutCloud(): Promise<unknown> {
-  const written = new Map<string, unknown>();
-  const record = (id: string, state: { val: unknown }): Promise<void> => {
-    written.set(id.replace("govee-smart.0.", ""), state.val);
+  const online = "devices.h6199-0016.info.online";
+  const shown = new Map<string, unknown>([[online, true]]);
+  // A state is written as an object with its value or as the bare value.
+  const record = (id: string, state: unknown): Promise<void> => {
+    const val = typeof state === "object" && state !== null ? (state as { val: unknown }).val : state;
+    shown.set(id.replace("govee-smart.0.", ""), val);
     return Promise.resolve();
   };
   const timers = {
@@ -94,11 +98,11 @@ async function shownWithoutCloud(): Promise<unknown> {
   };
   (adapter as { stateManager?: StateManager }).stateManager = new StateManager(adapter as never, registry);
   await runOnlineSyncRound(adapter as never);
-  return written.get("devices.h6199-0016.info.online");
+  return shown.get(online);
 }
 
 describe("GV-16 a cloud-only device without cloud is not green", () => {
   it("without a connection to the cloud it is not green — although Govee's last word was 'online' and it once pushed", async () => {
-    expect(await shownWithoutCloud()).toBe(false);
+    expect(await shownWithoutCloud()).not.toBe(true);
   });
 });

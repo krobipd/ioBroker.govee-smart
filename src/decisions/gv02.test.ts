@@ -104,6 +104,15 @@ function need(ok: boolean, what: string): void {
   }
 }
 
+/**
+ * The colour a datapoint carries, whatever its notation: upper or lower case, with or without the leading "#".
+ *
+ * @param val the datapoint's value
+ */
+function colourOf(val: unknown): string {
+  return String(val).replace(/^#/, "").toLowerCase();
+}
+
 describe("GV-02 a LAN light takes its local values only locally", () => {
   it("the cloud state read writes none of power, brightness, colour or colour temperature — but the cloud-only value", async () => {
     const withoutLan = rig();
@@ -181,7 +190,7 @@ describe("GV-02 a LAN light takes its local values only locally", () => {
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(written.get("devices.h6172-0002.control.power")).toBe(true);
     expect(written.get("devices.h6172-0002.control.brightness")).toBe(55);
-    expect(written.get("devices.h6172-0002.control.color_rgb")).toBe("#ff0000");
+    expect(colourOf(written.get("devices.h6172-0002.control.color_rgb"))).toBe("ff0000");
     dm.handleLanStatus("192.168.1.20", {
       onOff: 1,
       brightness: 55,
