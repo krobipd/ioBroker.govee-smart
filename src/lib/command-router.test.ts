@@ -975,6 +975,23 @@ describe("CommandRouter", () => {
         ]);
       });
 
+      it("a part switch whose datagram fails is refused and reported once, as failed", async () => {
+        const { router, lan, cloud, results } = setup();
+        (lan.client as unknown as Record<string, unknown>).setPartSwitch = () =>
+          Promise.reject(new Error("send failed"));
+        const outcome = await router
+          .sendCapabilityCommand(makeDevice({ sku: "H607C" }), TOGGLE, "pillarLightToggle", true)
+          .then(
+            () => "sent",
+            (e: Error) => e.message,
+          );
+        expect(outcome).toBe("send failed");
+        expect(results).toEqual([
+          { stateId: "pillarLightToggle", value: true, transport: "LAN", ok: false, error: "send failed" },
+        ]);
+        expect(cloud.calls).toEqual([]);
+      });
+
       it("go through the API without a LAN address, and so does every other toggle of the lamp", async () => {
         const { router, lan, cloud } = setup();
         await router.sendCapabilityCommand(
@@ -1959,6 +1976,11 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
       expect(lan.calls).toEqual([]);
     });
 
+    it("without the API there is no way for what is made of frames, and the reason says so", () => {
+      const device = ceiling({ channels: { lan: true, mqtt: true, cloud: false } });
+      expect(setup().router.resolveTransport(device, "lightScene")).toEqual({ kind: "skip", reason: "no-channel" });
+    });
+
     it("switches its parts through the API", async () => {
       const { router, lan, cloud } = setup();
       await router.sendCapabilityCommand(ceiling(), TOGGLE, "backgroundLightToggle", false);
@@ -1994,6 +2016,9 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
       const { router, broker } = setup();
       await expect(router.sendCommand(ceiling(), "segmentBatch", "1-5;#ff0000")).rejects.toThrow(/could not parse/);
       await expect(router.sendCommand(ceiling(), "segmentColor:x", "#ff0000")).rejects.toThrow(/invalid segment index/);
+      await expect(router.sendCommand(ceiling(), "segmentColor:-1", "#ff0000")).rejects.toThrow(
+        /invalid segment index/,
+      );
       expect(broker.published).toEqual([]);
     });
   });

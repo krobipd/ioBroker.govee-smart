@@ -994,6 +994,15 @@ describe("sendMusicCommand", () => {
     expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, code: 0x04, sensitivity: 100, color: { r: 255, g: 128, b: 0 } }]);
   });
 
+  it("LAN: with auto colour on an effect with a colour field keeps the light's own colours", async () => {
+    const lanDev = musicDeviceNamed(STRIP_MODES);
+    const rig = makeRig([lanDev]);
+    rig.states.set(id("music.music_auto_color"), true);
+    rig.states.set(id("control.color_rgb"), "#ff8000");
+    await sendMusicCommand(rig.adapter, lanDev, PREFIX, "music.music_mode", 3); // Spectrum
+    expect(rig.lanMusic).toEqual([{ ip: lanDev.lanIp, code: 0x04, sensitivity: 100 }]);
+  });
+
   it("LAN: auto colour off for an effect whose frame has no colour field goes over the API", async () => {
     const lanDev = musicDeviceNamed(STRIP_MODES);
     const rig = makeRig([lanDev]);

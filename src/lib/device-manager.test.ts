@@ -1883,6 +1883,7 @@ describe("DeviceManager", () => {
       expect(reported).toEqual([]);
 
       const lit = ["H70B1", { mode: "3", sensitivity: 99, lit: true }];
+      dm2.handleLanDiscovery({ ip: "192.168.1.98", device: "AABBCCDDEEFF0098", sku: "H6160" }); // reported no music
       dm2.releaseHeldPushes();
       expect(reported).toEqual([lit]);
       push(["qgUTZmMAAP8AAAAAAAAAAAAAAEY="], 0);
@@ -2891,6 +2892,23 @@ describe("DeviceManager", () => {
       expect(dm.physicalSegmentCount(lamp)).toBe(0);
     });
 
+    it("a report about nothing but segments the user marked as cut off says nothing", () => {
+      dm.handleLanDiscovery({ ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H9998" });
+      const strip = dm.getDevices()[0];
+      strip.segmentCount = 15;
+      strip.manualMode = true;
+      const seen: number[][] = [];
+      dm.onMqttSegmentUpdate = (_, segments) => seen.push(segments.map(s => s.index));
+      dm.releaseHeldPushes();
+      const real: [number, number, number, number] = [100, 255, 206, 146];
+      const page = buildAaA5Packet(1, [real, real, real, real]);
+      for (const kept of [[1, 9], [9]]) {
+        strip.manualSegments = kept;
+        dm.handleMqttStatus({ sku: "H9998", device: "AABBCCDDEEFF0011", op: { command: [page] } });
+      }
+      expect(seen).toEqual([[1]]);
+    });
+
     it("a quirk resolveSegmentCount ignores (past the bitmask) locks nothing — one validity rule (YAGNI-6)", () => {
       const lanDevice: LanDevice = { ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H9998" };
       dm.handleLanDiscovery(lanDevice);
@@ -3836,6 +3854,15 @@ describe("DeviceManager — loadFromCache merge", () => {
           },
         };
       }
+
+      it("a device without a temperature is not built for a unit, and nothing is missing at it", async () => {
+        const { dev, poll, builds, missing } = rig("H5179");
+        dev.capabilities = [];
+        await poll({ fahOpen: true });
+        expect(dev.temperatureUnit).toBe("°F");
+        expect(builds).toEqual([]);
+        expect(missing).toEqual([]);
+      });
 
       it("takes the unit from the account's settings and builds the device again only when the shown unit changes", async () => {
         const { dev, poll, builds } = rig("H5179");
@@ -7499,6 +7526,9 @@ describe("the ways a device card shows (device manager, 2026-12-15)", () => {
     expect(dm.waysOf(device).api).toBe(false);
     dm.setCloudClient({ getDevices: () => Promise.resolve([]) } as never);
     expect(dm.waysOf(device).api).toBe(true);
+    device.channels.cloud = false;
+    expect(dm.waysOf(device).api, "a running client alone is no way").toBe(false);
+    device.channels.cloud = true;
     (dm as any).lastCloudList = (dm as any).listSource(true, [{ sku: "H6008", deviceId: "AA:BB:CC:DD:EE:FF:99:99" }]);
     expect(dm.waysOf(device).api).toBe(false);
     (dm as any).lastCloudList = (dm as any).listSource(true, [LAMP]);

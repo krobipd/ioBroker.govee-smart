@@ -489,6 +489,51 @@ describe("GoveeDeviceManagement — a light by its address (yamaha's way, 2026-1
     expect(typed.has("AA:11")).toBe(false);
   });
 
+  it("a cancelled 'Edit IP address' leaves the entered address, an address field left empty in '+ Add' asks nobody", async () => {
+    const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+    const { adapter, post, steps, typed } = rig([light], {}, excluded, { typed: { "AA:11": "192.168.1.50" } });
+    await post("dm:loadDevices");
+    const edit = await post("dm:deviceAction", { deviceId: "devices.h6160-11", actionId: "edit" });
+    const cancelled = await post("dm:actionProgress", { origin: edit.id });
+    expect(cancelled.replies).toEqual([{ type: "result", result: { refresh: "devices" }, origin: edit.id }]);
+    await post("dm:instanceInfo");
+    const add = await post("dm:instanceAction", { actionId: "add" });
+    const empty = await post("dm:actionProgress", { origin: add.id, data: { ip: "  " } });
+    expect(empty.replies).toEqual([{ type: "result", result: { refresh: false }, origin: add.id }]);
+    expect(steps).toEqual([]);
+    expect(typed.get("AA:11")).toBe("192.168.1.50");
+    expect([adapter.log.warn, adapter.log.error].flatMap(line => line.mock.calls)).toEqual([]);
+  });
+
+  it("says what an entered address came to, each case in its own words", async () => {
+    const outcome = async (ip: string, answer?: LanProbe): Promise<unknown> => {
+      const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
+      const { post } = rig([light], {}, excluded, { answer });
+      await post("dm:loadDevices");
+      const action = await post("dm:deviceAction", { deviceId: "devices.h6160-11", actionId: "edit" });
+      const { replies } = await post("dm:actionProgress", { origin: action.id, data: { ip } });
+      return (replies[0] as { message?: { en: string } }).message?.en;
+    };
+    expect(await outcome("lamp")).toBe("dmIpInvalid");
+    expect(await outcome("192.168.1.60", { kind: "silent" })).toBe("dmEditSilent");
+    expect(await outcome("192.168.1.60", { kind: "limit" })).toBe("dmProbeLimit");
+    expect(await outcome("192.168.1.60", { kind: "notListening" })).toBe("dmProbeNotListening");
+    const itself: LanProbe = { kind: "answered", device: { ip: "192.168.1.60", device: "AA:11", sku: "H6160" } };
+    expect(await outcome("192.168.1.60", itself), "as asked — nothing to say").toBeUndefined();
+  });
+
+  it("'+ Add' with a light that was deleted before says that it is admitted again", async () => {
+    excluded.add({ sku: "H6076", deviceId: "AA:60", name: "Lamp", tree: "devices.h6076-60" });
+    const { post } = rig([], {}, excluded, { answer: ANSWER });
+    await post("dm:instanceInfo");
+    const action = await post("dm:instanceAction", { actionId: "add" });
+    const said = await post("dm:actionProgress", { origin: action.id, data: { ip: "192.168.1.60" } });
+    expect(said.replies).toEqual([
+      { type: "message", message: { en: expect.stringContaining("dmAddAdmitted ") }, origin: action.id },
+    ]);
+    expect(excluded.has("H6076", "AA:60")).toBe(false);
+  });
+
   it("another light answering at the new address is said and changes nothing", async () => {
     const light = createTestDevice({ sku: "H6160", deviceId: "AA:11", name: "Desk" });
     const { post, steps } = rig([light], { [light.deviceId]: { lan: true } }, excluded, { answer: ANSWER });

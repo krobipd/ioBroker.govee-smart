@@ -1245,6 +1245,20 @@ describe("GoveeLanClient — where the search goes and the direct question (yama
     expect(timeouts[0].cleared).toBe(true);
   });
 
+  it("a stopping adapter gives no timer — the question ends at once and nothing is sent", async () => {
+    const client = new GoveeLanClient(lanLog, lanTimers);
+    client.start(
+      () => {},
+      () => {},
+      30_000,
+      "0.0.0.0",
+    );
+    const before = scan().sends.length;
+    await expect(client.probe("192.168.1.70", 3_000)).resolves.toEqual({ kind: "notListening" });
+    expect(scan().sends.length).toBe(before);
+    client.stop();
+  });
+
   it("a listening channel that failed after the start hears no answer — the question is not sent", async () => {
     const { client, timeouts } = started();
     const before = scan().sends.length;

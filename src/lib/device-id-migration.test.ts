@@ -283,7 +283,8 @@ describe("migrateDeviceIds", () => {
     expect([...first.reservedTrees()]).toEqual(["devices.h61be-525f"]);
 
     // The next start fails once more, now in the move it takes up again: still one device, under the old id.
-    const second = (await start(db)).ids;
+    const { moved, ids: second } = await start(db);
+    expect(moved, "the tree itself is not moved a second time in one start").toBe(0);
     expect(second.prefixFor("H61BE", A_ID)).toBe("devices.h61be_525f");
     expect(second.isUnmoved("devices.h61be_525f")).toBe(true);
     expect([...second.reservedTrees()]).toEqual(["devices.h61be-525f"]);
@@ -317,7 +318,9 @@ describe("migrateDeviceIds", () => {
     db.put(`${OLD}.control.brightness`, "state", { name: "Brightness", type: "number" });
     db.refuse = `${NEW}.control.brightness`;
     for (const run of ["the move itself", "the move taken up again"]) {
+      const said = db.linesOf("warn").length;
       const { ids } = await start(db);
+      expect(db.linesOf("warn").length - said, `${run}: tried once in one start`).toBe(1);
       expect(ids.prefixFor("H61BE", A_ID), run).toBe("devices.h61be-525f");
       expect(ids.isUnmoved("devices.h61be-525f"), run).toBe(false);
       expect([...ids.reservedTrees()], run).toEqual(["devices.h61be_525f"]);

@@ -1203,6 +1203,11 @@ describe("CapabilityMapper", () => {
       expect(result[0].channel).toBe("sensor");
     });
 
+    it("a humidity the adapter knows no name for still gets the role and unit of a humidity", () => {
+      const [outdoor] = mapCapabilities([{ type: "devices.capabilities.property", instance: "outdoorHumidity" }]);
+      expect(outdoor).toMatchObject({ role: "value.humidity", unit: "%", channel: "sensor" });
+    });
+
     it("gives filterLifeTime its unit (%) although Govee declares none — the value is a percentage", () => {
       // Govee's device list declares the purifier's property capabilities
       // without parameters (issue #47 export, H7127 — `{"type": "devices.

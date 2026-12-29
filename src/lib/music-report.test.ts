@@ -88,6 +88,8 @@ describe("decodeMusicReport — the light's own word on its music mode", () => {
       lit: true,
     });
     expect(read(strip, frame("aa 05 13 32 32 00 00 00 80 ff"))).toEqual({ mode: "5", sensitivity: 50, lit: true });
+    // the packet carries other frames too, and 100 is the highest sensitivity
+    expect(read(strip, frame("aa 04 64"), frame("aa 05 13 32 64"))).toEqual({ mode: "5", sensitivity: 100, lit: true });
   });
 
   // H6199, recorded by another project (`aa 05 13 06 63 00 01 a0 60 20`); byte 5 is the style, byte 6 the fixed colour.

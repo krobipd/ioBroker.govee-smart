@@ -1291,6 +1291,22 @@ describe("GoveeMqttClient", () => {
       expect(statuses, "a message with a report of its own keeps it").toHaveLength(4);
     });
 
+    it("a message without a report names its device missing, whatever stands in `msg` — it was readable", () => {
+      const client = new GoveeMqttClient("u@example.com", "pw", mockLog, mockTimers);
+      const reasons: string[] = [];
+      client.onUnreadable = (_from, _raw, reason) => reasons.push(reason);
+      for (const message of [{ cmd: "online" }, { msg: null }, { msg: 7 }]) {
+        (client as any).handleMessage(Buffer.from(JSON.stringify(message)), "GA/acct");
+      }
+      expect(reasons).toEqual(["no sku or device", "no sku or device", "no sku or device"]);
+    });
+
+    it("an emptied lanInfo costs the report nothing", () => {
+      const { statuses, feed } = makeClient();
+      feed({ sku: "H6199", device: "AA:BB", state: { onOff: 1 }, lanInfo: null });
+      expect(statuses).toEqual([{ sku: "H6199", device: "AA:BB", state: { onOff: 1 } }]);
+    });
+
     it("forwards the packet's transaction stamp — it dates the packet itself, not its arrival", () => {
       const { statuses, feed } = makeClient();
       feed({ sku: "H600D", device: "AA:BB", cmd: "status", transaction: "x_1788603714892008", state: { onOff: 0 } });

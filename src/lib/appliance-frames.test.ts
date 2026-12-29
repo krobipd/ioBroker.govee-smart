@@ -365,6 +365,7 @@ describe("measured temperatures from a device's own push (GV-11)", () => {
   it("kettles: a number that is no water is no reading, and other frames say nothing", () => {
     expect(read("h7175-kettle", frame("aa 10 01 00 00"))).toEqual({});
     expect(read("h7175-kettle", frame("aa 10 01 ff ff"))).toEqual({});
+    expect(read("h7175-kettle", frame("aa 10 01 59 d9")), "230.01 °F").toEqual({});
     expect(read("h7175-kettle", frame("aa 10 02 23 28"))).toEqual({});
     expect(read("h7175-kettle", raw("aa100123280100000000000000000000000000b2")), "wrong checksum").toEqual({});
   });
@@ -376,6 +377,7 @@ describe("measured temperatures from a device's own push (GV-11)", () => {
     expect(unit([raw("aa1f0800000000000000000000000000000000bd")])).toBe("°C");
     expect(unit([frame("aa 1f 08 02")])).toBeUndefined();
     expect(unit([frame("aa 1f 07 01")])).toBeUndefined();
+    expect(unit([frame("aa 10 08 01")]), "the same place in another frame").toBeUndefined();
     expect(unit("aa1f0801")).toBeUndefined();
     expect(unit([raw("aa1f0801000000000000000000000000000000bc")], "h7131-heater")).toBeUndefined();
     expect(decodeTemperatureUnit([raw("aa1f0801000000000000000000000000000000bc")], undefined)).toBeUndefined();
@@ -422,6 +424,7 @@ describe("measured temperatures from a device's own push (GV-11)", () => {
     expect(read("h5140-co2", frame("aa 0a 29 09 21 4e 2c 03")), "200.01 %").toEqual({});
     expect(read("h5140-co2", frame("aa 0a ff ff c0 12 2c 03")), "−1").toEqual({});
     expect(read("h5140-co2", frame("aa 0a f0 d8 c0 12 2c 03")), "−100 °C").toEqual({});
+    expect(read("h5140-co2", frame("aa 05 00 01")), "a report without its frame").toEqual({});
   });
 
   it("heaters: three recorded reports (homebridge-govee #335)", () => {

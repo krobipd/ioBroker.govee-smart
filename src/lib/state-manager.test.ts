@@ -1254,6 +1254,28 @@ describe("StateManager", () => {
       expect(states.get(AIR)?.val).toBe(0);
     });
 
+    it("a write whose datapoint was deleted stays forgotten when another device is deleted after it", async () => {
+      const AIR = "devices.h6160-0011.sensor.air_quality";
+      const { adapter, states } = createMockAdapter();
+      adapter.getStatesAsync = () => Promise.resolve({});
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+      const setState = adapter.setState;
+      let end: () => void = () => undefined;
+      adapter.setState = () => new Promise<void>(resolve => (end = resolve));
+      const late = sm.writeReadOnly(AIR, 4);
+      adapter.setState = setState;
+      await sm.deleteDeviceTree(createTestDevice());
+      await sm.deleteDeviceTree(createTestDevice({ deviceId: "AA:BB:CC:DD:EE:FF:22:33" }));
+      end();
+      await late;
+      const defs = [
+        { id: "air_quality", name: "AQ", type: "number", role: "value", write: false, channel: "sensor", def: 0 },
+      ] as StateDefinition[];
+      await sm.createCloudStates(createTestDevice(), defs, 0);
+      expect(states.get(AIR)?.val).toBe(0);
+    });
+
     it("deleting another device during a write leaves the written value known", async () => {
       const AIR = "devices.h6160-0011.sensor.air_quality";
       const { adapter, states } = createMockAdapter();
@@ -1289,10 +1311,12 @@ describe("StateManager", () => {
       const id = "devices.h5109-001a.info.ip";
       objects.set(id, { type: "state", common: {}, native: {} });
       await sm.writeReadOnly(id, "10.0.0.5");
+      await sm.writeReadOnly("devices.h5109-001a.info.mac", "00:11");
       await sm.removeInfoStateOnce("devices.h5109-001a", "ip");
       const before = calls.length;
+      await sm.writeReadOnly("devices.h5109-001a.info.mac", "00:11"); // its neighbour is still known
       await sm.writeReadOnly(id, "10.0.0.5");
-      expect(calls.slice(before).map(c => c.method)).toEqual(["setState"]);
+      expect(calls.slice(before).map(c => [c.method, c.args[0]])).toEqual([["setState", id]]);
     });
 
     it("a synthetic sensor or event datapoint is read-only before this run ensured its object", () => {
@@ -1329,6 +1353,20 @@ describe("StateManager", () => {
       const deleted = calls.filter(c => c.method === "delObjectAsync").map(c => c.args[0]);
       expect(deleted).not.toContain(`${prefix}.scenes.scene_speed`);
       expect(deleted).toContain(`${prefix}.scenes.stale_dropdown`);
+    });
+
+    it("a stale datapoint the user's deletion option keeps, keeps its channel too", async () => {
+      const { adapter, calls, objects } = createMockAdapter();
+      (adapter.config as Record<string, unknown>).deleteRecordedStates = false;
+      const sm = new StateManager(adapter as never, registry);
+      const prefix = "devices.h6160-0011";
+      objects.set(`${prefix}.scenes`, { type: "channel", common: {} });
+      objects.set(`${prefix}.scenes.stale_dropdown`, {
+        type: "state",
+        common: { custom: { "influxdb.0": { enabled: true } } },
+      });
+      expect(await sm.cleanupCloudOwnedStates(prefix, [])).toBe(0);
+      expect(calls.filter(c => c.method === "delObjectAsync")).toEqual([]);
     });
 
     it("does not delete the control channel object while LAN states survive under it (L9)", async () => {
@@ -3862,6 +3900,10 @@ describe("StateManager", () => {
         // An empty list of definitions alone proves nothing: only the catalog's word removes them
         await sm.createCloudStates(createTestDevice({}), [], 0);
         expect([...objects.keys()].filter(k => k.includes(".segments"))).toHaveLength(left);
+        // once per run — the next build does not ask again
+        objects.set("devices.h6160-0011.segments", { type: "channel" });
+        await sm.createCloudStates(createTestDevice({}), [], 0);
+        expect(objects.has("devices.h6160-0011.segments")).toBe(true);
       }
     });
 
@@ -4514,7 +4556,11 @@ describe("temperature datapoints (GV-11)", () => {
       sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" }),
       sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" }),
     ]);
+    const read = vi.fn(adapter.getObjectAsync as (id: string) => Promise<unknown>);
+    adapter.getObjectAsync = read;
     await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
+    expect(read, "a known unit is not looked up again").not.toHaveBeenCalled();
+    expect(objects.get(SENSOR)?.common, "no limit appears where there was none").not.toHaveProperty("min");
     expect(states.get(SENSOR)?.val).toBe(72);
     expect(calls.filter(c => c.method === "setState")).toHaveLength(1);
     expect(calls.filter(c => c.method === "extendObject")).toHaveLength(1);
@@ -4593,6 +4639,23 @@ describe("temperature datapoints (GV-11)", () => {
     await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" }, write);
     expect(write).not.toHaveBeenCalled();
     expect(states.get(SENSOR)?.val).toBe(22.2);
+  });
+
+  it("a datapoint in a unit that is no temperature's stays as it is, and a stopping adapter converts nothing", async () => {
+    let stopping = false;
+    const { adapter, objects, states, calls } = createMockAdapter();
+    const sm = new StateManager(adapter as never, registry, () => stopping);
+    objects.set(SENSOR, temperature("K"));
+    states.set(SENSOR, stored(295));
+    await sm.showTemperatureUnit(SENSOR, { temperatureUnit: "°F" });
+    stopping = true;
+    objects.set(TARGET, temperature("°C"));
+    states.set(TARGET, stored(22));
+    await sm.showTemperatureUnit(TARGET, { temperatureUnit: "°F" });
+    expect(objects.get(SENSOR)).toMatchObject({ common: { unit: "K" } });
+    expect(objects.get(TARGET)).toMatchObject({ common: { unit: "°C" } });
+    expect(states.get(SENSOR)?.val).toBe(295);
+    expect(calls.filter(c => /set|extend/.test(c.method))).toEqual([]);
   });
 
   it("limits go back with the unit", async () => {

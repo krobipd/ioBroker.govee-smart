@@ -67,6 +67,20 @@ describe("projectorBlock", () => {
       reportOf([...BLOCK.slice(0, 14), 8, ...Array<number>(24).fill(9)]).filter((_, i) => i !== 1),
     ],
     ["a middle frame with a wrong number", [frame(0xac, 0, 3, 0, 1, 3, 5), frame(0xac, 2), frame(0xac, 0xff)]],
+    [
+      "a middle frame with a wrong number in a block of the right length",
+      reportOf([...BLOCK.slice(0, 14), 8, ...Array<number>(24).fill(9)]).map((packet, i) => {
+        const bytes = Buffer.from(packet, "base64").subarray(0, 19);
+        return i === 1 ? frame(0xac, 2, ...bytes.subarray(2)) : packet;
+      }),
+    ],
+    [
+      "a first frame that names another count of frames",
+      [
+        frame(...[...Buffer.from(REPORT[2], "base64").subarray(0, 19)].map((byte, i) => (i === 2 ? 3 : byte))),
+        REPORT[3],
+      ],
+    ],
     ["more colours than the length carries", reportOf([...BLOCK.slice(0, 14), 3, 1, 2, 3])],
     ["more than eight colours", reportOf([...BLOCK.slice(0, 14), 9, ...Array<number>(27).fill(9)])],
   ])("is null for %s", (_, report) => {
@@ -154,6 +168,7 @@ describe("withProjectorValue", () => {
   it("replaces the colour list, longer or shorter", () => {
     const head = BLOCK.slice(0, 14);
     expect(withProjectorValue(BLOCK, "aurora.colors", "#ff8001")).toEqual([...head, 1, 255, 128, 1]);
+    expect(withProjectorValue(BLOCK, "aurora.colors", Array(8).fill("#010203").join())).toHaveLength(15 + 24);
     expect(withProjectorValue(BLOCK, "aurora.colors", " 010203 , #0A0B0C,#111111")).toEqual([
       ...head,
       ...[3, 1, 2, 3, 10, 11, 12, 17, 17, 17],
@@ -170,6 +185,7 @@ describe("withProjectorValue", () => {
     ["laser.brightness", "bright"],
     ["laser.brightness", true],
     ["laser.pattern_red", "17"],
+    ["laser.pattern_red", " "],
     ["laser.pattern_red", -1],
     ["aurora.color_change", "0"],
     ["aurora.color_change", "5"],

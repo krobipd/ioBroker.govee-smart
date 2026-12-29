@@ -13,6 +13,7 @@ import { DeviceIdRegistry } from "../device-id";
 import { DeviceRegistry } from "../device-registry";
 import { parseLastData } from "../govee-api-client";
 import { goveeDeviceToCached, mergeCachedIntoLive } from "./cache";
+import { noteReading } from "./gateway-link";
 import { resolveDeviceReachability } from "./lookups";
 import type { GoveeDevice } from "../types";
 
@@ -98,6 +99,12 @@ describe("the gateway a sensor names in the account list", () => {
     await polled([alone], false);
     expect(alone.gatewayDeviceId).toBeUndefined();
     expect(resolveDeviceReachability(alone).online).toBe(true);
+  });
+
+  it("a reading of a device without one is kept nowhere as a gateway's", () => {
+    const alone = sensor(undefined);
+    noteReading(alone, 1, 2);
+    expect(alone.state).not.toHaveProperty("ownReading");
   });
 });
 
@@ -203,17 +210,20 @@ describe("the reachability of a device behind a gateway (GV-24)", () => {
     expect(online(s)).toBe(true);
   });
 
-  it("an event that only names the sensor's reachability proves no gateway", async () => {
-    const { dm, s, gw, poll, online } = bench();
-    await poll({ online: false }, { online: false });
-    dm.handleOpenApiEvent({
-      sku: s.sku,
-      device: s.deviceId,
-      capabilities: [{ type: "devices.capabilities.online", instance: "online", state: { value: true } }] as never,
-    });
-    expect(online(gw)).toBe(false);
-    expect(online(s)).toBe(false);
-  });
+  it.each(["devices.capabilities.online", "online"])(
+    "an event that only names the sensor's reachability proves no gateway (%s)",
+    async type => {
+      const { dm, s, gw, poll, online } = bench();
+      await poll({ online: false }, { online: false });
+      dm.handleOpenApiEvent({
+        sku: s.sku,
+        device: s.deviceId,
+        capabilities: [{ type, instance: "online", state: { value: true } }] as never,
+      });
+      expect(online(gw)).toBe(false);
+      expect(online(s)).toBe(false);
+    },
+  );
 
   it("the device's own status push proves the gateway too", async () => {
     const { dm, s, gw, poll, online } = bench();
@@ -246,6 +256,17 @@ describe("the reachability of a device behind a gateway (GV-24)", () => {
     expect(resolveDeviceReachability(s)).toMatchObject({ online: false, decidedBy: "cloudReport" });
   });
 
+  it("what a gateway without a device of its own proved is kept from one list to the next", async () => {
+    const { poll, online, s } = bench(false);
+    await poll({ online: false }, { online: false, ...reading(5) });
+    expect(online(s)).toBe(true);
+    // the next list carries no reading — the one before still counts
+    await poll({ online: false }, { online: false });
+    expect(online(s)).toBe(true);
+    later(26);
+    expect(online(s)).toBe(false);
+  });
+
   it("an empty account list takes no gateway away", async () => {
     const { dm, s, poll, online } = bench(false);
     await poll({ online: true }, { online: false });
@@ -267,6 +288,17 @@ describe("the reachability of a device behind a gateway (GV-24)", () => {
     later(31);
     await poll("unlisted", { online: false, ...reading(5) });
     expect(resolveDeviceReachability(s)).toMatchObject({ online: true, decidedBy: "cloudReport" });
+  });
+
+  it("a list that says nothing about the gateway leaves what the one before said, and an old reading outranks no refusal", async () => {
+    const { s, poll, online } = bench(false);
+    await poll("unlisted", { online: false, gatewayOnline: true, ...reading(120) });
+    await poll("unlisted", { online: false, ...reading(120) });
+    expect(resolveDeviceReachability(s)).toMatchObject({ online: true, decidedBy: "gateway" });
+    await poll("unlisted", { online: false, gatewayOnline: false, ...reading(5) });
+    expect(online(s)).toBe(true);
+    later(26);
+    expect(resolveDeviceReachability(s)).toMatchObject({ online: false, decidedBy: "gateway" });
   });
 
   it("a gateway the adapter knows but the account list leaves out: what the list says about it at the sensor counts", async () => {

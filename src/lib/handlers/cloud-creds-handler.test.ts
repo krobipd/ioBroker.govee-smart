@@ -240,10 +240,35 @@ describe("MQTT credential persistence (instance-data-dir file)", () => {
     expect(JSON.parse(fs.readFileSync(credsFile(), "utf-8"))).toEqual(sealedFile);
   });
 
-  it("load returns null when a required field is missing", async () => {
+  it.each(["bearerToken", "iotEndpoint", "p12Cert", "accountId", "accountTopic", "tokenExpiresAt"])(
+    "load returns null when %s is missing",
+    async field => {
+      const { adapter } = makeCredAdapter();
+      fs.writeFileSync(credsFile(), JSON.stringify({ ...creds, [field]: undefined }));
+      expect(await loadPersistedCreds(adapter, dataDir)).toBeNull();
+    },
+  );
+
+  it("load returns null for an expiry that is no number, and carries a bundle without a certificate password over", async () => {
     const { adapter } = makeCredAdapter();
-    fs.writeFileSync(credsFile(), JSON.stringify({ ...creds, bearerToken: "" }));
+    fs.writeFileSync(credsFile(), JSON.stringify({ ...creds, tokenExpiresAt: "1234567890" }));
     expect(await loadPersistedCreds(adapter, dataDir)).toBeNull();
+    fs.writeFileSync(credsFile(), JSON.stringify({ ...(JSON.parse(encBlob) as object), p12Pass: undefined }));
+    expect(await loadPersistedCreds(adapter, dataDir)).toEqual({ ...creds, p12Pass: "" });
+  });
+
+  it("a bundle of an earlier version whose secrets do not open is no bundle, and nothing is written for it", async () => {
+    const { adapter, states } = makeCredAdapter();
+    adapter.decrypt = () => {
+      throw new Error("other secret");
+    };
+    fs.writeFileSync(credsFile(), encBlob);
+    expect(await loadPersistedCreds(adapter, dataDir)).toBeNull();
+    expect(fs.readFileSync(credsFile(), "utf-8")).toBe(encBlob);
+    fs.rmSync(credsFile());
+    states.set("info.mqttCredentials", encBlob);
+    expect(await loadPersistedCreds(adapter, dataDir)).toBeNull();
+    expect(fs.existsSync(credsFile())).toBe(false);
   });
 
   it("load returns null on unparseable JSON", async () => {

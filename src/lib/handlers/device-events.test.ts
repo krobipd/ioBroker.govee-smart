@@ -364,6 +364,29 @@ describe("onCloudDataReady (phase 2)", () => {
     expect(rig.undecided[0]).toEqual([]);
   });
 
+  it("only a user without a Govee account loses the measured temperature at the build — with one it stays (GV-11)", async () => {
+    for (const [goveePassword, expected] of [
+      ["", [false]],
+      ["secret", []],
+    ] as const) {
+      const device = createTestDevice({ sku: "H7131", temperatureReported: true });
+      const rig = makeRig({ devices: [device], statesReady: false });
+      const settled: boolean[] = [];
+      Object.assign(rig.adapter, { config: { goveeEmail: "a@b.c", goveePassword } });
+      Object.assign(rig.adapter.stateManager as object, {
+        settleMissingTemperature: (_d: GoveeDevice, willReport: boolean) => {
+          settled.push(willReport);
+          return Promise.resolve();
+        },
+        showTemperatureUnit: () => Promise.resolve(),
+      });
+      onCloudDataReady(rig.adapter, device, [device]);
+      await Promise.all(rig.queue);
+      expect(settled).toEqual(expected);
+      expect(rig.cloudDefs, "the build went on").toHaveLength(1);
+    }
+  });
+
   it("hands the cleanup what the unconfirmed scene library cannot decide yet", async () => {
     const device = createTestDevice();
     const rig = makeRig({ devices: [device], statesReady: false });
@@ -407,6 +430,7 @@ describe("onTemperatureMissing (GV-11)", () => {
       const kettle = createTestDevice({ sku: "H7175" });
       onTemperatureMissing(rig.adapter, kettle, true);
       expect(settled).toEqual([]);
+      expect(holdBuilds).toHaveLength(1);
       kettle.temperatureReported = reported;
       await holdBuilds[0]();
       expect(settled).toEqual(reported ? [] : [true]);
@@ -470,7 +494,7 @@ describe("segment echo — one writer for a batch command and an AA A5 push", ()
         return Promise.resolve();
       },
       setStateChanged: (id: string, state: { val: unknown }) => {
-        if (stored.get(id) !== state.val) {
+        if (!stored.has(id) || stored.get(id) !== state.val) {
           write(id, state.val);
         }
         return Promise.resolve();
