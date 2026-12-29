@@ -460,16 +460,13 @@ describe("measured temperatures from a device's own push (GV-11)", () => {
     expect(air("076c"), "a short packet").toEqual({});
   });
 
-  it("H5106: the PM2.5 of the same packets, where the device declares its air quality", () => {
+  it("H5106: the PM2.5 of the same packets never becomes the air-quality index of the API", () => {
     const air = createTestDevice({
       capabilities: [{ type: "devices.capabilities.property", instance: "airQuality" }] as CloudCapability[],
     });
-    const pm25 = (hex: string): unknown =>
-      decodeApplianceFrames(air, [raw(hex)], "h5106-air").find(c => c.instance === "airQuality")?.state?.value;
-    // both against the app: 1 and 0 µg/m³; the third is the first with 300 in bytes 18–19
-    expect(pm25("076c0000011770f830152c000001271000000001")).toBe(1);
-    expect(pm25("09ce0000001388fc18156800000026ac00000000")).toBe(0);
-    expect(pm25("076c0000011770f830152c00000127100000012c")).toBe(300);
+    // the first recorded packet with 300 µg/m³ in bytes 18–19
+    const read = decodeApplianceFrames(air, [raw("076c0000011770f830152c00000127100000012c")], "h5106-air");
+    expect(read.map(c => c.instance)).toEqual(["sensorTemperature", "sensorHumidity"]);
   });
 
   it("H7107: the fan's own sensor in °F (two readings against the app, homebridge-govee #1394)", () => {

@@ -321,9 +321,9 @@ const H5106_OTHER_PACKETS: ReadonlySet<string> = new Set([
 
 /**
  * H5106 air quality monitor: a packet without prefix and checksum — bytes 0–1 °C in hundredths (signed), bytes 9–10
- * humidity in hundredths, bytes 18–19 PM2.5 in µg/m³. All three recorded on two units against the app
- * (lasswellt/govee-homeassistant #200). The PM2.5 is what Govee's API calls `airQuality` on this model
- * (homebridge-govee #1437).
+ * humidity in hundredths. Recorded on two units against the app (lasswellt/govee-homeassistant #200). Bytes 18–19 are
+ * PM2.5 in µg/m³ and reach no datapoint: whether the `airQuality` of Govee's API is the same quantity is not settled
+ * (homebridge-govee #1437 reads µg/m³, govee-homeassistant an index; only 1 to 3 were ever seen).
  *
  * @param _frames Not used, the packet is no `aa` frame
  * @param device The device, for its calibration
@@ -340,9 +340,6 @@ const monitorH5106: FrameDecoder = (_frames, device, packets) => {
       return [
         ...temperature,
         { type: GOVEE_CAP_TYPE.PROPERTY, instance: "sensorHumidity", state: { value: humidity } },
-        ...(device.capabilities.some(c => c.instance === "airQuality")
-          ? [{ type: GOVEE_CAP_TYPE.PROPERTY, instance: "airQuality", state: { value: packet.readUInt16BE(18) } }]
-          : []),
       ];
     }
   }

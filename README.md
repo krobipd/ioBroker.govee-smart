@@ -177,7 +177,6 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: humidifiers such as the H7142 and H7145 report their mode, the measured humidity and an empty water tank themselves; this needs a Govee account
 - New: the fans H7103, H7105 and H7107 report their speed and the measured temperature themselves; this needs a Govee account
 - New: the three lights of the H60B2 tree floor lamp switch over LAN and show their real state
-- New: the H5106 air quality monitor reports its fine dust value (PM2.5) itself; this needs a Govee account
 - Fixed: the H601C offers white from 2700 K, the warmest the light can do
 - Fixed: the H5310 pool thermometer no longer shows a humidity, it has no sensor for it
 - Fixed: the R1250 ceiling light no longer offers two switches that Govee confirms and the light ignores
