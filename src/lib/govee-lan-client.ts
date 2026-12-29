@@ -493,9 +493,6 @@ export class GoveeLanClient {
       let timer: ioBroker.Timeout | undefined = undefined;
       const answer = (result: LanProbe): void => {
         this.probes.get(ip)?.delete(answer);
-        if (this.probes.get(ip)?.size === 0) {
-          this.probes.delete(ip);
-        }
         if (timer !== undefined) {
           this.timers.clearTimeout(timer);
           this.probeTimers.delete(timer);

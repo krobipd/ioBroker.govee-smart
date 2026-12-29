@@ -880,8 +880,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
         return;
       }
       // The device's address as the account knows it (`lanInfo.addr`, little-endian) — the LAN search asks it directly.
-      const lanInfo = raw.lanInfo && typeof raw.lanInfo === "object" ? (raw.lanInfo as Record<string, unknown>) : {};
-      const lanAddress = littleEndianIpv4(lanInfo.addr);
+      const lanAddress = littleEndianIpv4((raw.lanInfo as { addr?: unknown } | null | undefined)?.addr);
       update = { sku, device, cmd, state, op, transaction, ...(lanAddress ? { lanAddress } : {}) };
     } catch {
       this.log.debug(`MQTT: Failed to parse message: ${rawText.slice(0, 200)}`);

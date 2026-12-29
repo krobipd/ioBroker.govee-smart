@@ -133,14 +133,11 @@ const lampH1741: FrameDecoder = frames => {
 /**
  * A measured temperature as the readings pipe takes it — °C, hundredths. Outside −40…125 °C it is no reading.
  *
- * @param value The temperature, null for none
+ * @param value The temperature
  * @param unit Its unit
  * @param calibration What the user added to this sensor in the Govee app, in °C — the frame carries the raw value
  */
-function temperatureReading(value: number | null, unit: TemperatureUnit, calibration = 0): CloudStateCapability[] {
-  if (value === null) {
-    return [];
-  }
+function temperatureReading(value: number, unit: TemperatureUnit, calibration = 0): CloudStateCapability[] {
   const celsius = Math.round((convertTemperature(value, unit, "°C") + calibration) * 100) / 100;
   return celsius < -40 || celsius > 125
     ? []
@@ -149,16 +146,13 @@ function temperatureReading(value: number | null, unit: TemperatureUnit, calibra
 
 /**
  * Govee's packed pair of temperature and humidity: bit 23 the sign, the rest temperature in tenths × 1000 plus the
- * humidity. `ffffff` is no reading.
+ * humidity. `ffffff` is no reading: far outside the range {@link temperatureReading} lets through.
  *
  * @param block The bytes
  * @param at Where the three bytes start
  */
-function packedTemperature(block: Buffer, at: number): number | null {
+function packedTemperature(block: Buffer, at: number): number {
   const raw = block.readUIntBE(at, 3);
-  if (raw === 0xffffff) {
-    return null;
-  }
   const degrees = Math.floor((raw & 0x7fffff) / 1000) / 10;
   return raw & 0x800000 ? -degrees : degrees;
 }
@@ -197,7 +191,7 @@ function ownSensor(
 const heaterH7130 = ownSensor(0x1a, 6, (block, calibration) => {
   const raw = block.readUInt16BE(2);
   const degrees = raw & 0x8000 ? -(raw & 0x7fff) / 100 : raw / 100;
-  return temperatureReading(raw === 0xffff ? null : degrees, block[1] === 1 ? "°F" : "°C", calibration);
+  return temperatureReading(degrees, block[1] === 1 ? "°F" : "°C", calibration);
 });
 
 /**
