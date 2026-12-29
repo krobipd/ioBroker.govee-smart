@@ -241,6 +241,28 @@ describe("GV-24 the gateway is the reachability device", () => {
     });
   }
 
+  // The sensor has just measured, and the list calls its gateway offline. The sentence does not say whether a reading
+  // that came through the gateway proves the gateway, so nothing here demands what the gateway shows (no `need`): only
+  // that the sensor shows the same.
+  for (const said of [false, true]) {
+    it(`the gateway is offline in the list, the reading fresh: the sensor shows what the gateway shows, the list says online:${said} at the sensor`, async () => {
+      const p = pair();
+      await p.polled({ online: false }, { online: said, ...measured(1) });
+      const { gateway, sensor } = p.shown();
+      expect(sensor).toBe(gateway);
+    });
+
+    it(`the gateway goes offline in the list right after a reading: the sensor shows what the gateway shows, the list says online:${said} at the sensor`, async () => {
+      const p = pair();
+      const reading = { online: said, ...measured(1) };
+      for (const online of [true, false]) {
+        await p.polled({ online }, reading);
+        const { gateway, sensor } = p.shown();
+        expect(sensor).toBe(gateway);
+      }
+    });
+  }
+
   it("a device with a gateway is never asked itself over the account", async () => {
     const { topics } = await addressed();
     need(topics.includes(ALONE.topic), "the device without a gateway was asked");
