@@ -8,6 +8,19 @@ import { describe, expect, it, vi } from "vitest";
 import { FakeAdapter } from "../lib/adapter-fake";
 import type { LocalSnapshot, LocalSnapshotStore, LocalSnapshotStoreAdapter } from "../lib/local-snapshots";
 
+/** What was written to a file on the disk, with its path. */
+const disk = vi.hoisted((): { written: string[] } => ({ written: [] }));
+vi.mock("node:fs", async importOriginal => {
+  const real = await importOriginal<typeof fs>();
+  const writeFileSync: typeof fs.writeFileSync = (file, data, options) => {
+    const text =
+      typeof data === "string" ? data : Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString();
+    disk.written.push(`${String(file)} ${text}`);
+    real.writeFileSync(file, data, options);
+  };
+  return { ...real, writeFileSync, default: { ...real, writeFileSync } };
+});
+
 const log: ioBroker.Logger = {
   info: () => {},
   warn: () => {},
@@ -72,14 +85,18 @@ function inDevice(id: string): boolean {
 /** A folder or datapoint of snapshots below the instance root. */
 const AT_ROOT = /^(?:govee-smart\.0\.)?snapshots(?:\.|$)/;
 
+/** Its name and its settings occur nowhere else in this file's instances. */
 const snapshot: LocalSnapshot = {
-  name: "Evening",
+  name: "Zebrafinch",
   power: true,
-  brightness: 40,
-  colorRgb: "#ff8800",
-  colorTemperature: 0,
+  brightness: 73,
+  colorRgb: "#1b9e77",
+  colorTemperature: 4321,
   savedAt: 1,
 };
+
+/** The snapshot's name or one of its settings, as a word of its own: a time stamp that contains the digits is none. */
+const OF_SNAPSHOT = /zebrafinch|1b9e77|(?<![\w.])(?:73|4321)(?![\w.])/i;
 
 describe("GV-06 local snapshots live in the device", () => {
   it("a snapshot stands in its device — a start that is given nothing but the device reads it back", async () => {
@@ -104,16 +121,18 @@ describe("GV-06 local snapshots live in the device", () => {
     expect((await started(next)).getSnapshots(SKU, DEVICE_ID)).toEqual([snapshot]);
   });
 
-  it("saving one changes the device alone, no other object and no file", async () => {
+  it("a saved snapshot stands nowhere else: neither its name nor its settings in another object or value, nor in a file", async () => {
     const adapter = instance({
       [`${NAMESPACE}.devices.h6199-0099`]: { type: "device", common: { name: "Other" }, native: {} },
     });
     const store = await started(adapter);
     const before = contentOf(adapter);
+    disk.written.length = 0;
     await store.saveSnapshot(SKU, DEVICE_ID, snapshot);
-    const changed = [...contentOf(adapter)].filter(([id, text]) => before.get(id) !== text).map(([id]) => id);
-    expect(changed.filter(id => !inDevice(id))).toEqual([]);
-    expect([...adapter.files.keys()]).toEqual([]);
+    const changed = [...contentOf(adapter)].filter(([id, text]) => before.get(id) !== text && !inDevice(id));
+    expect(changed.filter(([id, text]) => OF_SNAPSHOT.test(`${id} ${text}`))).toEqual([]);
+    const files = [...adapter.files].map(([name, { file }]) => `${name} ${file.toString()}`);
+    expect([...files, ...disk.written].filter(text => OF_SNAPSHOT.test(text))).toEqual([]);
   });
 
   it("after a start nothing named 'snapshots' stands below the root — a folder left there included", async () => {

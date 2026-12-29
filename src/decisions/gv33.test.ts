@@ -65,8 +65,7 @@ describe("GV-33 the trust tier stands in the info channel, there is no diag chan
     expect(defs.filter(d => d.channel === "diag" || d.id === "diag").map(d => `${d.channel}.${d.id}`)).toEqual([]);
   });
 
-  /** An installation of an earlier version after the build that moves it: the tier stood in `diag.tier`. */
-  async function moved(): Promise<{ adapter: FakeAdapter; info: string }> {
+  it("on an existing installation the channel diag is gone afterwards", async () => {
     const adapter = new FakeAdapter({
       namespace: "govee-smart.0",
       config: { deleteRecordedStates: true, deleteRecordedHistory: false },
@@ -78,16 +77,6 @@ describe("GV-33 the trust tier stands in the info channel, there is no diag chan
     adapter.objects.set(`${prefix}.diag.tier`, { type: "state", common: { name: "Tier", type: "string" } });
     adapter.states.set(`${prefix}.diag.tier`, { val: "seed", ack: true });
     await sm.migrateLegacyDiagnostics(device);
-    return { adapter, info: `${prefix}.info.tier` };
-  }
-
-  it("on an existing installation the tier stands in info.tier afterwards", async () => {
-    const { adapter, info } = await moved();
-    expect([...adapter.states.keys()]).toContain(info);
-  });
-
-  it("on an existing installation the channel diag is gone afterwards", async () => {
-    const { adapter } = await moved();
     expect([...adapter.objects.keys()].filter(id => DIAG.test(id))).toEqual([]);
   });
 });

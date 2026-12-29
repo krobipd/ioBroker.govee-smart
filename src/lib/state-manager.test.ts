@@ -10,6 +10,7 @@ vi.mock("@iobroker/adapter-core", () => ({
   },
 }));
 
+import { FakeAdapter } from "./adapter-fake";
 import { enteredAddressesIn, StateManager } from "./state-manager";
 import { DeviceRegistry } from "./device-registry";
 import { effectiveSegmentCount } from "./device-manager/lookups";
@@ -4193,6 +4194,21 @@ describe("StateManager — invariants without a test (mutation audit)", () => {
 
       expect(objects.has("devices.h6160-0011.diag.lastExport")).toBe(false);
       expect(states.has("devices.h6160-0011.diag.lastExport")).toBe(false);
+    });
+
+    it("on an existing installation the tier stands in info.tier afterwards", async () => {
+      const adapter = new FakeAdapter({
+        namespace: "govee-smart.0",
+        config: { deleteRecordedStates: true, deleteRecordedHistory: false },
+      });
+      const sm = new StateManager(adapter as never, registry);
+      const device = createTestDevice();
+      const prefix = `govee-smart.0.${sm.devicePrefix(device)}`;
+      adapter.objects.set(`${prefix}.diag`, { type: "channel", common: { name: "Diagnostics" } });
+      adapter.objects.set(`${prefix}.diag.tier`, { type: "state", common: { name: "Tier", type: "string" } });
+      adapter.states.set(`${prefix}.diag.tier`, { val: "seed", ack: true });
+      await sm.migrateLegacyDiagnostics(device);
+      expect([...adapter.states.keys()]).toContain(`${prefix}.info.tier`);
     });
 
     it("moves diag.tier to info.tier with the user's recording, alias and room, then drops the diag channel", async () => {
