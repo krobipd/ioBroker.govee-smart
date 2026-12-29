@@ -80,6 +80,30 @@ function client(): { mqtt: GoveeMqttClient; published: Array<{ topic: string; ms
   return { mqtt, published };
 }
 
+/**
+ * What the account list says about one device, read by read as the adapter does it (`pollAppApi`).
+ *
+ * @param dm the device manager
+ * @param device the device
+ * @param topic its topic on the account broker
+ */
+function accountList(
+  dm: DeviceManager,
+  device: GoveeDevice,
+  topic: string | undefined,
+): (online: boolean) => Promise<unknown> {
+  return online => {
+    dm.setApiClient({
+      hasBearerToken: () => true,
+      fetchDeviceList: () =>
+        Promise.resolve([
+          { sku: device.sku, device: device.deviceId, deviceName: "Strip", lastData: { online }, settings: { topic } },
+        ]),
+    } as never);
+    return dm.pollAppApi();
+  };
+}
+
 describe("GV-09 status request over the account broker with the quirk's version", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -100,12 +124,15 @@ describe("GV-09 status request over the account broker with the quirk's version"
     expect(askedIn("GD/AA:BB:CC:DD:EE:FF:00:99")).not.toBe(1);
   });
 
-  it("the device's answer counts, not the account list: a fresh status push stays online against a polled 'offline'", () => {
+  it("the device's answer counts, not the account list: a fresh status push stays online against the list's 'offline'", async () => {
+    const { mqtt } = client();
     const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
+    dm.setStatusRequester(brokerStatusRequester(() => mqtt));
+    dm.setBrokerClient(mqtt);
     const strip = cloudLight("H6199", "AA:BB:CC:DD:EE:FF:00:99");
-    (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", strip);
-    const listSaysOffline = [{ type: "devices.capabilities.online", instance: "online", state: { value: false } }];
-    dm.applyCloudStateOnline(strip, listSaysOffline);
+    (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6199_aabbccddeeff0099", strip);
+    const listSays = accountList(dm, strip, strip.iotTopic);
+    await listSays(false);
     // the status request's answer — the device's own voice, stamped now
     dm.handleMqttStatus({
       sku: "H6199",
@@ -114,7 +141,7 @@ describe("GV-09 status request over the account broker with the quirk's version"
       transaction: `x_${Date.now()}001`,
       state: { onOff: 1 },
     });
-    dm.applyCloudStateOnline(strip, listSaysOffline);
+    await listSays(false);
     expect(resolveDeviceReachability(strip).online).toBe(true);
   });
 
@@ -128,23 +155,11 @@ describe("GV-09 status request over the account broker with the quirk's version"
     const topic = strip.iotTopic;
     delete strip.iotTopic;
     (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6199_aabbccddeeff0099", strip);
-    dm.setApiClient({
-      hasBearerToken: () => true,
-      fetchDeviceList: () =>
-        Promise.resolve([
-          {
-            sku: "H6199",
-            device: strip.deviceId,
-            deviceName: "Strip",
-            lastData: { online: true },
-            settings: { topic },
-          },
-        ]),
-    } as never);
+    const listSays = accountList(dm, strip, topic);
     /** An hour as the adapter runs it: the account list every two minutes, then the questions to the devices. */
     const anHour = async (): Promise<void> => {
       for (let minute = 0; minute < 60; minute += 2) {
-        await dm.pollAppApi();
+        await listSays(true);
         dm.requestStaleStatuses();
         vi.setSystemTime(Date.now() + 2 * 60_000);
       }
