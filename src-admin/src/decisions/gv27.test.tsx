@@ -3,7 +3,7 @@
 /// <reference types="node" />
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { I18n } from "@iobroker/gui-components";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -21,17 +21,18 @@ const ANSWERS: Record<string, unknown> = {
   start: { snapshot: { phase: "measuring", total: 55, currentIndex: 0, confirmed: [] }, active: true },
   yes: { snapshot: { phase: "measuring", total: 55, currentIndex: 1, confirmed: [0] } },
   apply: { applied: true, segmentCount: 1, list: "", hasGaps: false },
+  done: { done: true, segmentCount: 1, list: "", hasGaps: false },
 };
 
-/** The steps of the segment wizard, from its first button to its success. */
-const STEPS = ["wiz-start", "wiz-lit", "wiz-finish", "wiz-apply", "wiz-success"];
+/** The buttons that take the segment wizard on; the first that can be pressed is pressed. Which it shows when is open. */
+const ONWARD = ["wiz-apply", "wiz-finish", "wiz-lit", "wiz-start"];
 
 /**
- * The segment wizard on its own, with nothing but the admin's connection, pressed through from its first step on.
+ * The segment wizard on its own, with nothing but the admin's connection, pressed on until it shows its success.
  *
- * @returns the steps it reached, and the messages it sent to the adapter
+ * @returns whether it came to its success, and the messages it sent to the adapter
  */
-async function pressedThrough(): Promise<{ reached: string[]; messages: string[] }> {
+async function pressedThrough(): Promise<{ succeeded: boolean; messages: string[] }> {
   const messages: string[] = [];
   const socket = {
     sendTo: (_instance: string, message: string, data: { action?: string } | null) => {
@@ -48,21 +49,42 @@ async function pressedThrough(): Promise<{ reached: string[]; messages: string[]
       namespace="govee-smart.0"
     />,
   );
-  const reached: string[] = [];
-  for (const step of STEPS) {
-    const shown = await waitFor(() => {
-      const element = screen.getByTestId(step);
-      need(!element.hasAttribute("disabled"), `${step} can be pressed`);
-      return element;
-    }).catch(() => undefined);
-    if (!shown) {
+  let succeeded = false;
+  let last: string | undefined;
+  /**
+   * Waits until the wizard shows its success, or a button that takes it on.
+   *
+   * @param passed the button that does not count
+   * @param timeout how long, in ms
+   * @returns the button, none with the success
+   */
+  const next = (passed?: string, timeout = 1000): Promise<string | undefined> =>
+    waitFor(
+      () => {
+        succeeded = last !== undefined && screen.queryByTestId("wiz-success") !== null;
+        const button = ONWARD.find(id => screen.queryAllByTestId(id).some(shown => !shown.hasAttribute("disabled")));
+        need(succeeded || (button !== undefined && button !== passed), "the wizard goes on");
+        return succeeded ? undefined : button;
+      },
+      { timeout },
+    );
+  for (let pressed = 0; pressed <= 12; pressed++) {
+    // a moment may pass until it goes on; a button that stays is pressed again only when nothing new comes
+    const button = await next(last, 300)
+      .catch(() => next())
+      .catch(() => undefined);
+    if (!button) {
       break;
     }
-    reached.push(step);
-    fireEvent.click(shown);
+    last = button;
+    // the adapter's answer arrives, and the wizard shows what follows from it
+    await act(async () => {
+      fireEvent.click(screen.getByTestId(button));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
   }
   cleanup();
-  return { reached, messages };
+  return { succeeded, messages };
 }
 
 /** Where this admin's sources stand. */
@@ -205,7 +227,7 @@ function methodsOf(code: string[]): Map<string, string> {
   for (const text of code) {
     for (const { 1: name, index, 0: head } of text.matchAll(/\b(\w+)\s*(?:<[^<>()]*>)?\s*\(/g)) {
       const at = startOfBody(text, endOfBlock(text, index + head.length - 1) + 1);
-      if (at >= 0 && !/^(?:if|for|while|switch|catch|function)$/.test(name)) {
+      if (at >= 0 && !/^(?:if|for|await|while|switch|catch|function)$/.test(name)) {
         add(name, text.slice(at, endOfBlock(text, at) + 1));
       }
     }
@@ -282,7 +304,10 @@ function loopsIn(code: string): string[] {
     loops.push(code.slice(index, end) + statementAt(code, end));
   }
   for (const { index, 0: head } of code.matchAll(/\bdo\s*\{|\.(?:forEach|map|reduce|some|every|flatMap)\s*\(/g)) {
-    loops.push(code.slice(index, endOfBlock(code, index + head.length - 1) + 1));
+    const end = endOfBlock(code, index + head.length - 1) + 1;
+    // a "do" loop is not over with its block: its condition runs each time too
+    const condition = /^\s*while\s*\(/.exec(code.slice(end));
+    loops.push(code.slice(index, condition ? endOfBlock(code, end + condition[0].length - 1) + 1 : end));
   }
   return loops;
 }
@@ -297,6 +322,18 @@ interface Offer {
   /** What it runs, when it is an action. */
   handler: string;
 }
+
+/**
+ * A source text in words: each key of a text with the text itself, each name taken apart, in small letters.
+ *
+ * @param code the source text
+ * @param texts the English texts of the adapter
+ */
+const inWords = (code: string, texts: Record<string, string>): string =>
+  code
+    .replace(/["'](\w+)["']/g, (all, name: string) => `${all} ${texts[name] ?? ""}`)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase();
 
 /**
  * What a source file of the device manager offers to press or to fill in: an action (it has a handler) and an element
@@ -316,8 +353,7 @@ function offers(code: string, texts: Record<string, string>): Offer[] {
       // What describes an action names it; what describes a field explains it.
       const naming = ["id", "label", "title", "inputBefore", ...(own.has("handler") ? ["description"] : [])];
       const said = naming.map(name => own.get(name) ?? "");
-      const read = said.join(" ").replace(/["'](\w+)["']/g, (all, name: string) => `${all} ${texts[name] ?? ""}`);
-      const text = `${key} ${read}`.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
+      const text = inWords(`${key} ${said.join(" ")}`, texts);
       found.push({ text, handler: own.get("handler") ?? "" });
     }
   }
@@ -333,7 +369,13 @@ const MEASURES =
 const POINTS_THERE =
   /(?:segment )?(?:wizard|assistant) (?:is )?(?:of|in|on|under) (?:the )?(?:\w+ )?(?:settings|expert)\b[^,.;"'`]*/g;
 /** A question to the user, as dm-utils asks it. */
-const QUESTION = /\bshow(?:Form|Confirmation)\b/g;
+const QUESTION = /\bshow(?:Form|Confirmation)\b/;
+/** Code in words that lights something: it sends the device a command, or it speaks of lighting up or blinking. */
+const LIGHTS =
+  /\bsend (?:\w+ )*command\b|\bsend (?:segment|pt real|colou?r|power|brightness)|\bset (?:segment )?(?:colou?r|brightness|power)\b|\b(?:lit|flash\w*|blink\w*|glow\w*|illuminat\w*|shines?|shining|light(?:s|ing)? up)\b|\blight (?:the |each |every |one |this |that |next )*(?:segment|piece|section|part|zone)/;
+/** Code that keeps what was found out, as the number or the list of the segments. */
+const KEEPS =
+  /\.\s*\w*segments?(?:count|length|list|indices|map)?\s*=(?!=)|\b(?:save|store|persist|apply|update|write|remember|setstate)\w*\([^;]*segment|\b(?:save|store|persist|apply|write|remember|update|set)\w*segment(?:s|count|length|list|indices|map)\w*\s*\(/i;
 
 /**
  * The methods a source text names, once for each time it does.
@@ -362,66 +404,73 @@ function runs(code: string, methods: Map<string, string>, seen = new Set<string>
 }
 
 /**
- * How many questions a source text asks the user, with those of the methods it runs.
+ * A source text together with the methods it runs.
  *
  * @param code the source text
  * @param methods the methods of the device manager
- * @param within the methods the text stands in
  */
-function questions(code: string, methods: Map<string, string>, within: string[] = []): number {
-  return named(code, methods)
-    .filter(name => !within.includes(name))
-    .reduce(
-      (sum, name) => sum + questions(methods.get(name) ?? "", methods, [...within, name]),
-      [...code.matchAll(QUESTION)].length,
-    );
-}
+const withMethods = (code: string, methods: Map<string, string>): string =>
+  [code, ...[...runs(code, methods)].map(name => methods.get(name) ?? "")].join("\n");
 
 /**
- * Whether an action leads the user in steps: it asks at least twice, or it asks in a loop.
+ * Whether an action leads the user along the strip: one and the same loop lights something and asks the user.
  *
  * @param handler what the action runs
  * @param methods the methods of the device manager
+ * @param texts the English texts of the adapter
  */
-function leadsInSteps(handler: string, methods: Map<string, string>): boolean {
+function leadsAlong(handler: string, methods: Map<string, string>, texts: Record<string, string>): boolean {
   const called = [...runs(handler, methods)].map(name => ({ name, body: methods.get(name) ?? "" }));
-  return (
-    questions(handler, methods) > 1 ||
-    [handler, ...called.map(({ body }) => body)].flatMap(loopsIn).some(loop => questions(loop, methods) > 0) ||
+  const loops = [
+    ...[handler, ...called.map(({ body }) => body)].flatMap(loopsIn),
     // a method that runs itself again is a loop too
-    called.some(({ name, body }) => runs(body, methods).has(name) && questions(body, methods) > 0)
-  );
+    ...called.filter(({ name, body }) => runs(body, methods).has(name)).map(({ body }) => body),
+  ];
+  return loops
+    .map(loop => withMethods(loop, methods))
+    .some(loop => QUESTION.test(loop) && LIGHTS.test(inWords(loop, texts)));
 }
 
 /**
- * Whether an offer of the device manager is the segment wizard: a wizard that is about segments, or whatever finds out
- * the segments step by step under another name. A wizard for something else is none, nor is an action that only lights
- * a segment.
+ * Whether an offer of the device manager is the segment wizard: a wizard that is about segments, or whatever leads along
+ * the strip and finds out its segments under another name. A wizard for something else is none, nor is an action that
+ * only lights a segment, or one that only asks.
  *
  * @param offer the offer
  * @param methods the methods of the device manager
+ * @param texts the English texts of the adapter
  */
-function isSegmentWizard(offer: Offer, methods: Map<string, string>): boolean {
+function isSegmentWizard(offer: Offer, methods: Map<string, string>, texts: Record<string, string>): boolean {
   const said = offer.text.replace(POINTS_THERE, " ");
-  const run = [offer.handler, ...[...runs(offer.handler, methods)].map(name => methods.get(name) ?? "")];
-  const aboutSegments = SEGMENTS.test(said) || run.some(code => /segment/i.test(code));
-  return aboutSegments && (ANY_WIZARD.test(said) || (MEASURES.test(said) && leadsInSteps(offer.handler, methods)));
+  const run = withMethods(offer.handler, methods);
+  const aboutSegments = SEGMENTS.test(said) || /segment/i.test(run);
+  const findsOut = MEASURES.test(said) || KEEPS.test(run);
+  return aboutSegments && (ANY_WIZARD.test(said) || (findsOut && leadsAlong(offer.handler, methods, texts)));
 }
 
-/** A device manager made up to try the reading on: one action asks once, the other asks for each piece in turn. */
+/** A device manager made up to try the reading on: only its last two actions light each piece and ask for it. */
 const MADE_UP = `class MadeUp {
   private actions(): unknown[] {
     return [
-      { id: "once", handler: async (context: ActionContext) => this.askOnce(context) },
-      { id: "each", handler: async (context: ActionContext) => this.askEach(context) },
+      { id: "once", handler: async (context: ActionContext) => this.ask(context) },
+      { id: "asks", handler: async (context: ActionContext) => { while (await this.ask(context)) { this.load(); } } },
+      { id: "each", handler: async (context: ActionContext) => this.each(context) },
+      { id: "next", handler: async (context: ActionContext) => this.next(context) },
     ];
   }
-  private async askOnce(context: ActionContext): Promise<boolean> {
+  private async ask(context: ActionContext): Promise<boolean> {
     return (await context.showForm({ items: {} })) !== undefined;
   }
-  private async askEach(context: ActionContext): Promise<void> {
+  private async each(context: ActionContext): Promise<void> {
     for (let piece = 0; piece < 3; piece++) {
-      await this.askOnce(context);
+      await this.blink(piece);
+      await this.ask(context);
+    }
+  }
+  private async next(context: ActionContext): Promise<void> {
+    await this.host.sendCommand("power", true);
+    if (await this.ask(context)) {
+      await this.next(context);
     }
   }
 }`;
@@ -430,8 +479,8 @@ const WIZARD = path.join(ADMIN, "SegmentWizard.tsx");
 
 describe("GV-27 the segment wizard is the adapter's own React component", () => {
   it("a component of the adapter's own leads through the segment wizard alone, without the device manager", async () => {
-    const { reached, messages } = await pressedThrough();
-    expect(reached).toEqual(STEPS);
+    const { succeeded, messages } = await pressedThrough();
+    expect(succeeded).toBe(true);
     need(messages.length > 0, "the wizard spoke to the adapter");
     // the admin speaks to a device manager with messages that begin so
     expect(messages.filter(message => message.startsWith("dm:"))).toEqual([]);
@@ -455,9 +504,12 @@ describe("GV-27 the segment wizard is the adapter's own React component", () => 
     const offered = code.flatMap(text => offers(text, texts));
     need(offered.length > 0, "what the device manager offers was read");
     const madeUp = methodsOf([MADE_UP]);
-    const read = offers(MADE_UP, {}).map(({ handler }) => [questions(handler, madeUp), leadsInSteps(handler, madeUp)]);
-    need(JSON.stringify(read) === "[[1,false],[1,true]]", "the questions of an action are found in the method it runs");
+    const read = offers(MADE_UP, {}).map(({ handler }) => leadsAlong(handler, madeUp, {}));
+    need(
+      read.join() === "false,false,true,true",
+      "a loop is found that lights and asks, in the methods an action runs",
+    );
     const methods = methodsOf(code);
-    expect(offered.filter(offer => isSegmentWizard(offer, methods)).map(({ text }) => text)).toEqual([]);
+    expect(offered.filter(offer => isSegmentWizard(offer, methods, texts)).map(({ text }) => text)).toEqual([]);
   });
 });

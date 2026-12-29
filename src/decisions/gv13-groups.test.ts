@@ -53,13 +53,26 @@ const MUSIC = {
   instance: "musicMode",
   parameters: {
     dataType: "STRUCT",
-    fields: [{ fieldName: "musicMode", dataType: "ENUM", options: [{ name: "Spectrum", value: 3 }] }],
+    fields: [
+      {
+        fieldName: "musicMode",
+        dataType: "ENUM",
+        options: [
+          { name: "Spectrum", value: 3 },
+          { name: "Rhythm", value: 4 },
+        ],
+      },
+    ],
   },
 };
 
 interface Bench {
   write: (suffix: string, val: ioBroker.StateValue) => Promise<void>;
   acked: Map<string, unknown>;
+  /** Every write of the adapter to a datapoint, in its order. */
+  writes: Array<{ id: string; val: unknown; ack: boolean }>;
+  /** From now on this member fails. */
+  breaks: (deviceId: string) => void;
 }
 
 function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: Record<string, string> } = {}): Bench {
@@ -70,6 +83,7 @@ function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: 
   const devices = [group, ...members];
   const prefixOf = (d: GoveeDevice): string => (d === group ? "groups.basegroup-4567" : `devices.${d.deviceId}`);
   const acked = new Map<string, unknown>();
+  const writes: Bench["writes"] = [];
   const failing = new Set(opts.failing ?? []);
   const fanout = new GroupFanoutHandler({
     log,
@@ -104,8 +118,10 @@ function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: 
           : { common: { type: "boolean" } },
       ),
     setState: (id: string, state: { val: unknown; ack?: boolean }) => {
+      const short = id.replace("govee-smart.0.", "");
+      writes.push({ id: short, val: state.val, ack: state.ack === true });
       if (state.ack) {
-        acked.set(id.replace("govee-smart.0.", ""), state.val);
+        acked.set(short, state.val);
       }
       return Promise.resolve();
     },
@@ -117,12 +133,14 @@ function bench(members: GoveeDevice[], opts: { failing?: string[]; groupMusic?: 
         ack: false,
       } as ioBroker.State),
     acked,
+    writes,
+    breaks: deviceId => void failing.add(deviceId),
   };
 }
 
 const POWER = "groups.basegroup-4567.control.power";
 const MODE = "groups.basegroup-4567.music.music_mode";
-const GROUP_MUSIC = { 0: "---", 1: "Spectrum" };
+const GROUP_MUSIC = { 0: "---", 1: "Spectrum", 2: "Rhythm" };
 const withMusic = (id: string): GoveeDevice => member(id, { capabilities: [MUSIC as never] });
 
 describe("GV-13 a group is confirmed when every member took the command without an error", () => {
@@ -152,5 +170,23 @@ describe("GV-13 a group is confirmed when every member took the command without 
       await b.write("music.music_mode", "1");
       expect(b.acked.has(MODE)).toBe(false);
     });
+  }
+
+  for (const [what, suffix, id, val, other, members] of [
+    ["the power", "control.power", POWER, true, false, () => [member("A"), member("B")]],
+    ["the music mode", "music.music_mode", MODE, "1", "2", () => [withMusic("A"), withMusic("B")]],
+  ] as const) {
+    for (const failing of ["A", "B"]) {
+      it(`member ${failing} failed — the old value of ${what} is not written back to the group`, async () => {
+        const b = bench(members(), { groupMusic: GROUP_MUSIC });
+        await b.write(suffix, other);
+        expect(b.acked.get(id)).toBe(other);
+        b.breaks(failing);
+        const before = b.writes.length;
+        await b.write(suffix, val);
+        // the value written may be written again, as long as it stays unconfirmed
+        expect(b.writes.slice(before).filter(w => w.id === id && (w.val !== val || w.ack))).toEqual([]);
+      });
+    }
   }
 });
