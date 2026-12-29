@@ -212,10 +212,9 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
       // device does not know yet (`libraryDecidesPending`): the cleanup keeps
       // exactly what this list could not decide.
       const localSnaps = adapter.localSnapshots?.getSnapshots(device.sku, device.deviceId);
-      const memberDevices =
-        isAppGroup(device) && device.groupMembers
-          ? groupFanoutHandler.resolveGroupMembers(device, adapter.deviceManager?.getDevices() ?? allDevices)
-          : undefined;
+      const memberDevices = device.groupMembers
+        ? groupFanoutHandler.resolveGroupMembers(device, adapter.deviceManager?.getDevices() ?? allDevices)
+        : undefined;
       const cloudDefs = buildCloudStateDefs(device, adapter.log, adapter.deviceRegistry, localSnaps, memberDevices);
       const undecided = libraryDecidesPending(device);
       const capN = Array.isArray(device.capabilities) ? device.capabilities.length : 0;

@@ -3,7 +3,6 @@ import type { GroupFanoutHost } from "../group-fanout";
 import { resolveGroupMembers } from "../group-fanout";
 import type { StateManager } from "../state-manager";
 import { logRejected } from "../types";
-import { isAppGroup } from "../govee-constants";
 import { stateToCommand } from "./dropdown-reset-helpers";
 import { sendMusicCommand, type MusicCommandAdapter } from "./music-command";
 
@@ -43,7 +42,7 @@ export function updateGroupReachability(adapter: GroupFanoutHandlerAdapter): voi
   }
   const devices = adapter.deviceManager.getDevices();
   for (const group of devices) {
-    if (!isAppGroup(group) || !group.groupMembers) {
+    if (!group.groupMembers) {
       continue;
     }
     const memberDevices = resolveGroupMembers(group, devices);

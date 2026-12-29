@@ -1,6 +1,6 @@
 import { declaredOptionValue, pickOption, resolveWorkModeStruct } from "../capability-mapper";
 import type { DeviceManager } from "../device-manager";
-import { GOVEE_CAP_TYPE, isAppGroup } from "../govee-constants";
+import { GOVEE_CAP_TYPE } from "../govee-constants";
 import type { GoveeLanClient } from "../govee-lan-client";
 import type { GroupFanoutHandler } from "../group-fanout";
 import type { SnapshotHandler } from "../snapshot-handler";
@@ -514,7 +514,7 @@ export async function onStateChange(
   // Group fan-out: route commands to each member device. A group has no
   // report of its own — it is acked only when every member that has to take
   // the command took it without an error (GV-13); fanOut names the others.
-  if (isAppGroup(device) && device.groupMembers) {
+  if (device.groupMembers) {
     const allTook = await adapter.groupFanout!.fanOut(device, stateSuffix, val);
     if (allTook) {
       await adapter.setState(id, { val, ack: true });

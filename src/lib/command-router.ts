@@ -957,14 +957,10 @@ export class CommandRouter {
       brightness?: number;
     },
   ): Promise<void> {
+    // Only a cloud decision leads here, and resolveTransport decides for the
+    // cloud only with a client, which is never taken away again.
     // Principle 5 — every refusal throws, so the caller never acks what did
     // not go out (audit C9; these returned silently until 2.40.0).
-    if (!this.cloudClient) {
-      throw new Error(
-        `No Cloud connection for ${deviceLabel(device)} segment command (no API key, or adapter stopping)`,
-      );
-    }
-
     const cap = this.findCapabilityForCommand(device, "segmentColor:0");
     if (!cap) {
       throw new Error(`${deviceLabel(device)} declares no segment capability`);

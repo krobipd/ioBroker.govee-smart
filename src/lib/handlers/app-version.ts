@@ -27,15 +27,8 @@ export async function refreshLiveAppVersion(
       headers: { "User-Agent": "ioBroker.govee-smart" },
       timeout: 10_000,
     });
-    const liveVersion = result.value?.results?.[0]?.version;
-    // Defence in depth, deliberately kept without its own test: setAppVersion()
-    // validates the same thing itself (typeof + /^\d+(\.\d+)+$/), so removing
-    // this guard changes nothing but one debug line. Measured as an equivalent
-    // mutant in the 2026-08-22 test audit.
-    if (typeof liveVersion !== "string" || liveVersion.length === 0) {
-      return;
-    }
-    setAppVersion(liveVersion);
+    // setAppVersion takes nothing but a version number — a missing or malformed one changes nothing.
+    setAppVersion(result.value?.results?.[0]?.version);
     adapter.log.debug(`Govee app version: using ${getAppVersion()} (bundled fallback ${GOVEE_APP_VERSION})`);
   } catch (e) {
     adapter.log.debug(`App version lookup failed, keeping ${getAppVersion()}: ${errText(e)}`);

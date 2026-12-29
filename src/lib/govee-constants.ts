@@ -67,12 +67,12 @@ export function getAppVersion(): string {
 
 /**
  * Update the impersonated app version from the live App-Store lookup. Ignores
- * empty / malformed values so a bad lookup can never break the headers — the
+ * missing / malformed values so a bad lookup can never break the headers — the
  * previous (bundled or last-good) version stays in effect.
  *
  * @param version Live iOS app version, e.g. "7.5.21"
  */
-export function setAppVersion(version: string): void {
+export function setAppVersion(version: string | undefined): void {
   if (typeof version === "string" && /^\d+(\.\d+)+$/.test(version)) {
     currentAppVersion = version;
   }

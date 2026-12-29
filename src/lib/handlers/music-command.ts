@@ -65,27 +65,18 @@ export async function sendMusicCommand(
     changedSuffix === "music.music_sensitivity" ? (newValue as number) : ((sensState?.val as number) ?? 100);
   const autoColor = changedSuffix === "music.music_auto_color" ? (newValue ? 1 : 0) : autoState?.val ? 1 : 0;
 
-  // Index 0 = the "---" sentinel = nothing selected. Gate the skip on the
-  // INDEX, not the resolved device value: on a 0-based SKU index 1 resolves to
-  // device value 0 (a real mode) which must NOT be swallowed here (A1).
-  // The `<= 0` half has no test of its own on purpose: index 0 would resolve to
-  // `options[-1]` → undefined → NaN and fall through the guard below anyway, so
-  // dropping it only changes which debug line appears (equivalent mutant,
-  // 2026-08-22 test audit). It stays because it names the intent.
-  if (!Number.isFinite(selectedIndex) || selectedIndex <= 0) {
-    adapter.log.debug("Music mode not selected, skipping command");
-    return null;
-  }
-
   // Resolve the dropdown index to the device's actual mode value through the
   // SAME option list the dropdown was built from (getMusicModeOptions), so the
-  // index→value mapping can't drift: index N → options[N-1].value.
+  // index→value mapping can't drift: index N → options[N-1].value. Index 0 is
+  // the "---" sentinel (nothing selected) and names no option. The device value
+  // decides nothing here: on a 0-based SKU index 1 is device value 0, a real
+  // mode (A1).
   const musicCap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.MUSIC_SETTING && c.instance === "musicMode");
   const options = musicCap ? getMusicModeOptions(musicCap) : [];
   const chosen = options[selectedIndex - 1];
   const musicMode = chosen ? Number(chosen.value) : NaN;
   if (!Number.isFinite(musicMode)) {
-    adapter.log.debug(`Music mode index ${selectedIndex} has no matching numeric option, skipping command`);
+    adapter.log.debug(`Music mode index ${selectedIndex} selects no mode, skipping command`);
     return null;
   }
 

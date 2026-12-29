@@ -407,7 +407,10 @@ export interface GoveeDevice {
   }>;
   /** Supported feature flags per SKU (from authenticated API) */
   skuFeatures: Record<string, unknown> | null;
-  /** Group member devices (only for BaseGroup) */
+  /**
+   * The members of an app group. Only `loadGroupMembers` sets it, only on an app group, and it never reaches the
+   * cache: a device that carries it IS a group whose members are known.
+   */
   groupMembers?: { sku: string; deviceId: string }[];
   /** Last known state */
   state: DeviceState;

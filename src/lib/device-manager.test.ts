@@ -2649,6 +2649,37 @@ describe("DeviceManager", () => {
       expect(dm.getDevices()[0].segmentCountOrigin).toBe("push");
     });
 
+    it("a push that names more segments than the protocol addresses teaches nothing (56 slots, 19 packets carry 76)", () => {
+      dm.handleLanDiscovery({ ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H61BE" });
+      const device = dm.getDevices()[0];
+      device.segmentCount = 15;
+      const rebuilt: number[] = [];
+      const written: number[] = [];
+      dm.onSegmentCountChanged = d => {
+        rebuilt.push(d.segmentCount!);
+      };
+      dm.onMqttSegmentUpdate = (_d, segments) => {
+        written.push(segments.length);
+      };
+      const lit: [number, number, number, number] = [50, 255, 0, 0];
+      const push = (packets: number): void =>
+        dm.handleMqttStatus({
+          sku: "H61BE",
+          device: "AABBCCDDEEFF0011",
+          op: { command: Array.from({ length: packets }, (_, i) => buildAaA5Packet(i + 1, [lit, lit, lit, lit])) },
+        });
+
+      push(15); // 60 slots
+      push(19); // 76 slots
+      expect(device.segmentCount).toBe(15);
+      expect(rebuilt).toEqual([]);
+      expect(written).toEqual([]);
+
+      push(14); // 56 slots — the last count the protocol addresses
+      expect(device.segmentCount).toBe(56);
+      expect(rebuilt).toEqual([56]);
+    });
+
     it("shrinks segmentCount when a COMPLETE push proves Cloud over-reported (H6076 15→7)", () => {
       const lanDevice: LanDevice = { ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H6076" };
       dm.handleLanDiscovery(lanDevice);
@@ -6438,6 +6469,9 @@ describe("what waits for an account token — libraries and group members (M3/M9
     const group = createTestDevice({ sku: "BaseGroup", deviceId: "1234567", name: "Living room" });
     (dm as any).devices.set((dm as any).deviceKey("BaseGroup", "1234567"), group);
     const [bulb] = dm.getDevices().filter(d => d.sku === "H600D");
+    // A light that carries the group's number as its id is still no group.
+    const lamp = createTestDevice({ sku: "H600D", deviceId: "1234567", name: "Lamp" });
+    (dm as any).devices.set((dm as any).deviceKey("H600D", "1234567"), lamp);
     (dm as any).apiClient.fetchGroupMembers = () =>
       Promise.resolve([
         { groupId: 1234567, name: "Living room", devices: [{ sku: "H600D", deviceId: "BULB000000000009" }] },
@@ -6449,6 +6483,7 @@ describe("what waits for an account token — libraries and group members (M3/M9
     await dm.loadGroupMembers();
     expect(group.groupMembers).toEqual([{ sku: "H600D", deviceId: "BULB000000000009" }]);
     expect(bulb.groupMembers).toBeUndefined();
+    expect(lamp.groupMembers).toBeUndefined();
     expect(success.mock.calls.map(c => c[0])).toEqual(["1234567"]);
 
     (dm as any).apiClient.fetchGroupMembers = () => Promise.reject(new Error("socket hang up"));

@@ -192,7 +192,7 @@ function prepass(value: unknown, places: Placeholders, digitIds: readonly string
       const kind = SHAPELESS_KEYS.get(key);
       const addr = key === "addr" ? littleEndianIpv4(v) : undefined;
       const byKey =
-        kind !== undefined && (typeof v === "string" || typeof v === "number") && v !== ""
+        kind !== undefined && (typeof v === "string" || typeof v === "number")
           ? places.name(String(v), kind)
           : key === "deviceid" || key === "groupid"
             ? digitIdMarker(places, key, v)
