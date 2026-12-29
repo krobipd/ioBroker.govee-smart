@@ -77,6 +77,8 @@ export function snapshotPacketsFromCache(raw: unknown): SnapshotPackets[] | unde
  * - `lastReachabilityRefreshAt`, `lastLanStatusAt`, `lastLanStatusAskedAt` —
  *   attempt stamps; a restart allows one immediate attempt (they were written
  *   to the cache until 3.0.1 although their documentation said otherwise)
+ * - `gatewayDevice` — the link to the gateway's own record, set anew from `gatewayDeviceId` in every session: a device
+ *   inside a device never reaches the file (GV-24)
  * - `projectorBlock` — the projector's last reported settings; a write on a saved block would undo what the app set since
  */
 export const RUNTIME_ONLY_KEYS = [
@@ -93,6 +95,7 @@ export const RUNTIME_ONLY_KEYS = [
   "lastLanStatusAt",
   "lastLanStatusAskedAt",
   "projectorBlock",
+  "gatewayDevice",
 ] as const satisfies readonly (keyof GoveeDevice)[];
 
 /** One of {@link RUNTIME_ONLY_KEYS}. */
@@ -182,6 +185,7 @@ export function mergeCachedIntoLive(live: GoveeDevice, cached: CachedDeviceData)
     lastLanStatusAt: live.lastLanStatusAt,
     lastLanStatusAskedAt: live.lastLanStatusAskedAt,
     projectorBlock: live.projectorBlock,
+    gatewayDevice: live.gatewayDevice,
   };
   Object.assign(live, restored, kept, {
     name: restored.name || live.name,

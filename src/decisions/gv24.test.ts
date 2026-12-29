@@ -54,33 +54,61 @@ function device(sku: string, deviceId: string, type: string, extra: Partial<Gove
   } as GoveeDevice;
 }
 
-/** The sensor just delivered a reading — on its own evidence it counts as reachable. */
-function sensor(): GoveeDevice {
-  return device("H5109", "AA:BB:CC:DD:EE:FF:00:24", "devices.types.thermometer", {
-    state: { online: true, cloudLivenessAt: Date.now() - 30_000 },
-  });
-}
-
 const GATEWAY_ID = "11:22:33:44:55:66:77:88";
 
-/**
- * One poll of the account list — the way the adapter learns that a sensor hangs off a gateway and judges it by it.
- *
- * @param devices the devices the adapter knows
- */
-async function polled(devices: GoveeDevice[]): Promise<void> {
-  const dm = new DeviceManager(log, timers, new DeviceRegistry({ data: { devices: {} } }), new DeviceIdRegistry());
-  const map = (dm as unknown as { devices: Map<string, GoveeDevice> }).devices;
-  devices.forEach(d => map.set(`${d.sku}_${d.deviceId.replace(/:/g, "").toLowerCase()}`, d));
-  const entries = devices.map(d => ({
-    sku: d.sku,
-    device: d.deviceId,
-    deviceName: d.name,
-    settings: d.sku === "H5109" ? { gatewayInfo: { sku: "H5042", device: GATEWAY_ID } } : {},
-  }));
-  dm.setApiClient({ hasBearerToken: () => true, fetchDeviceList: () => Promise.resolve(entries) } as never);
-  await dm.pollAppApi();
+/** What the account list says about a device. */
+interface Said {
+  /** Its own reachability, as Govee puts it. */
+  online?: boolean;
+  /** A temperature, in hundredths of a degree. */
+  tem?: number;
+  /** When that was measured. */
+  lastTime?: number;
 }
+
+/** A sensor and the gateway it hangs off, both in the account list. */
+interface Pair {
+  /** One poll of the account list. */
+  polled(gateway: Said, sensor: Said | undefined): Promise<void>;
+  /** What the adapter says about the two. */
+  shown(): { gateway: boolean; sensor: boolean };
+}
+
+function pair(): Pair {
+  const sensor = device("H5109", "AA:BB:CC:DD:EE:FF:00:24", "devices.types.thermometer", { state: { online: false } });
+  const gateway = device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: false } });
+  const dm = new DeviceManager(log, timers, new DeviceRegistry({ data: { devices: {} } }), new DeviceIdRegistry());
+  const held = dm as unknown as { devices: Map<string, GoveeDevice>; deviceKey(sku: string, id: string): string };
+  [sensor, gateway].forEach(d => held.devices.set(held.deviceKey(d.sku, d.deviceId), d));
+  return {
+    polled: async (ofGateway, ofSensor) => {
+      const entries = [
+        {
+          sku: sensor.sku,
+          device: sensor.deviceId,
+          deviceName: sensor.name,
+          lastData: ofSensor,
+          settings: { gatewayInfo: { sku: gateway.sku, device: GATEWAY_ID } },
+        },
+        { sku: gateway.sku, device: GATEWAY_ID, deviceName: gateway.name, lastData: ofGateway, settings: {} },
+      ];
+      dm.setApiClient({ hasBearerToken: () => true, fetchDeviceList: () => Promise.resolve(entries) } as never);
+      await dm.pollAppApi();
+    },
+    shown: () => ({
+      gateway: resolveDeviceReachability(gateway).online,
+      sensor: resolveDeviceReachability(sensor).online,
+    }),
+  };
+}
+
+/**
+ * What the list carries of a reading.
+ *
+ * @param minutes how long ago it was measured
+ */
+const measured = (minutes: number): Said => ({ tem: 2150, lastTime: Date.now() - minutes * 60_000 });
+const OLD = 120;
 
 /**
  * A precondition of the test, no statement of the rule: it ends the test with a plain error.
@@ -169,15 +197,49 @@ async function addressed(): Promise<Sent> {
 }
 
 describe("GV-24 the gateway is the reachability device", () => {
-  it("the sensor follows the gateway the account names for it: reachable with it, gone with it", async () => {
-    const s = sensor();
-    const gateway = device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } });
-    await polled([s, gateway]);
-    expect(resolveDeviceReachability(s).online).toBe(true);
-    gateway.state.online = false;
-    await polled([s, gateway]);
-    expect(resolveDeviceReachability(s).online).toBe(false);
-  });
+  for (const [state, online, sensors] of [
+    [
+      "reachable",
+      true,
+      [
+        ["its reading is fresh", () => ({ online: true, ...measured(1) })],
+        ["its reading is old", () => ({ online: false, ...measured(OLD) })],
+        ["it has no reading", () => undefined],
+        ["the account list says it is offline", () => ({ online: false, tem: 2150 })],
+      ],
+    ],
+    [
+      "not reachable",
+      false,
+      [
+        ["its reading is old", () => ({ online: false, ...measured(OLD) })],
+        ["it has no reading", () => undefined],
+        ["the account list says it is online", () => ({ online: true, ...measured(OLD) })],
+      ],
+    ],
+  ] as Array<[string, boolean, Array<[string, () => Said | undefined]>]>) {
+    for (const [what, said] of sensors) {
+      it(`the gateway is ${state}, the sensor behind it likewise: ${what}`, async () => {
+        const p = pair();
+        await p.polled({ online }, said());
+        const { gateway, sensor } = p.shown();
+        need(gateway === online, `the gateway is ${state}`);
+        expect(sensor).toBe(gateway);
+      });
+    }
+  }
+
+  for (const said of [false, true]) {
+    it(`the gateway goes and comes back, and the sensor with it, while the list says online:${said} at the sensor`, async () => {
+      const p = pair();
+      for (const online of [true, false, true]) {
+        await p.polled({ online }, { online: said, ...measured(OLD) });
+        const { gateway, sensor } = p.shown();
+        need(gateway === online, "the gateway goes and comes back");
+        expect(sensor).toBe(gateway);
+      }
+    });
+  }
 
   it("a device with a gateway is never asked itself over the account", async () => {
     const { topics } = await addressed();
@@ -189,17 +251,5 @@ describe("GV-24 the gateway is the reachability device", () => {
     const { ips } = await addressed();
     need(ips.includes(ALONE.ip), "the device without a gateway got its command");
     expect(ips).not.toContain(BEHIND.ip);
-  });
-
-  it("a dead gateway makes the sensor behind it not reachable, however fresh its last reading", async () => {
-    const s = sensor();
-    await polled([s, device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: false } })]);
-    expect(resolveDeviceReachability(s).online).toBe(false);
-  });
-
-  it("behind a live gateway the same sensor is reachable", async () => {
-    const s = sensor();
-    await polled([s, device("H5042", GATEWAY_ID, "devices.types.gateway", { state: { online: true } })]);
-    expect(resolveDeviceReachability(s).online).toBe(true);
   });
 });

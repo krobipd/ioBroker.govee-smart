@@ -304,8 +304,8 @@ const SCENE_LIBRARIES = { H6199: require("./fixtures/inventory/govee-h6199-scene
  * (settings and last data as JSON strings, as every raw capture since 2.39.1
  * shows them). Values from issue #31 (the export's list entry of 2026-07-05),
  * every identifying value replaced by a canary: the fixture's device id, the
- * gateway's secret, topic, BLE name and addresses. Its last data report `online: false` from 2026-07-05, so
- * devices.h5109-0005.info.online stays false in every run — no fresh reading, no reachability; intended.
+ * gateway's secret, topic, BLE name and addresses. Its last data report `online: false` from 2026-07-05;
+ * devices.h5109-0005.info.online is true all the same, because its gateway, the H5042, is reachable (GV-24).
  *
  * The H5179 is set to °F in the app and measures (homebridge-govee #1269: `tem: 3050` beside 86.9 °F). The H7131 is
  * set to °F and has only its settings (`fahOpen`, lasswellt #131): Govee's list also calls every appliance
@@ -922,13 +922,13 @@ const MOVES = (() => {
 // govee-smart: the adapter's connection, the Cloud, both brokers, the groups' Cloud flag, every device the fixture shows
 // reachable and the rollups that count them. The LAN light goes with its reply freshness (90 s); every other device has
 // no Cloud path left once neither the Cloud, the account broker nor the account list answers (GV-16, markCloudPaths).
-// The one the fixture shows unreachable before the cut (h5109-0005) and `devicesAllOnline` (already false) do not change.
 const OUTAGE_SHOWN = {
   "info.connection": false,
   "info.cloudConnected": false,
   "info.mqttConnected": false,
   "info.openapiMqttConnected": false,
   "info.devicesOnline": 0,
+  "info.devicesAllOnline": false,
   "groups.info.online": false,
   "groups.basegroup-0001.info.online": false,
   "groups.basegroup-0001.info.membersUnreachable": "h6172-0001, h6199-0002",
@@ -937,6 +937,7 @@ const OUTAGE_SHOWN = {
   "devices.h5080-000d.info.online": false,
   "devices.h5080-ccddeeff0011000d.info.online": false,
   "devices.h5085-000e.info.online": false,
+  "devices.h5109-0005.info.online": false,
   "devices.h5140-0016.info.online": false,
   "devices.h5179-0003.info.online": false,
   "devices.h607c-0015.info.online": false,

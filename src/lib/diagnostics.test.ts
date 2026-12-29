@@ -483,7 +483,7 @@ describe("DiagnosticsCollector", () => {
     });
 
     it("names the gateway as the deciding source when the gateway is down", async () => {
-      // The gateway ceiling arrived in 2.30.0 and the report had no branch for
+      // The gateway rule arrived in 2.30.0 and the report had no branch for
       // it at all: a sensor grey because its gateway is unplugged was reported
       // as "nothing ever reported", which sends the reader hunting the wrong
       // device entirely.
@@ -493,11 +493,19 @@ describe("DiagnosticsCollector", () => {
           lanIp: undefined,
           lastLanSeenAt: undefined,
           type: "sensor",
-          state: { online: false, cloudReportedOnline: true, cloudReportedOnlineAt: Date.now(), gatewayOnline: false },
+          state: { online: false, cloudReportedOnline: true, cloudReportedOnlineAt: Date.now() },
+          gatewayDevice: makeDevice({
+            lanIp: undefined,
+            lastLanSeenAt: undefined,
+            type: "sensor",
+            state: { online: false, inAccountList: true },
+          }),
         }),
         "2.31.0",
       )) as Record<string, { reachabilitySource?: Record<string, unknown> }>;
-      expect(r.device.reachabilitySource!.decidedBy).toBe("gatewayDown");
+      expect(r.device.reachabilitySource!.decidedBy).toBe("gateway");
+      // the gateway itself stays out of the report: it is another device of the account
+      expect(JSON.stringify(r)).not.toContain("gatewayDevice");
     });
 
     it("the report never decides for itself — it renders what the resolver answered", async () => {

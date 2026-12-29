@@ -102,6 +102,11 @@ function librarySceneType(effect: { sceneType?: unknown }): number | null {
 export interface AppDeviceLastData {
   /** Online flag as reported by the cloud */
   online?: boolean;
+  /**
+   * What the list says at a device about the GATEWAY it hangs off (`gwonline`). The Govee app and homebridge-govee
+   * read it; none of our seven recorded entries with a gateway carries it.
+   */
+  gatewayOnline?: boolean;
   /** Last temperature in hundredths of a degree (`tem/100` = °C) */
   tem?: number;
   /** Last humidity in hundredths of a percent (`hum/100` = % RH) */
@@ -798,6 +803,11 @@ export function parseLastData(raw: string | undefined): AppDeviceLastData | unde
       out.online = obj.online;
     } else if (obj.online === 1 || obj.online === 0) {
       out.online = obj.online === 1;
+    }
+    if (typeof obj.gwonline === "boolean") {
+      out.gatewayOnline = obj.gwonline;
+    } else if (obj.gwonline === 1 || obj.gwonline === 0) {
+      out.gatewayOnline = obj.gwonline === 1;
     }
     if (typeof obj.tem === "number" && Number.isFinite(obj.tem)) {
       out.tem = obj.tem;

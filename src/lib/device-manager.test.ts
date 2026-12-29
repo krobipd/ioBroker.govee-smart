@@ -5075,39 +5075,35 @@ describe("Reachability from the account push (v2.30.0)", () => {
       });
     });
 
-    it("a dead gateway caps the device, however fresh its own report is", () => {
-      const dev = createTestDevice({
-        lanIp: undefined,
-        lastLanSeenAt: undefined,
-        state: {
-          online: true,
-          cloudReportedOnline: true,
-          cloudReportedOnlineAt: Date.now(),
-          gatewayOnline: false,
-        },
-      });
-      expect(resolveDeviceReachability(dev)).toEqual({
-        online: false,
-        proven: true,
-        decidedBy: "gatewayDown",
-        lastEvidenceAt: null,
-      });
-    });
-
-    it("a live gateway alone does NOT make the device reachable — it only fails to rule it out", () => {
-      // A flat battery or a device out of radio range stays silent while the
-      // gateway keeps reporting. Believing the gateway there is a false green.
-      const dev = createTestDevice({
-        lanIp: undefined,
-        lastLanSeenAt: undefined,
-        state: { online: false, gatewayOnline: true },
-      });
-      expect(resolveDeviceReachability(dev)).toEqual({
-        online: false,
-        proven: false,
-        decidedBy: "noEvidence",
-        lastEvidenceAt: null,
-      });
+    it("a device behind a gateway shows what its gateway shows, whatever is known about itself (GV-24)", () => {
+      const at = Date.now();
+      for (const online of [true, false]) {
+        const gatewayDevice = createTestDevice({
+          sku: "H5042",
+          type: "devices.types.sensor",
+          lanIp: undefined,
+          lastLanSeenAt: undefined,
+          state: {
+            online: !online,
+            cloudReportedOnline: online,
+            cloudReportedOnlineAt: at,
+            cloudReportedBy: "appList",
+          },
+        });
+        const dev = createTestDevice({
+          lanIp: undefined,
+          lastLanSeenAt: undefined,
+          gatewayDevice,
+          state: { online: !online, cloudReportedOnline: !online, cloudReportedOnlineAt: at },
+        });
+        expect(resolveDeviceReachability(dev)).toEqual({
+          online,
+          proven: true,
+          decidedBy: "gateway",
+          source: "appList",
+          lastEvidenceAt: at,
+        });
+      }
     });
 
     it("a fresh delivery with no report of its own proves reachability — upward only", () => {
@@ -5179,13 +5175,24 @@ describe("Reachability from the account push (v2.30.0)", () => {
       });
     });
 
-    it("a dead gateway still caps a fresh delivery", () => {
+    it("a gateway in the account list nobody said anything about leaves the device behind it unreachable, and unproven", () => {
       const dev = createTestDevice({
         lanIp: undefined,
         lastLanSeenAt: undefined,
-        state: { online: true, cloudLivenessAt: Date.now(), gatewayOnline: false },
+        state: { online: true, cloudLivenessAt: Date.now() },
+        gatewayDevice: createTestDevice({
+          type: "devices.types.sensor",
+          lanIp: undefined,
+          lastLanSeenAt: undefined,
+          state: { online: true, inAccountList: true },
+        }),
       });
-      expect(resolveDeviceReachability(dev)).toMatchObject({ online: false, decidedBy: "gatewayDown" });
+      expect(resolveDeviceReachability(dev)).toEqual({
+        online: false,
+        proven: false,
+        decidedBy: "gateway",
+        lastEvidenceAt: null,
+      });
     });
   });
 });

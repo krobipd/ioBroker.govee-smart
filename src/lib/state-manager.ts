@@ -1867,7 +1867,7 @@ export class StateManager {
     // signal shows within a second instead of waiting up to 20 s for the next
     // round. What is written is the RESOLVER's answer, not the raw flag: this
     // used to write `state.online` straight through and so bypassed the
-    // gateway ceiling, which only the resolver applies. A battery sensor whose
+    // gateway, whose reachability only the resolver applies. A battery sensor whose
     // gateway is down then flipped green on every account push and back to
     // grey on the next round. Same rule, two entry points — one answer.
     if (state.online !== undefined && device.type !== GOVEE_DEVICE_TYPE.LIGHT) {

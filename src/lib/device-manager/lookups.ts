@@ -300,16 +300,27 @@ export function resolveSegmentCountWithSource(
  * moved on in 2.30.0 and the hand-written copy had not.
  *
  * - `lanReply` — the local interface decided; nothing from the cloud counts.
- * - `gatewayDown` — the device's gateway is down, so it cannot be reachable.
+ * - `gateway` — the gateway the device hangs off decided, in both directions (GV-24).
+ * - `noCloudPath` — no way to Govee works right now (GV-16).
+ * - `relayedReading` — for a gateway: a device behind it delivered a fresh reading, and that came through it.
  * - `cloudReport` — Govee itself reported, recently enough to still count.
  * - `cloudLiveness` — no report, but Govee recently delivered something FOR
  *   this device (a reading, an event, a capability set). The payload exists
  *   because the device spoke, so it proves reachability — but only upward, and
  *   it loses to a report of any direction.
+ * - `relayedReport` — for a gateway nobody said anything about directly: what the account list says about it at a device
+ *   behind it (`gwonline`).
  * - `noEvidence` — nobody said anything; not reachable, and not proven.
  */
 export type ReachabilityDecidedBy =
-  "lanReply" | "gatewayDown" | "noCloudPath" | "cloudReport" | "cloudLiveness" | "noEvidence";
+  | "lanReply"
+  | "gateway"
+  | "noCloudPath"
+  | "relayedReading"
+  | "cloudReport"
+  | "cloudLiveness"
+  | "relayedReport"
+  | "noEvidence";
 
 /** What {@link resolveDeviceReachability} answers. */
 export interface ReachabilityDecision {
@@ -319,7 +330,7 @@ export interface ReachabilityDecision {
   proven: boolean;
   /** Which source decided. */
   decidedBy: ReachabilityDecidedBy;
-  /** For `cloudReport` and `cloudLiveness`: who delivered the evidence (account push, list, state read, event). */
+  /** For `cloudReport` and `cloudLiveness`, also a gateway's: who delivered the evidence (account push, list, state read, event). */
   source?: ReachabilitySource;
   /** When the deciding source last spoke (ms epoch), or null when none did. */
   lastEvidenceAt: number | null;
@@ -335,7 +346,9 @@ export interface ReachabilityDecision {
  * unplugged; that version reported both as reachable. A wrong green is worse
  * than a wrong grey: nobody notices it.
  *
- * The three sources of proof, in order:
+ * A device behind a gateway has the reachability of its gateway, whatever its own readings say (GV-24): it has no
+ * connection of its own to be reachable on, and how old its last reading is shows at the reading. For every other
+ * device, the sources of proof, in order:
  *
  * 1. **A light with a local API** — the LAN reply, and nothing else (Govee's
  *    cloud cache lags real reachability; measured 2026-05-13, it reported
@@ -375,19 +388,61 @@ export function resolveDeviceReachability(device: GoveeDevice, now: number = Dat
       lastEvidenceAt: device.lastLanReplyAt ?? null,
     };
   }
-  // A device behind a gateway can be no more reachable than its gateway — it has
-  // no connection of its own to be reachable ON (krobi 2026-09-03). This is a
-  // CAP, not a source: a live gateway does not make the device reachable, it
-  // only fails to rule it out. The positive proof stays the device's own fresh
-  // reading. An unknown gateway caps nothing.
-  if (device.state.gatewayOnline === false) {
-    return { online: false, proven: true, decidedBy: "gatewayDown", lastEvidenceAt: null };
-  }
   // GV-16 (krobi 2026-10-01, 2026-10-07: "a cloud-only device without cloud is offline"): with neither the Cloud nor
-  // the account broker working, nothing reaches a device without a local interface — a CAP like the dead gateway,
+  // the account broker working, nothing reaches a device without a local interface, one behind a gateway included — a CAP,
   // never evidence (a working channel says nothing about the device). Not heard, so never written back (`proven`).
   if (device.state.noCloudPath === true) {
     return { online: false, proven: false, decidedBy: "noCloudPath", lastEvidenceAt: null };
+  }
+  return gatewayReachability(device, now) ?? ownReachability(device, now);
+}
+
+/**
+ * The reachability a device has from its gateway (GV-24), or undefined when the account list does not carry the gateway
+ * and nobody said anything about it — then the device's own evidence decides. A gateway the list does carry decides
+ * also in silence: nothing heard means not reachable, as for every device.
+ *
+ * One step only: what counts is the gateway's own evidence, not that of a gateway it might name itself.
+ *
+ * @param device The device to judge
+ * @param now Current time (ms epoch)
+ */
+function gatewayReachability(device: GoveeDevice, now: number): ReachabilityDecision | undefined {
+  if (device.gatewayDevice) {
+    const gateway = ownReachability(device.gatewayDevice, now);
+    if (gateway.decidedBy !== "noEvidence" || device.gatewayDevice.state.inAccountList) {
+      return { ...gateway, decidedBy: "gateway" };
+    }
+  }
+  // The adapter does not know the gateway: the account list may say at the device how its gateway is (`gwonline`).
+  const { gatewayReportedOnline: said, gatewayReportedAt: at, ownReading } = device.state;
+  if (typeof said !== "boolean" || typeof at !== "number" || now - at >= CLOUD_ONLINE_EVIDENCE_TTL_MS) {
+    return undefined;
+  }
+  // The device's fresh reading came through the gateway: it outranks a "not reachable", like at a listed gateway.
+  return !said && ownReading && now < ownReading.until
+    ? { online: true, proven: true, decidedBy: "gateway", lastEvidenceAt: ownReading.at }
+    : { online: said, proven: true, decidedBy: "gateway", source: "appList", lastEvidenceAt: at };
+}
+
+/**
+ * The reachability a device without a local interface has from the evidence about itself.
+ *
+ * @param device The device to judge
+ * @param now Current time (ms epoch)
+ */
+function ownReachability(device: GoveeDevice, now: number): ReachabilityDecision {
+  // A gateway relayed a fresh reading, so it was there when that was measured. Govee's lists are measured to leave
+  // `online:false` standing at such sensors while their readings keep coming; the reading only ever ADDS online-ness.
+  // Only Govee's own event over the account broker outranks it, when it came after the reading.
+  const relayed = device.state.relayedReading;
+  if (relayed && now < relayed.until) {
+    const { cloudReportedOnline, cloudReportedBy, cloudReportedOnlineAt } = device.state;
+    const goneSince =
+      cloudReportedOnline === false && cloudReportedBy === "accountOnline" && (cloudReportedOnlineAt ?? 0) > relayed.at;
+    if (!goneSince) {
+      return { online: true, proven: true, decidedBy: "relayedReading", lastEvidenceAt: relayed.at };
+    }
   }
   if (typeof device.state.cloudReportedOnline === "boolean") {
     const at = device.state.cloudReportedOnlineAt;
@@ -417,6 +472,18 @@ export function resolveDeviceReachability(device: GoveeDevice, now: number = Dat
       decidedBy: "cloudLiveness",
       ...(device.state.cloudLivenessBy ? { source: device.state.cloudLivenessBy } : {}),
       lastEvidenceAt: liveAt,
+    };
+  }
+  // At a gateway, last of all: nothing came about the gateway itself, but the account list says at a device behind it
+  // how the gateway is.
+  const report = device.state.relayedReport;
+  if (report && now - report.at < CLOUD_ONLINE_EVIDENCE_TTL_MS) {
+    return {
+      online: report.online,
+      proven: true,
+      decidedBy: "relayedReport",
+      source: "appList",
+      lastEvidenceAt: report.at,
     };
   }
   return { online: false, proven: false, decidedBy: "noEvidence", lastEvidenceAt: null };

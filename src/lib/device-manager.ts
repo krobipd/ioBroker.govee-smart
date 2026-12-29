@@ -26,6 +26,7 @@ import {
 } from "./device-manager/mapping";
 import * as cacheHelpers from "./device-manager/cache";
 import * as cloudMergeHelpers from "./device-manager/cloud-merge";
+import { linkGateways, noteReading, readGatewaysOfList, type GatewayLinkHost } from "./device-manager/gateway-link";
 import * as libraryLoader from "./device-manager/library-loader";
 import type { DeviceIdRegistry } from "./device-id";
 import type { ExcludedDevices } from "./excluded-devices";
@@ -207,6 +208,8 @@ export class DeviceManager {
    * (audit S4: they were public only for these helpers).
    */
   private readonly helperHost = this.buildHelperHost();
+  /** Gateways the account list names although the adapter has no device for them (GV-24). */
+  private readonly listedGateways = new Map<string, GoveeDevice>();
   public onDeviceUpdate:
     ((device: GoveeDevice, state: Partial<DeviceState>, changes?: DeviceStateChanges) => void) | null = null;
   /** Phase-specific callbacks — one per data source. See setCallbacks. */
@@ -1181,6 +1184,7 @@ export class DeviceManager {
       return null;
     }
     this.devices.delete(key);
+    linkGateways(this.gatewayLinkHost());
     // nudgedSeedSkus stays — we don't want to push the seed hint again if the
     // same SKU pops back in later.
     return dev.deviceId;
@@ -1268,6 +1272,7 @@ export class DeviceManager {
     for (const entry of cached) {
       this.applyCachedEntry(entry, nowMs);
     }
+    linkGateways(this.gatewayLinkHost());
     this.log.info(`Loaded ${cached.length} device(s) from cache`);
 
     const allDevices = this.getDevices();
@@ -1580,7 +1585,9 @@ export class DeviceManager {
    * @returns true if any new devices were added
    */
   private mergeCloudDevices(cloudDevices: CloudDevice[]): boolean {
-    return cloudMergeHelpers.mergeCloudDevices(this.helperHost, cloudDevices);
+    const changed = cloudMergeHelpers.mergeCloudDevices(this.helperHost, cloudDevices);
+    linkGateways(this.gatewayLinkHost());
+    return changed;
   }
 
   /**
@@ -2067,6 +2074,7 @@ export class DeviceManager {
       // only a packet that does not itself say "offline" (advisor 2026-09-08).
       if (pushAt !== undefined && heard) {
         state.devicePushAt = pushAt;
+        noteReading(device, pushAt, pushAt + CLOUD_ONLINE_EVIDENCE_TTL_MS);
       }
       if (pushAt !== undefined && now - pushAt >= CLOUD_ONLINE_EVIDENCE_TTL_MS) {
         this.log.debug(
@@ -2686,10 +2694,8 @@ export class DeviceManager {
         this.onCloudDataReady?.(device, all);
       }
     }
-    // Resolve every gateway-backed device against its gateway. This is the only
-    // place that can: reachability is decided per-device everywhere else, and a
-    // sensor cannot see its gateway from there.
-    this.resolveGatewayReachability();
+    // What this list says about the gateways (GV-24), once every device knows its own.
+    readGatewaysOfList(this.gatewayLinkHost(), entries, Date.now());
     // Reconcile now that the (complete) App-API account list is fresh — this is
     // what surfaces a sold sensor (absent here) for removal after the debounce.
     this.runAccountReconcile("app");
@@ -2936,39 +2942,9 @@ export class DeviceManager {
     this.onCloudStateRead = cb;
   }
 
-  /**
-   * Cap every gateway-backed device's reachability at its gateway's.
-   *
-   * A battery sensor or button behind a Govee gateway has no connection of its
-   * own — it wakes, chirps over the radio link and sleeps again. It cannot prove
-   * its own reachability; only the gateway can (measured: 17 of 143 devices in a
-   * real account list have no push topic, and they are exactly this group).
-   * krobi's rule 2026-09-03: the gateway IS the online/offline device.
-   *
-   * Deliberately a CAP, not a replacement: a dead gateway makes the device
-   * unreachable, but a live gateway does not make it reachable on its own. A
-   * flat battery or a device out of radio range stays silent while the gateway
-   * happily keeps reporting — believing the gateway there would be a false
-   * green, and a false green is the one nobody notices. The device's own fresh
-   * reading (isSensorDataFresh) remains the positive evidence.
-   *
-   * A gateway that is not in the account list caps nothing.
-   */
-  private resolveGatewayReachability(): void {
-    for (const dev of this.devices.values()) {
-      if (!dev.gatewayDeviceId) {
-        continue;
-      }
-      const wanted = normalizeDeviceId(dev.gatewayDeviceId);
-      let gateway: GoveeDevice | undefined;
-      for (const candidate of this.devices.values()) {
-        if (normalizeDeviceId(candidate.deviceId) === wanted) {
-          gateway = candidate;
-          break;
-        }
-      }
-      dev.state.gatewayOnline = gateway ? gateway.state.online === true : undefined;
-    }
+  /** What {@link linkGateways} and its siblings work on. */
+  private gatewayLinkHost(): GatewayLinkHost {
+    return { log: this.log, devices: this.devices, listedGateways: this.listedGateways };
   }
 
   /**
@@ -3056,5 +3032,10 @@ export class DeviceManager {
     // Cloud-only lights need the cloud online signal too; LAN-capable lights
     // stay LAN-driven (same rule as the App-API path — see maybeApplyCloudOnline).
     this.maybeApplyCloudOnline(device, event.capabilities, "cloudEvent");
+    // An event that carries a value exists because the device just spoke, through its gateway if it has one (GV-24).
+    if (event.capabilities.some(c => c.type !== GOVEE_CAP_TYPE.ONLINE && c.type !== "online")) {
+      const now = Date.now();
+      noteReading(device, now, now + CLOUD_ONLINE_EVIDENCE_TTL_MS);
+    }
   }
 }

@@ -120,7 +120,7 @@ export function mergeCloudDevices(adapter: CloudMergeAdapter, cloudDevices: Clou
  * @param source Where the list came from — the report names it (`state.cloudReportedBy` / `cloudLivenessBy`)
  */
 export function applyOnlineCap(
-  adapter: CloudMergeAdapter,
+  adapter: Pick<CloudMergeAdapter, "log" | "onDeviceUpdate">,
   device: GoveeDevice,
   caps: CloudStateCapability[],
   source: ReachabilitySource,

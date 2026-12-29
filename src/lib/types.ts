@@ -526,6 +526,11 @@ export interface GoveeDevice {
    */
   gatewayDeviceId?: string;
   /**
+   * That gateway itself, where one of Govee's lists names it: `resolveDeviceReachability` reads the device's
+   * reachability from it (GV-24). Runtime-only, set by `linkGateways`, never cached.
+   */
+  gatewayDevice?: GoveeDevice;
+  /**
    * The unit this device is set to in the Govee app (account list settings, or a kettle's own report) — the unit of its
    * temperature datapoints (GV-11). Absent while nobody reported it: °C.
    */
@@ -597,6 +602,14 @@ export interface GoveeDevice {
  */
 export type ReachabilitySource = "devicePush" | "accountOnline" | "appList" | "stateRead" | "cloudEvent";
 
+/** A reading as evidence: when it was measured and until when it counts as fresh (both ms epoch). */
+export interface FreshReading {
+  /** When it was measured */
+  at: number;
+  /** Until when it counts */
+  until: number;
+}
+
 /** Current device state */
 export interface DeviceState {
   /** Whether device is reachable */
@@ -663,13 +676,26 @@ export interface DeviceState {
    */
   devicePushAt?: number;
   /**
-   * Reachability of this device's gateway, resolved by the DeviceManager (which
-   * is the only place that can see other devices). `false` caps this device's
-   * reachability: a sensor behind a dead gateway is not reachable no matter how
-   * fresh its last reading looked. `undefined` means no gateway, or a gateway
-   * that is not in the account list — then nothing is capped.
+   * At a gateway: the last reading that came through it from a device behind it. It proves the gateway until the
+   * reading itself is no longer fresh, whatever the account list says (GV-24). Runtime-only.
    */
-  gatewayOnline?: boolean;
+  relayedReading?: FreshReading;
+  /**
+   * At a gateway: what the account list says about it at a device behind it (`gwonline`), and when that was heard (ms
+   * epoch). It counts only while nothing is known about the gateway itself. Runtime-only.
+   */
+  relayedReport?: { online: boolean; at: number };
+  /** At a gateway: whether the last account list carried it. Runtime-only. */
+  inAccountList?: boolean;
+  /**
+   * At a device whose gateway the adapter does not know: what the account list says there about the gateway
+   * (`gwonline`). `undefined` where Govee never said it. Runtime-only.
+   */
+  gatewayReportedOnline?: boolean;
+  /** When that was heard. It grows old like every other evidence. */
+  gatewayReportedAt?: number;
+  /** At such a device: its own last reading, which outranks a `gwonline` of false. Runtime-only. */
+  ownReading?: FreshReading;
   /**
    * No cloud path right now: the Cloud REST is not reachable and the account broker is not connected (GV-16). Set by
    * the connection rollup (`markCloudPaths`); a device that is not LAN-driven can then be no more than offline.

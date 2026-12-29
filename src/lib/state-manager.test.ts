@@ -3186,7 +3186,7 @@ describe("StateManager", () => {
         expect(states.get("devices.h6160-0011.info.online")).toMatchObject({ val: false });
       });
 
-      it("a gateway-backed device is capped by its gateway, whatever its own reading says", async () => {
+      it("a device behind a gateway shows its gateway's reachability, whatever its own reading says", async () => {
         // krobi 2026-09-03: the gateway IS the online/offline device for
         // anything behind it. A battery sensor has no connection of its own — a
         // dead gateway means unreachable, even with a fresh-looking report.
@@ -3199,13 +3199,22 @@ describe("StateManager", () => {
             online: true,
             cloudReportedOnline: true,
             cloudReportedOnlineAt: Date.now(),
-            gatewayOnline: false,
           },
           channels: { lan: false, mqtt: false, cloud: true },
+        });
+        dev.gatewayDevice = createTestDevice({
+          type: "devices.types.sensor",
+          lanIp: undefined,
+          state: { online: false, cloudReportedOnline: false, cloudReportedOnlineAt: Date.now() },
         });
         await createAllStatesForTest(sm, dev, []);
         await sm.syncInfoOnline(dev);
         expect(states.get("devices.h6160-0011.info.online")).toMatchObject({ val: false });
+        // the 20-second round alone carries the gateway's return to the device, without a word about the device itself
+        Object.assign(dev.gatewayDevice.state, { cloudReportedOnline: true });
+        Object.assign(dev.state, { cloudReportedOnline: false });
+        await sm.syncInfoOnline(dev);
+        expect(states.get("devices.h6160-0011.info.online")).toMatchObject({ val: true });
       });
 
       it("a derived reachability never burns a false into the device", async () => {

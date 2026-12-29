@@ -26,8 +26,24 @@ export function isSensorDataFresh(
   uploadRateMinutes: number | undefined,
   now: number,
 ): boolean {
+  return readingFreshUntil(lastTime, uploadRateMinutes, now) !== undefined;
+}
+
+/**
+ * Until when a sensor's last reading counts as fresh, by the window of {@link isSensorDataFresh}.
+ *
+ * @param lastTime Govee reading timestamp (ms epoch) from `lastData.lastTime`
+ * @param uploadRateMinutes Sensor upload interval from `settings.uploadRate`
+ * @param now Current time (ms epoch); injectable for tests
+ * @returns The end of its window (ms epoch), or undefined when the reading is not fresh now
+ */
+export function readingFreshUntil(
+  lastTime: number | undefined,
+  uploadRateMinutes: number | undefined,
+  now: number,
+): number | undefined {
   if (typeof lastTime !== "number" || !Number.isFinite(lastTime)) {
-    return false;
+    return undefined;
   }
   const windowMs =
     typeof uploadRateMinutes === "number" && Number.isFinite(uploadRateMinutes) && uploadRateMinutes > 0
@@ -36,7 +52,7 @@ export function isSensorDataFresh(
           SENSOR_ONLINE_FRESHNESS_MAX_MS,
         )
       : SENSOR_ONLINE_FRESHNESS_DEFAULT_MS;
-  return Math.abs(now - lastTime) < windowMs;
+  return Math.abs(now - lastTime) < windowMs ? Math.min(lastTime, now) + windowMs : undefined;
 }
 
 /**
