@@ -48,7 +48,7 @@
     "@types/node": "^22.20.7",
     "@vitest/coverage-v8": "^5.1.2",
     "iobroker-adapter-checks": "^0.44.2",
-    "node-forge": "^1.4.5",
+    "node-forge": "^1.6.0",
     "rimraf": "^6.1.6",
     "ts-node": "^10.9.2",
     "typescript": "~6.0.3",
