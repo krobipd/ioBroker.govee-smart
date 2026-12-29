@@ -877,7 +877,7 @@ export class CommandRouter {
       this.onDiagLog?.(device.deviceId, "debug", `sendCommand ${capabilityInstance}=${on} → LAN`);
       const entry = { stateId: capabilityInstance, value: on, transport: "LAN" };
       try {
-        await this.lanClient.setPartSwitch(device.lanIp, part, on);
+        await this.lanClient.setPartSwitch(device.lanIp, part, on, quirks?.partSwitchEncoding);
       } catch (e) {
         this.commandFailed(device, entry, e);
         throw e;

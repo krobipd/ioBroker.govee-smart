@@ -752,7 +752,9 @@ export const SYNTHETIC_STATE_META: Record<string, SyntheticStateMeta> = {
  * `lackWaterEvent` 1 = the alarm, H5127 `bodyAppearedEvent` 1 = presence and
  * 2 = absence (homebridge-govee `openapi.js`: `!(Number(value) - 1)`). An event
  * without a declared all-clear only ever sets `true`; its datapoint holds the
- * last reported event until another report says otherwise (audit N42).
+ * last reported event until another report says otherwise (audit N42). A boolean
+ * is no message of Govee's: it comes from the device's own status push
+ * (`appliance-frames.ts`), which knows the all-clear as well.
  */
 const EVENT_VALUES: Record<string, { on: number; off?: number }> = {
   bodyAppearedEvent: { on: 1, off: 2 },
@@ -766,8 +768,11 @@ const EVENT_VALUES: Record<string, { on: number; off?: number }> = {
  * @param raw The reported value
  */
 function eventStateValue(instance: string, raw: unknown): boolean | null {
+  if (typeof raw === "boolean") {
+    return raw;
+  }
   const meaning = EVENT_VALUES[instance] ?? { on: 1 };
-  const n = typeof raw === "boolean" ? (raw ? 1 : 0) : coerceNum(raw);
+  const n = coerceNum(raw);
   if (n === meaning.on) {
     return true;
   }
@@ -1525,6 +1530,10 @@ const CAPABILITY_NAME_KEYS: Record<string, I18nKey> = {
   socketToggle2: "capSocketToggle2",
   leftLightToggle: "capLeftLightToggle",
   rightLightToggle: "capRightLightToggle",
+  // The heads of a floor lamp with several of them (H60B2).
+  light1Toggle: "capLight1Toggle",
+  light2Toggle: "capLight2Toggle",
+  light3Toggle: "capLight3Toggle",
   hdmiSource: "capHdmiSource",
   airQuality: "capAirQuality",
   filterLifeTime: "capFilterLifeTime",
@@ -1557,6 +1566,9 @@ const CAPABILITY_DESC_KEYS: Record<string, I18nKey> = {
   baseLightToggle: "descBaseLightToggle",
   mainLightToggle: "descMainLightToggle",
   backgroundLightToggle: "descBackgroundLightToggle",
+  light1Toggle: "descLight1Toggle",
+  light2Toggle: "descLight2Toggle",
+  light3Toggle: "descLight3Toggle",
   fanToggle: "descFanToggle",
   fanSpeedMode: "descFanSpeedMode",
   warmMistToggle: "descWarmMistToggle",

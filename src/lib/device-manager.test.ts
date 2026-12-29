@@ -253,6 +253,16 @@ describe("DeviceManager", () => {
   });
 
   describe("handleLanDiscovery", () => {
+    it("an address that answers for another light is taken from the one that had it (homebridge-govee #1377)", () => {
+      dm.handleLanDiscovery({ ip: "192.168.1.70", device: "AABBCCDDEEFF0070", sku: "H6160" });
+      dm.handleLanDiscovery({ ip: "192.168.1.70", device: "AABBCCDDEEFF0071", sku: "H61BE" });
+      const [moved, owner] = dm.getDevices();
+      expect([moved.lanIp, owner.lanIp]).toEqual([undefined, "192.168.1.70"]);
+      expect(dm.deviceByLanIp("192.168.1.70")?.sku, "its status goes to the light that sent it").toBe("H61BE");
+      dm.handleLanDiscovery({ ip: "192.168.1.71", device: "AABBCCDDEEFF0070", sku: "H6160" });
+      expect(dm.getDevices().map(d => d.lanIp)).toEqual(["192.168.1.71", "192.168.1.70"]);
+    });
+
     it("should add a new LAN-only device", () => {
       const lanDevice: LanDevice = {
         ip: "192.168.1.100",
@@ -1564,6 +1574,19 @@ describe("DeviceManager", () => {
       expect(skus).not.toContain("SameModeGroup");
     });
 
+    it("a group of the app under its number (GeneralGroup, homebridge-govee #1435) is no device either", () => {
+      (dm as any).mergeCloudDevices([
+        {
+          sku: "GeneralGroup",
+          device: "8077750",
+          deviceName: "Group",
+          type: "devices.types.light",
+          capabilities: [{ type: "devices.capabilities.on_off", instance: "powerSwitch" }],
+        },
+      ]);
+      expect(dm.getDevices().map(d => d.sku)).not.toContain("GeneralGroup");
+    });
+
     it("a Feature Hub group (DreamViewScenic) is no device either (M6)", () => {
       // homebridge-govee device-merge.js GROUP_SKUS; #1357: every Feature Hub group is DreamViewScenic.
       (dm as any).mergeCloudDevices([
@@ -1663,6 +1686,48 @@ describe("DeviceManager", () => {
       expect(dev.state.power, "the packet's own onOff still lands as before").toBe(false);
       // a push that carries the mode reports mode and level itself — only that report confirms them (GV-13)
       expect(dev.pushReports).toEqual(expect.arrayContaining(["control.mode_value", "control.work_mode"]));
+    });
+
+    it("a report without a level confirms the mode alone — the level keeps its other ways (GV-13)", () => {
+      const fans = new DeviceRegistry({
+        data: {
+          devices: { H7107: { name: "Fan", type: "fan", status: "seed", quirks: { pushDecoder: "h7107-fan" } } },
+        },
+      });
+      const dm2 = new DeviceManager(mockLog, mockTimers, fans, new DeviceIdRegistry());
+      dm2.handleLanDiscovery({ ip: "192.168.1.97", device: "AABBCCDDEEFF0097", sku: "H7107" });
+      const fan = dm2.getDevices()[0];
+      fan.capabilities = [
+        {
+          type: "devices.capabilities.work_mode",
+          instance: "workMode",
+          parameters: {
+            dataType: "STRUCT",
+            fields: [
+              { fieldName: "workMode", dataType: "ENUM", options: [{ name: "Normal", value: 1 }] },
+              { fieldName: "modeValue", dataType: "INTEGER", range: { min: 1, max: 12, precision: 1 } },
+            ],
+          },
+        },
+      ] as CloudCapability[];
+      const report = (...frames: number[][]): void =>
+        dm2.handleMqttStatus({
+          sku: "H7107",
+          device: "AABBCCDDEEFF0097",
+          cmd: "status",
+          op: {
+            command: frames.map(head => {
+              const bytes = Buffer.alloc(20);
+              bytes.set(head);
+              bytes[19] = head.reduce((xor, byte) => xor ^ byte, 0);
+              return bytes.toString("base64");
+            }),
+          },
+        });
+      report([0xaa, 0x05, 0x00, 0x01]);
+      expect(fan.pushReports).toEqual(["control.work_mode"]);
+      report([0xaa, 0x05, 0x00, 0x01], [0xaa, 0x05, 0x01, 0x07]);
+      expect(fan.pushReports).toEqual(["control.mode_value", "control.work_mode"]);
     });
 
     it("a lamp's own report of its parts reaches their switches, and only that report confirms them from then on", () => {

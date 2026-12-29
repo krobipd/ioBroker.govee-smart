@@ -174,6 +174,16 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: a sensor behind a Govee gateway is no longer asked itself over the Govee account
 - Fixed: with a Govee account an unplugged device no longer stays reachable because Govee's device list says so, and a reachable one no longer drops out briefly after a start
 - Fixed: the connection card in the settings always shows the current state of the connections, also when one changes while the page opens
+- New: humidifiers such as the H7142 and H7145 report their mode, the measured humidity and an empty water tank themselves; this needs a Govee account
+- New: the fans H7103, H7105 and H7107 report their speed and the measured temperature themselves; this needs a Govee account
+- New: the three lights of the H60B2 tree floor lamp switch over LAN and show their real state
+- New: the H5106 air quality monitor reports its fine dust value (PM2.5) itself; this needs a Govee account
+- Fixed: the H601C offers white from 2700 K, the warmest the light can do
+- Fixed: the H5310 pool thermometer no longer shows a humidity, it has no sensor for it
+- Fixed: the R1250 ceiling light no longer offers two switches that Govee confirms and the light ignores
+- Fixed: a group of the Govee app that Govee lists under a number no longer appears as a light
+- Fixed: a command no longer reaches the wrong light after the router gave a light's address to another one
+- Fixed: reports of older lights that Govee sends in a wrapped form are read instead of dropped
 
 ### 3.2.1 (2026-10-15) — stable
 

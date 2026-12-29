@@ -5,6 +5,7 @@ import {
   CONFIGURABLE_OVERRIDE_COMMANDS,
   DEVICE_STATUSES,
   DEVICE_TYPES,
+  PART_SWITCH_ENCODINGS,
   PUSH_DECODERS,
   SCENE_ENCODINGS,
   SEGMENT_ENCODINGS,
@@ -27,6 +28,7 @@ const QUIRK_FIELDS: Record<keyof DeviceQuirks, true> = {
   sceneEncoding: true,
   segmentEncoding: true,
   partSwitches: true,
+  partSwitchEncoding: true,
   accountBrightnessMin: true,
   accountOldColor: true,
   accountColorFrame: true,
@@ -65,6 +67,10 @@ describe("device-catalog — the schema carries the same words as the code (audi
 
   it("scene encodings: the schema enum IS SCENE_ENCODINGS, word for word", () => {
     expect(quirks.sceneEncoding.enum).toEqual([...SCENE_ENCODINGS]);
+  });
+
+  it("part switch encodings: the schema enum IS PART_SWITCH_ENCODINGS, word for word", () => {
+    expect(quirks.partSwitchEncoding.enum).toEqual([...PART_SWITCH_ENCODINGS]);
   });
 
   it("segment encodings: the schema enum IS SEGMENT_ENCODINGS, word for word", () => {

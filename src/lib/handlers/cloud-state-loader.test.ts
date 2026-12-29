@@ -492,6 +492,78 @@ describe("a reading of a capability the catalog marks as ignored (quirk ignoredC
   });
 });
 
+describe("humidity — a reading that is none, and one no capability declares", () => {
+  const temperature = { type: "devices.capabilities.property", instance: "sensorTemperature" };
+  const humidity = { type: "devices.capabilities.property", instance: "sensorHumidity" };
+  const removedOf = (rig: TestRig): string[] => {
+    const removed: string[] = [];
+    (rig.adapter.stateManager as unknown as { removeSyntheticStateOnce: unknown }).removeSyntheticStateOnce = (
+      _prefix: string,
+      id: string,
+    ) => {
+      removed.push(id);
+      return Promise.resolve();
+    };
+    return removed;
+  };
+
+  it("the H5310's 100 % reaches no datapoint, and an older one goes (homebridge-govee #1423)", async () => {
+    const registry = new DeviceRegistry({
+      data: {
+        devices: {
+          H5310: {
+            name: "Pool Thermometer",
+            type: "thermometer",
+            status: "seed",
+            quirks: { ignoredCloudCapabilities: ["sensorHumidity"] },
+          },
+        },
+      },
+    });
+    const pool = createTestDevice({
+      sku: "H5310",
+      type: "devices.types.thermometer",
+      lanIp: undefined,
+      capabilities: [temperature, humidity] as never,
+    });
+    const rig = makeRig([pool], registry);
+    const removed = removedOf(rig);
+    await applyCloudCapabilities(rig.adapter, pool, [
+      { ...temperature, state: { value: 27.5 } },
+      { ...humidity, state: { value: 100 } },
+    ]);
+    expect(rig.writes.map(w => w.id.split(".").pop())).toEqual(["temperature"]);
+    expect(removed).toEqual(["humidity"]);
+  });
+
+  it("a humidifier's own humidity stays, although Govee declares only a temperature", async () => {
+    const humidifier = createTestDevice({
+      sku: "H7145",
+      type: "devices.types.humidifier",
+      lanIp: undefined,
+      capabilities: [temperature] as never,
+    });
+    const rig = makeRig([humidifier]);
+    const removed = removedOf(rig);
+    await applyCloudCapabilities(rig.adapter, humidifier, [{ ...humidity, state: { value: 44 } }]);
+    expect(rig.writes.map(w => [w.id.split(".").pop(), w.val])).toEqual([["humidity", 44]]);
+    expect(removed).toEqual([]);
+  });
+
+  it("the empty tank a device reports itself also ends (homebridge-govee #1294, #1414)", async () => {
+    const humidifier = createTestDevice({ sku: "H7145", type: "devices.types.humidifier", lanIp: undefined });
+    const rig = makeRig([humidifier]);
+    const tank = (value: unknown): Promise<void> =>
+      applyCloudCapabilities(rig.adapter, humidifier, [
+        { type: "devices.capabilities.event", instance: "lackWaterEvent", state: { value } },
+      ]);
+    await tank(true);
+    await tank(false);
+    await tank(0); // Govee's message without a declared all-clear stays no statement
+    expect(rig.writes.filter(w => w.id.endsWith(".lack_water_event")).map(w => w.val)).toEqual([true, false]);
+  });
+});
+
 describe("an account-list reading carries its own measurement time", () => {
   // Issue #18 (v2.15.0 export, 2026-06-08): the H5074's list entry reported
   // tem 2120 / hum 4860 with lastTime 1770838320000 — four months old, written

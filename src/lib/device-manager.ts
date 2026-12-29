@@ -1724,6 +1724,14 @@ export class DeviceManager {
     if (matched && behindGateway(matched)) {
       return false;
     }
+    // The reply names the light that has this address now. Another one still held under it moved away: its commands
+    // would switch this light (homebridge-govee #1377). It gets an address again with its own next reply.
+    for (const other of this.devices.values()) {
+      if (other !== matched && other.lanIp === lanDevice.ip) {
+        this.log.debug(`LAN: ${lanDevice.ip} now belongs to another light — ${deviceLabel(other)} has no address`);
+        delete other.lanIp;
+      }
+    }
     if (matched) {
       this.applyLanDiscoveryToExisting(matched, lanDevice);
     } else {
@@ -1919,7 +1927,7 @@ export class DeviceManager {
       // cloud-event values. Local first: the cloud state read is only the seed
       // at start, the push keeps the datapoints live without a cloud call.
       const quirks = this.registry.getQuirks(device.sku);
-      const parts = decodePartSwitches(device, update.op.command, quirks?.partSwitches);
+      const parts = decodePartSwitches(device, update.op.command, quirks?.partSwitches, quirks?.partSwitchEncoding);
       const pushed = [...decodeApplianceFrames(device, update.op.command, quirks?.pushDecoder), ...parts];
       this.noteTemperatureReading(device, pushed);
       this.setTemperatureUnit(device, decodeTemperatureUnit(update.op.command, quirks?.pushDecoder));
@@ -1940,8 +1948,10 @@ export class DeviceManager {
           this.heldMusic.set(device.deviceId, music);
         }
       }
-      if (pushed.some(c => c.instance === "workMode")) {
-        this.learnPushReports(device, ["control.work_mode", "control.mode_value"]);
+      const workMode = pushed.find(c => c.instance === "workMode")?.state?.value as { modeValue?: number } | undefined;
+      if (workMode) {
+        // Without a level in it (0 stands for a mode that has none) the report confirms the mode alone.
+        this.learnPushReports(device, ["control.work_mode", ...(workMode.modeValue ? ["control.mode_value"] : [])]);
       }
       this.learnPushReports(
         device,

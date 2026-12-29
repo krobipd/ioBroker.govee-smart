@@ -62,8 +62,10 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ segmentEncoding: "h6061" })[0]).toMatch(/segmentEncoding/);
     expect(msgs({ segmentEncoding: "panel" })).toEqual([]);
     expect(msgs({ partSwitches: ["a", "a"] })[0]).toMatch(/'partSwitches' .* distinct/);
-    expect(msgs({ partSwitches: ["a", "b", "c"] })[0]).toMatch(/at most 2/);
-    expect(msgs({ partSwitches: ["a", "b"] })).toEqual([]);
+    expect(msgs({ partSwitches: ["a", "b", "c", "d"] })[0]).toMatch(/at most 3/);
+    expect(msgs({ partSwitches: ["a", "b", "c"] })).toEqual([]);
+    expect(msgs({ partSwitchEncoding: "h60b3" })[0]).toMatch(/partSwitchEncoding/);
+    expect(msgs({ partSwitchEncoding: "h60b2" })).toEqual([]);
     expect(msgs({ accountBrightnessMin: 0 })[0]).toMatch(/accountBrightnessMin/);
     expect(msgs({ accountBrightnessMin: 101 })[0]).toMatch(/accountBrightnessMin/);
     expect(msgs({ accountBrightnessMin: 6.5 })[0]).toMatch(/accountBrightnessMin/);

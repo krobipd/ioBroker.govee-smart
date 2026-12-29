@@ -112,6 +112,12 @@ export interface DeviceQuirks {
    */
   partSwitches?: string[];
   /**
+   * The frame of the part switches (`ble-frame.ts`, `partSwitchFrame`). `h60b2` is the three-headed floor lamp, whose
+   * heads switch with `33 36 <head> <on>` and report as `aa 36 <head 0> <head 1> <head 2>` — proven on the device by eye
+   * and by its report (homebridge-govee #1395). A model without the quirk keeps `30`.
+   */
+  partSwitchEncoding?: PartSwitchEncoding;
+  /**
    * The first hardware generation of the model (`versionHard` 1.x) counts brightness from this value to 254 over the
    * Govee account, in the command and in its status, instead of 1 to 100 (`broker-commands.ts`). Model list and formula
    * are the Govee app's (`BrightnessConfig`, 7.7.10); proven on the device for the H6054: 50 % is reported as 136,
@@ -157,6 +163,10 @@ export const PUSH_DECODERS = [
   "h7175-kettle",
   "h5140-co2",
   "h5106-air",
+  "h7107-fan",
+  "h7142-humidifier",
+  "h7143-humidifier",
+  "h7145-humidifier",
 ] as const;
 
 /** A push decoder name. */
@@ -173,6 +183,12 @@ export const SEGMENT_ENCODINGS = ["panel", "h60b0"] as const;
 
 /** A segment encoding name. */
 export type SegmentEncoding = (typeof SEGMENT_ENCODINGS)[number];
+
+/** The part switch encodings a catalogue entry may name (`ble-frame.ts`). */
+export const PART_SWITCH_ENCODINGS = ["h60b2"] as const;
+
+/** A part switch encoding name. */
+export type PartSwitchEncoding = (typeof PART_SWITCH_ENCODINGS)[number];
 
 /**
  * The commands that may appear as a key of `transportOverrides` in devices.json.

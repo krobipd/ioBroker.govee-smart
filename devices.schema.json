@@ -119,7 +119,11 @@
             "h7133-heater",
             "h7175-kettle",
             "h5140-co2",
-            "h5106-air"
+            "h5106-air",
+            "h7107-fan",
+            "h7142-humidifier",
+            "h7143-humidifier",
+            "h7145-humidifier"
           ],
           "description": "The decoder that reads the device's own status push (op.command BLE frames) into its datapoints — one per measured device family (appliance-frames.ts). Without it the push carries nothing for the model."
         },
@@ -135,9 +139,13 @@
           "type": "array",
           "items": { "type": "string", "minLength": 1 },
           "minItems": 1,
-          "maxItems": 2,
+          "maxItems": 3,
           "uniqueItems": true,
           "description": "The toggle capabilities that switch one part of the lamp each, in the order of the device's part number (the first is part 0) — they go over the LAN as 33 30 <part> <on>, and the device's own aa 30 report fills their datapoints. Without it the toggles go through the API."
+        },
+        "partSwitchEncoding": {
+          "enum": ["h60b2"],
+          "description": "The frame of the part switches — 'h60b2' is the three-headed floor lamp (33 36 <head> <on>, report aa 36, proven on the device, homebridge-govee #1395). Without it frame 30 applies."
         },
         "accountBrightnessMin": {
           "type": "integer",

@@ -919,7 +919,9 @@ describe("CommandRouter", () => {
 
     describe("the part switches of a lamp (catalog quirk partSwitches, issue #15)", () => {
       const TOGGLE = "devices.capabilities.toggle";
-      const setup = (): {
+      const setup = (
+        quirks: Record<string, unknown> = { partSwitches: ["pillarLightToggle", "baseLightToggle"] },
+      ): {
         router: CommandRouter;
         lan: ReturnType<typeof makeLanStub>;
         cloud: ReturnType<typeof makeCloudStub>;
@@ -932,7 +934,7 @@ describe("CommandRouter", () => {
                 name: "Floor Lamp 2",
                 type: "light",
                 status: "seed",
-                quirks: { partSwitches: ["pillarLightToggle", "baseLightToggle"] },
+                quirks,
               },
             },
           } as never,
@@ -948,14 +950,23 @@ describe("CommandRouter", () => {
         return { router, lan, cloud, results };
       };
 
+      it("carry the frame the catalogue names (H60B2, homebridge-govee #1395)", async () => {
+        const { router, lan } = setup({
+          partSwitches: ["light1Toggle", "light2Toggle", "light3Toggle"],
+          partSwitchEncoding: "h60b2",
+        });
+        await router.sendCapabilityCommand(makeDevice({ sku: "H607C" }), TOGGLE, "light3Toggle", true);
+        expect(lan.calls).toEqual([{ method: "setPartSwitch", args: ["192.168.1.42", 2, true, "h60b2"] }]);
+      });
+
       it("go over the LAN with the part number of the device, and the report names the LAN", async () => {
         const { router, lan, cloud, results } = setup();
         const device = makeDevice({ sku: "H607C" });
         await router.sendCapabilityCommand(device, TOGGLE, "pillarLightToggle", true);
         await router.sendCapabilityCommand(device, TOGGLE, "baseLightToggle", false);
         expect(lan.calls).toEqual([
-          { method: "setPartSwitch", args: ["192.168.1.42", 0, true] },
-          { method: "setPartSwitch", args: ["192.168.1.42", 1, false] },
+          { method: "setPartSwitch", args: ["192.168.1.42", 0, true, undefined] },
+          { method: "setPartSwitch", args: ["192.168.1.42", 1, false, undefined] },
         ]);
         expect(cloud.calls).toEqual([]);
         expect(results).toEqual([

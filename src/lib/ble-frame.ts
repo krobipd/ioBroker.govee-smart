@@ -1,7 +1,7 @@
 // Govee's BLE frames as the LAN API relays them (ptReal): the encoders for scenes, DIY, music, gradient and
 // segments, the scene-speed byte, and the one rule a received frame has to pass.
 import { clampByte } from "./color";
-import type { SceneEncoding, SegmentEncoding } from "./device-catalog";
+import type { PartSwitchEncoding, SceneEncoding, SegmentEncoding } from "./device-catalog";
 import type { MusicEffect } from "./music-codes";
 
 /**
@@ -260,13 +260,22 @@ export function buildGradientPacket(on: boolean): string {
 }
 
 /**
+ * The frame that switches a part of a lamp and reports the parts: `30`, on the H60B2 `36`.
+ *
+ * @param encoding The catalogue's `partSwitchEncoding` quirk
+ */
+export const partSwitchFrame = (encoding: PartSwitchEncoding | undefined): number =>
+  encoding === "h60b2" ? 0x36 : 0x30;
+
+/**
  * Build a Base64-encoded BLE packet that switches one part of a lamp via ptReal: `33 30 <part> <on>`.
  *
  * @param part The device's part number (catalogue quirk `partSwitches`)
  * @param on Part on/off
+ * @param encoding The catalogue's `partSwitchEncoding` quirk, none for the usual frame
  */
-export function buildPartSwitchPacket(part: number, on: boolean): string {
-  return Buffer.from(finishPacket([0x33, 0x30, part, on ? 0x01 : 0x00])).toString("base64");
+export function buildPartSwitchPacket(part: number, on: boolean, encoding?: PartSwitchEncoding): string {
+  return Buffer.from(finishPacket([0x33, partSwitchFrame(encoding), part, on ? 0x01 : 0x00])).toString("base64");
 }
 
 /**

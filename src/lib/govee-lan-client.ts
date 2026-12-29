@@ -16,7 +16,7 @@ import { FORCE_COLOR_MODE_SETTLE_MS } from "./timing-constants";
 import { logCallFailure } from "./error-category";
 import { LogOnce } from "./log-once";
 import { counterpartNamed } from "./api-limits";
-import type { SceneEncoding, SegmentEncoding } from "./device-catalog";
+import type { PartSwitchEncoding, SceneEncoding, SegmentEncoding } from "./device-catalog";
 import type { MusicEffect } from "./music-codes";
 import { carriesAddress, chosenAddress, localNets, type LocalNet } from "./network-address";
 import { CallGate } from "./call-gate";
@@ -856,9 +856,10 @@ export class GoveeLanClient {
    * @param ip Device IP address
    * @param part The device's part number (catalogue quirk `partSwitches`)
    * @param on Part on/off
+   * @param encoding The catalogue's `partSwitchEncoding` quirk, none for the usual frame
    */
-  setPartSwitch(ip: string, part: number, on: boolean): Promise<void> {
-    return this.sendPtReal(ip, [buildPartSwitchPacket(part, on)]);
+  setPartSwitch(ip: string, part: number, on: boolean, encoding?: PartSwitchEncoding): Promise<void> {
+    return this.sendPtReal(ip, [buildPartSwitchPacket(part, on, encoding)]);
   }
 
   /**

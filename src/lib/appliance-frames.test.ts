@@ -319,6 +319,19 @@ describe("decodePartSwitches — the lit parts of a lamp (aa 30 <part 0> <part 1
     expect(read([broken.toString("base64")])).toEqual([]);
   });
 
+  it("reads the three heads of a H60B2 from its own frame (homebridge-govee #1395)", () => {
+    const heads = ["light1Toggle", "light2Toggle", "light3Toggle"];
+    const tree = createTestDevice({
+      capabilities: heads.map(instance => ({ type: "devices.capabilities.toggle", instance })),
+    });
+    const bytes = Buffer.alloc(20);
+    bytes.set([0xaa, 0x36, 1, 0, 1]);
+    bytes[19] = 0xaa ^ 0x36;
+    const report = [bytes.toString("base64")];
+    expect(decodePartSwitches(tree, report, heads, "h60b2").map(c => c.state?.value)).toEqual([1, 0, 1]);
+    expect(decodePartSwitches(tree, report, heads), "only with the encoding").toEqual([]);
+  });
+
   it("fills only a switch the device declares", () => {
     expect(read([frame(0xaa, 0x30, 1, 1)], PARTS, lamp(["mainLightToggle"]))).toEqual([["mainLightToggle", 1]]);
   });
@@ -444,6 +457,24 @@ describe("measured temperatures from a device's own push (GV-11)", () => {
     expect(air("076c"), "a short packet").toEqual({});
   });
 
+  it("H5106: the PM2.5 of the same packets, where the device declares its air quality", () => {
+    const air = createTestDevice({
+      capabilities: [{ type: "devices.capabilities.property", instance: "airQuality" }] as CloudCapability[],
+    });
+    const pm25 = (hex: string): unknown =>
+      decodeApplianceFrames(air, [raw(hex)], "h5106-air").find(c => c.instance === "airQuality")?.state?.value;
+    // both against the app: 1 and 0 µg/m³; the third is the first with 300 in bytes 18–19
+    expect(pm25("076c0000011770f830152c000001271000000001")).toBe(1);
+    expect(pm25("09ce0000001388fc18156800000026ac00000000")).toBe(0);
+    expect(pm25("076c0000011770f830152c00000127100000012c")).toBe(300);
+  });
+
+  it("H7107: the fan's own sensor in °F (two readings against the app, homebridge-govee #1394)", () => {
+    expect(read("h7107-fan", frame("aa 10 81 0a ad 98"))).toEqual({ sensorTemperature: 21.06 });
+    expect(read("h7107-fan", frame("aa 10 81 0a 8a 70"))).toEqual({ sensorTemperature: 20.56 });
+    expect(read("h7107-fan", frame("aa 1a 81 0a ad 98")), "the heaters' frame").toEqual({});
+  });
+
   it("junk is no reading for any decoder", () => {
     for (const decoder of PUSH_DECODERS) {
       expect(read(decoder, null, 7, "", "not base64!", raw("aa")), decoder).toEqual({});
@@ -451,8 +482,136 @@ describe("measured temperatures from a device's own push (GV-11)", () => {
   });
 
   it("knows which models report their temperature and their unit", () => {
-    expect(PUSH_DECODERS.filter(d => !pushesTemperature(d))).toEqual(["h7127-purifier", "h1741-battery"]);
+    expect(PUSH_DECODERS.filter(d => !pushesTemperature(d))).toEqual([
+      "h7127-purifier",
+      "h1741-battery",
+      "h7142-humidifier",
+      "h7143-humidifier",
+      "h7145-humidifier",
+    ]);
     expect(PUSH_DECODERS.filter(d => pushesTemperatureUnit(d))).toEqual(["h7175-kettle"]);
     expect(pushesTemperature(undefined)).toBe(false);
+  });
+});
+
+/** `workMode` as Govee's API declares it for the H7142 (homebridge-govee #1294, `capability detail`). */
+const HUMIDIFIER_WORK_MODE: CloudCapability = {
+  type: "devices.capabilities.work_mode",
+  instance: "workMode",
+  parameters: {
+    dataType: "STRUCT",
+    fields: [
+      {
+        fieldName: "workMode",
+        dataType: "ENUM",
+        options: [
+          { name: "Manual", value: 1 },
+          { name: "Custom", value: 2 },
+          { name: "Auto", value: 3 },
+        ],
+        required: true,
+      },
+      {
+        fieldName: "modeValue",
+        dataType: "ENUM",
+        options: [
+          { name: "Manual", options: [1, 2, 3, 4, 5, 6, 7, 8, 9].map(value => ({ value })) },
+          { defaultValue: 0, name: "Custom" },
+          { name: "Auto", range: { min: 40, max: 80 } },
+        ],
+        required: false,
+      },
+    ],
+  },
+};
+
+describe("humidifiers — mode, measured humidity and the empty tank from their own push", () => {
+  const device = createTestDevice({ type: "devices.types.humidifier", capabilities: [HUMIDIFIER_WORK_MODE] });
+  const frame = (hex: string): string => {
+    const bytes = Buffer.alloc(20);
+    Buffer.from(hex.replace(/ /g, ""), "hex").copy(bytes);
+    bytes[19] = bytes.subarray(0, 19).reduce((xor, b) => xor ^ b, 0);
+    return bytes.toString("base64");
+  };
+  const read = (decoder: PushDecoder, ...hex: string[]): unknown =>
+    Object.fromEntries(decodeApplianceFrames(device, hex.map(frame), decoder).map(c => [c.instance, c.state?.value]));
+
+  it("H7142: the humidity of its own sensor (recorded, 53 % in the app)", () => {
+    expect(decodeApplianceFrames(device, ["qhCBAAISAAAAAAAAAAAAAAAAACs="], "h7142-humidifier")).toEqual([
+      { type: "devices.capabilities.property", instance: "sensorHumidity", state: { value: 53 } },
+    ]);
+  });
+
+  it("H7145: the humidity of a paired thermometer (recorded), none without a sensor or a reading", () => {
+    expect(read("h7145-humidifier", "aa 10 01 02 f3 a0")).toEqual({ sensorHumidity: 44 });
+    expect(read("h7145-humidifier", "aa 10 01 80 27 d8"), "below zero degrees").toEqual({ sensorHumidity: 20 });
+    expect(read("h7145-humidifier", "aa 10 00 02 f3 a0"), "no sensor").toEqual({});
+    expect(read("h7145-humidifier", "aa 10 01 ff ff ff"), "no reading").toEqual({});
+    expect(read("h7145-humidifier", "aa 10 01 00 00 00"), "nothing measured").toEqual({});
+  });
+
+  it("each mode takes the level from its own frame (recorded on a H7145)", () => {
+    const levels = ["aa 05 01 06", "aa 05 02 00 08 00 3c", "aa 05 03 b2 01"];
+    const mode = (hex: string): unknown => read("h7145-humidifier", hex, ...levels);
+    expect(mode("aa 05 00 01")).toEqual({ workMode: { workMode: 1, modeValue: 6 } });
+    expect(mode("aa 05 00 02"), "a mode without levels").toEqual({ workMode: { workMode: 2, modeValue: 0 } });
+    expect(mode("aa 05 00 03"), "target 50 %, bit 7 is a switch").toEqual({ workMode: { workMode: 3, modeValue: 50 } });
+  });
+
+  it("a level the device does not declare, or none, leaves only the mode", () => {
+    const mode = (...hex: string[]): unknown => read("h7145-humidifier", ...hex);
+    expect(mode("aa 05 00 01")).toEqual({ workMode: { workMode: 1 } });
+    expect(mode("aa 05 00 01", "aa 05 01 0a")).toEqual({ workMode: { workMode: 1 } });
+    expect(mode("aa 05 00 03", "aa 05 03 27"), "39 %").toEqual({ workMode: { workMode: 3 } });
+    expect(mode("aa 05 00 03", "aa 05 03 51"), "81 %").toEqual({ workMode: { workMode: 3 } });
+    expect(mode("aa 05 00 07", "aa 05 07 01"), "a mode it does not declare").toEqual({});
+  });
+
+  it("one range for every mode holds the level too (a fan's speed)", () => {
+    const fan = createTestDevice({
+      type: "devices.types.fan",
+      capabilities: [
+        {
+          type: "devices.capabilities.work_mode",
+          instance: "workMode",
+          parameters: {
+            dataType: "STRUCT",
+            fields: [
+              { fieldName: "workMode", dataType: "ENUM", options: [{ name: "Normal", value: 1 }] },
+              { fieldName: "modeValue", dataType: "INTEGER", range: { min: 1, max: 12, precision: 1 } },
+            ],
+          },
+        },
+      ],
+    });
+    const speed = (hex: string): unknown =>
+      decodeApplianceFrames(fan, [frame("aa 05 00 01"), frame(hex)], "h7107-fan")[0]?.state?.value;
+    expect(speed("aa 05 01 0c")).toEqual({ workMode: 1, modeValue: 12 });
+    expect(speed("aa 05 01 0d")).toEqual({ workMode: 1 });
+  });
+
+  it("H7142: the empty tank is a stop in its mode frame, and any other mode ends it (recorded)", () => {
+    const lack = (hex: string): unknown => (read("h7142-humidifier", hex) as Record<string, unknown>).lackWaterEvent;
+    expect(lack("aa 05 00 04 01")).toBe(true);
+    expect(lack("aa 05 00 01")).toBe(false);
+    expect(lack("aa 05 00 04 02"), "the tank is off its base").toBeUndefined();
+    expect(lack("aa 05 01 09"), "no mode frame").toBeUndefined();
+    expect(read("h7142-humidifier", "aa 05 00 04 01"), "a stop is no mode of the device").toEqual({
+      lackWaterEvent: true,
+    });
+    expect(lack("aa 17 00 01"), "its warning frame stays zero").toBeUndefined();
+  });
+
+  it("H7145: the warning byte — empty, refilled, tank lifted (all recorded), 4 as in the app", () => {
+    const lack = (hex: string): unknown => read("h7145-humidifier", hex);
+    expect(lack("aa 17 00 01")).toEqual({ lackWaterEvent: true });
+    expect(lack("aa 17 00 04")).toEqual({ lackWaterEvent: true });
+    expect(lack("aa 17 01 00")).toEqual({ lackWaterEvent: false });
+    expect(lack("aa 17 01 20")).toEqual({});
+  });
+
+  it("H7143: the warning byte stands one place later", () => {
+    expect(read("h7143-humidifier", "aa 17 00 00 01")).toEqual({ lackWaterEvent: true });
+    expect(read("h7143-humidifier", "aa 17 00 01 00")).toEqual({ lackWaterEvent: false });
   });
 });

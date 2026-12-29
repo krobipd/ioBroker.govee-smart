@@ -304,17 +304,20 @@ export async function loadCloudStates(adapter: CloudStateLoaderAdapter, only?: G
  *
  * @param adapter The adapter surface
  * @param device The device
- * @param caps The capabilities Govee reported
+ * @param reported The capabilities Govee reported
  */
 export async function applyCloudCapabilities(
   adapter: CloudStateLoaderAdapter,
   device: GoveeDevice,
-  caps: CloudStateCapability[],
+  reported: CloudStateCapability[],
 ): Promise<void> {
   if (!adapter.stateManager) {
     return;
   }
   const sm = adapter.stateManager;
+  // A capability the catalog marks as ignored has no datapoint (C-O3), whichever way its value comes.
+  const ignored = ignoredCloudCapabilities(device.sku, adapter.deviceRegistry);
+  const caps = reported.filter(c => !ignored.has(c.instance));
   await targetUnitTakenOver(adapter, device, caps);
   const prefix = sm.devicePrefix(device);
   const readingsIn = (unit: TemperatureUnit): CloudStateCapability[] =>
@@ -408,8 +411,12 @@ export async function applyCloudCapabilities(
   // sensorHumidity has no humidity sensor — drop the orphan once. A real
   // hygrometer (sensorHumidity capability) is never touched.
   const hasTempCap = device.capabilities.some(c => c.instance === "sensorTemperature");
-  const hasHumidityCap = device.capabilities.some(c => c.instance === "sensorHumidity");
-  if (hasTempCap && !hasHumidityCap) {
+  // Neither is one whose own report carries a humidity (a humidifier, `appliance-frames.ts`). A humidity the catalog
+  // marks as none (H5310, a pool thermometer that sends 100 %) counts as not declared.
+  const hasHumidity =
+    caps.some(c => c.instance === "sensorHumidity") ||
+    (!ignored.has("sensorHumidity") && device.capabilities.some(c => c.instance === "sensorHumidity"));
+  if (hasTempCap && !hasHumidity) {
     await sm.removeSyntheticStateOnce(prefix, "humidity");
   }
 }

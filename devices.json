@@ -1,5 +1,5 @@
 {
-  "_comment": "Govee device support catalog. See Wiki for the rendered list. Schema: devices.schema.json. Status: verified (multiple confirmed reports), reported (1 user with diagnostics), seed (imported from external source, untested). Quirks: only fields actually wired in code (colorTempRange, segmentCount, statusCmdVersion, brightnessUnit, ignoredCloudCapabilities, pushDecoder, sceneEncoding, segmentEncoding, partSwitches, accountBrightnessMin, accountOldColor, accountColorFrame, brokenLanFrames, projector, brokenPlatformApi, brokenBrokerCommands, transportOverrides).",
+  "_comment": "Govee device support catalog. See Wiki for the rendered list. Schema: devices.schema.json. Status: verified (multiple confirmed reports), reported (1 user with diagnostics), seed (imported from external source, untested). Quirks: only fields actually wired in code (colorTempRange, segmentCount, statusCmdVersion, brightnessUnit, ignoredCloudCapabilities, pushDecoder, sceneEncoding, segmentEncoding, partSwitches, partSwitchEncoding, accountBrightnessMin, accountOldColor, accountColorFrame, brokenLanFrames, projector, brokenPlatformApi, brokenBrokerCommands, transportOverrides).",
   "devices": {
     "B5178": {
       "name": "Thermo-Hygrometer",
@@ -716,10 +716,13 @@
       "since": "2.33.0"
     },
     "H5310": {
-      "name": "Thermo-Hygrometer",
+      "name": "Smart Thermometer P2",
       "type": "thermometer",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "ignoredCloudCapabilities": ["sensorHumidity"]
+      }
     },
     "H5610": {
       "name": "Meat Thermometer",
@@ -857,7 +860,10 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "colorTempRange": { "min": 2700, "max": 9000 }
+      }
     },
     "H601D": {
       "name": "Smart Light",
@@ -1349,10 +1355,14 @@
       "since": "2.33.0"
     },
     "H60B2": {
-      "name": "Smart Light",
+      "name": "Tree Floor Lamp",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "partSwitches": ["light1Toggle", "light2Toggle", "light3Toggle"],
+        "partSwitchEncoding": "h60b2"
+      }
     },
     "H60B3": {
       "name": "Uplighter Floor Lamp",
@@ -3324,13 +3334,19 @@
       "name": "Smart Fan",
       "type": "fan",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7107-fan"
+      }
     },
     "H7105": {
       "name": "Smart Fan",
       "type": "fan",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7107-fan"
+      }
     },
     "H7106": {
       "name": "Smart Fan",
@@ -3342,7 +3358,10 @@
       "name": "Smart Fan",
       "type": "fan",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7107-fan"
+      }
     },
     "H7108": {
       "name": "Smart Fan",
@@ -3556,7 +3575,10 @@
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7145-humidifier"
+      }
     },
     "H7141": {
       "name": "Humidifier",
@@ -3568,49 +3590,73 @@
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7142-humidifier"
+      }
     },
     "H7143": {
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7143-humidifier"
+      }
     },
     "H7145": {
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7145-humidifier"
+      }
     },
     "H7146": {
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7145-humidifier"
+      }
     },
     "H7147": {
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7145-humidifier"
+      }
     },
     "H7148": {
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7145-humidifier"
+      }
     },
     "H7149": {
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7145-humidifier"
+      }
     },
     "H714E": {
       "name": "Humidifier",
       "type": "humidifier",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "pushDecoder": "h7145-humidifier"
+      }
     },
     "H7150": {
       "name": "Dehumidifier",
@@ -4036,7 +4082,10 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "ignoredCloudCapabilities": ["mainLightToggle", "backgroundLightToggle"]
+      }
     },
     "R1310": {
       "name": "Smart Fan",

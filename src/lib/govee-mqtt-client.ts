@@ -156,6 +156,22 @@ export type MqttConnectionCallback = (connected: boolean) => void;
 export type MqttTokenCallback = (token: string) => void;
 
 /**
+ * The status report of a message. Older models send theirs wrapped in `msg`, as JSON text or as an object
+ * (homebridge-govee `lib/connection/aws.js`). A message that carries its report itself may have a `msg` beside it
+ * (govee2mqtt `src/service/iot.rs`) and stays as it is.
+ *
+ * @param message The parsed message
+ */
+function unwrapMessage(message: unknown): Record<string, unknown> {
+  const outer = message as Record<string, unknown>;
+  if (outer.sku !== undefined || outer.state !== undefined) {
+    return outer;
+  }
+  const inner: unknown = typeof outer.msg === "string" ? JSON.parse(outer.msg) : outer.msg;
+  return typeof inner === "object" && inner !== null ? (inner as Record<string, unknown>) : outer;
+}
+
+/**
  * Govee AWS IoT MQTT client for real-time status and control.
  * Authenticates via Govee account, connects to AWS IoT Core with mutual TLS.
  */
@@ -833,7 +849,7 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
     const rawText = payload.toString();
     let update: MqttStatusUpdate;
     try {
-      const raw = JSON.parse(rawText) as Record<string, unknown>;
+      const raw = unwrapMessage(JSON.parse(rawText));
 
       // Defensive — blind casts would crash downstream if Govee pushes
       // unexpected types. Validate each field before constructing the update.

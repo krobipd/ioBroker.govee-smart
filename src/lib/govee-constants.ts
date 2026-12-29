@@ -24,6 +24,7 @@ export const GOVEE_CAP_TYPE = {
   TOGGLE: "devices.capabilities.toggle",
   SEGMENT_COLOR: "devices.capabilities.segment_color_setting",
   TEMPERATURE_SETTING: "devices.capabilities.temperature_setting",
+  EVENT: "devices.capabilities.event",
 } as const;
 
 /** Govee Cloud API device type strings (`device.type`). */
@@ -159,10 +160,11 @@ export const APP_GROUP_SKU = "BaseGroup";
  * App pseudo-devices WITHOUT a member path — never built as a device.
  * homebridge-govee `lib/utils/device-merge.js` `GROUP_SKUS` (`BaseGroup`,
  * `DreamViewScenic`, `SameModeGroup`; homebridge-govee #1357: every Feature
- * Hub group is `DreamViewScenic`, whatever its name). `BaseGroup` is the one
- * this adapter supports (audit M6).
+ * Hub group is `DreamViewScenic`, whatever its name), and `GeneralGroup`, a
+ * group of the app under its number (homebridge-govee #1435). `BaseGroup` is
+ * the one this adapter supports (audit M6).
  */
-export const PSEUDO_GROUP_SKUS: ReadonlySet<string> = new Set(["SameModeGroup", "DreamViewScenic"]);
+export const PSEUDO_GROUP_SKUS: ReadonlySet<string> = new Set(["SameModeGroup", "DreamViewScenic", "GeneralGroup"]);
 
 /**
  * Whether a device (or a list entry) is an app group.

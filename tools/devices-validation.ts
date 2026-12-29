@@ -47,6 +47,7 @@ interface CatalogRules {
   pushDecoders: Set<unknown>;
   sceneEncodings: Set<unknown>;
   segmentEncodings: Set<unknown>;
+  partSwitchEncodings: Set<unknown>;
   partSwitchesMax: number;
   accountBrightnessMin: { min: number; max: number };
   overrideTargets: Map<string, Set<unknown>>;
@@ -154,6 +155,7 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
     pushDecoders: new Set(list(schema, [...quirks, "pushDecoder"], "enum")),
     sceneEncodings: new Set(list(schema, [...quirks, "sceneEncoding"], "enum")),
     segmentEncodings: new Set(list(schema, [...quirks, "segmentEncoding"], "enum")),
+    partSwitchEncodings: new Set(list(schema, [...quirks, "partSwitchEncoding"], "enum")),
     partSwitchesMax: bound(schema, [...quirks, "partSwitches"], "maxItems"),
     accountBrightnessMin: {
       min: bound(schema, [...quirks, "accountBrightnessMin"], "minimum"),
@@ -237,6 +239,12 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
     issues.push({
       sku,
       msg: `'segmentEncoding' must be one of ${[...rules.segmentEncodings].join("/")} (got ${JSON.stringify(q.segmentEncoding)})`,
+    });
+  }
+  if (q.partSwitchEncoding !== undefined && !rules.partSwitchEncodings.has(q.partSwitchEncoding)) {
+    issues.push({
+      sku,
+      msg: `'partSwitchEncoding' must be one of ${[...rules.partSwitchEncodings].join("/")} (got ${JSON.stringify(q.partSwitchEncoding)})`,
     });
   }
   if (q.brightnessUnit !== undefined && !rules.brightnessUnits.has(q.brightnessUnit)) {

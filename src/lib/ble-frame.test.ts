@@ -198,6 +198,13 @@ describe("buildPartSwitchPacket", () => {
     expect(hex(1, true)).toBe(`33300101${"00".repeat(15)}03`);
     expect(hex(1, false)).toBe(`33300100${"00".repeat(15)}02`);
   });
+
+  it("the heads of a H60B2 have a frame of their own, recorded on the device (homebridge-govee #1395)", () => {
+    const hex = (part: number, on: boolean): string =>
+      Buffer.from(buildPartSwitchPacket(part, on, "h60b2"), "base64").toString("hex");
+    expect(hex(0, false)).toBe(`33360000${"00".repeat(15)}05`);
+    expect(hex(2, true)).toBe(`33360201${"00".repeat(15)}06`);
+  });
 });
 
 describe("buildMusicModePacket", () => {

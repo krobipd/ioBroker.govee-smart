@@ -1,5 +1,5 @@
 {
   "source": "github:homebridge-plugins/homebridge-govee",
-  "verified": "v11.39.1",
+  "verified": "v11.43.6",
   "watch": ["lib/connection/", "lib/utils/", "lib/device/"]
 }

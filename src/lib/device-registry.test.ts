@@ -329,6 +329,32 @@ describe("devices.json — ignoredCloudCapabilities and the Bluetooth-only remov
     expect(active.getQuirks("H8120")?.ignoredCloudCapabilities).toEqual(["colorRgb"]);
   });
 
+  it("names what homebridge-govee v11.43.6 and its recordings brought: own reports, lamp heads, warmest white", () => {
+    const active = new DeviceRegistry({ filePath: file });
+    const decoder = (sku: string): string | undefined => active.getQuirks(sku)?.pushDecoder;
+    expect(["H7103", "H7105", "H7107"].map(decoder)).toEqual(Array(3).fill("h7107-fan"));
+    expect(decoder("H7142")).toBe("h7142-humidifier");
+    expect(decoder("H7143")).toBe("h7143-humidifier");
+    expect(["H7140", "H7145", "H7146", "H7147", "H7148", "H7149", "H714E"].map(decoder)).toEqual(
+      Array(7).fill("h7145-humidifier"),
+    );
+    expect(active.getQuirks("H60B2")).toEqual({
+      partSwitches: ["light1Toggle", "light2Toggle", "light3Toggle"],
+      partSwitchEncoding: "h60b2",
+    });
+    expect(active.getQuirks("H601C")?.colorTempRange).toEqual({ min: 2700, max: 9000 });
+  });
+
+  it("drops the zone switches of the R1250, the H1250 under another number (homebridge-govee #1431)", () => {
+    const active = new DeviceRegistry({ filePath: file });
+    expect(active.getQuirks("R1250")?.ignoredCloudCapabilities).toEqual(["mainLightToggle", "backgroundLightToggle"]);
+  });
+
+  it("drops the humidity of the H5310 — it hangs in the pool and always sends 100 % (homebridge-govee #1423)", () => {
+    const active = new DeviceRegistry({ filePath: file });
+    expect(active.getQuirks("H5310")?.ignoredCloudCapabilities).toEqual(["sensorHumidity"]);
+  });
+
   it("drops the H1771's DreamView switch — Govee lists it and refuses every command on it (issue #49)", () => {
     // the user's report (3.1.1, 2026-10-04) lists `dreamViewToggle` among the lamp's 13 capabilities; switching it
     // logged "Cloud control rejected for H1771/…/dreamViewToggle: code=400 — The device does not has DreamView"

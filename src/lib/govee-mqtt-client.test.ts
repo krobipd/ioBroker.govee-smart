@@ -1280,6 +1280,17 @@ describe("GoveeMqttClient", () => {
       expect(statuses).toEqual([{ sku: "H61BE", device: "AA:BB", state: { onOff: 1 }, op: { command: [] } }]);
     });
 
+    it("reads a report wrapped in `msg`, as text and as an object (older models)", () => {
+      const { statuses, feed } = makeClient();
+      const report = { sku: "H6104", device: "AA:BB", state: { onOff: 1 } };
+      feed({ msg: JSON.stringify(report) });
+      feed({ msg: report });
+      expect(statuses).toEqual([report, report]);
+      feed({ ...report, msg: "online" });
+      feed({ state: { ...report.state, sku: "H6104", device: "AA:BB" }, msg: "" });
+      expect(statuses, "a message with a report of its own keeps it").toHaveLength(4);
+    });
+
     it("forwards the packet's transaction stamp — it dates the packet itself, not its arrival", () => {
       const { statuses, feed } = makeClient();
       feed({ sku: "H600D", device: "AA:BB", cmd: "status", transaction: "x_1788603714892008", state: { onOff: 0 } });
