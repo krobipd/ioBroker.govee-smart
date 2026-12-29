@@ -78,6 +78,7 @@ const QUIRK_TEST_REGISTRY = {
     // A seed WITHOUT quirks — the shape of the 486 models imported from homebridge-govee in 2.33.0.
     H6001: { name: "Smart Light", type: "light", status: "seed" },
     H5179: { name: "Thermometer", type: "sensor", status: "verified" },
+    H7127: { name: "Air Purifier", type: "air_purifier", status: "reported" },
     H61BE: { name: "LED Strip", type: "light", status: "verified" },
     H6056: { name: "LED Strip", type: "light", status: "verified" },
     H70D1: { name: "LED Strip", type: "light", status: "verified" },
@@ -4250,6 +4251,10 @@ describe("DeviceManager — loadFromCache merge", () => {
       const echo = push({ brightness: 98 });
       expect(echo).not.toHaveProperty("colorRgb");
       expect(echo).not.toHaveProperty("colorTemperature");
+      // a colour without the Kelvin field is taken over, and it decides no mode either
+      const bare = push({ color: { r: 0, g: 0, b: 255 } });
+      expect(bare).toMatchObject({ colorRgb: "#0000ff" });
+      expect(bare).not.toHaveProperty("colorTemperature");
     });
 
     it("a payload without a word on reachability names its source too", () => {
@@ -5065,6 +5070,7 @@ describe("DeviceManager.maybeNudgeSeedSku — an untested model says so (GV-25)"
     const { dm, warns, infos } = nudgeDm();
     dm.maybeNudgeSeedSku("H61BE", "Wall");
     dm.maybeNudgeSeedSku("H5179", "Thermo");
+    dm.maybeNudgeSeedSku("H7127", "Purifier");
     expect(warns).toEqual([]);
     expect(infos).toEqual([]);
     dm.maybeNudgeSeedSku("HZZZZ", "Mystery");
