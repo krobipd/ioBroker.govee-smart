@@ -172,6 +172,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: a scene, segment or gradient command that could not be sent over LAN is no longer shown as confirmed, and the light is asked for its real state
 - Fixed: a device behind a Govee gateway is reachable as long as its gateway is; the time of a reading shows how old it is
 - Fixed: a sensor behind a Govee gateway is no longer asked itself over the Govee account
+- Fixed: with a Govee account an unplugged device no longer stays reachable because Govee's device list says so, and a reachable one no longer drops out briefly after a start
 - Fixed: the connection card in the settings always shows the current state of the connections, also when one changes while the page opens
 
 ### 3.2.1 (2026-10-15) — stable

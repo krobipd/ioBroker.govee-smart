@@ -5956,6 +5956,158 @@ describe("requestStaleStatuses — the status request over the account broker (i
     expect(dm.requestStaleStatuses(Date.now())).toBe(0);
   });
 
+  describe("the account list is no proof about a device the adapter can ask itself (GV-09)", () => {
+    const ID = "AABBCCDDEEFF0011";
+    const MINUTE = 60_000;
+
+    /**
+     * A light without a local interface, its account list and its status requests.
+     *
+     * @param o What the device carries before the first list
+     * @param connected Whether the account broker is connected
+     */
+    function account(
+      o: Partial<GoveeDevice> = {},
+      connected = true,
+    ): {
+      dm: DeviceManager;
+      d: GoveeDevice;
+      broker: { connected: boolean };
+      asked: string[];
+      online: () => boolean;
+      list: (lastData?: AppDeviceEntry["lastData"], settings?: AppDeviceEntry["settings"]) => Promise<void>;
+    } {
+      const asked: string[] = [];
+      const broker = { connected, publishCommand: () => true };
+      const dm = new DeviceManager(mockLog, mockTimers, registry, new DeviceIdRegistry());
+      dm.setBrokerClient(broker);
+      dm.setStatusRequester(device => {
+        asked.push(device.deviceId);
+        return broker.connected;
+      });
+      const d = createTestDevice({
+        deviceId: ID,
+        lanIp: undefined,
+        lastLanSeenAt: undefined,
+        channels: { lan: false, mqtt: true, cloud: true },
+        state: { online: false },
+        ...o,
+      });
+      (dm as any).devices.set(`${d.sku}_aabbccddeeff0011`, d);
+      return {
+        dm,
+        d,
+        broker,
+        asked,
+        online: () => resolveDeviceReachability(d).online,
+        list: async (lastData, settings = { topic: "GD/own" }) => {
+          dm.setApiClient({
+            hasBearerToken: () => true,
+            fetchDeviceList: () =>
+              Promise.resolve([{ sku: d.sku, device: ID, deviceName: "Strip", lastData, settings }]),
+          } as never);
+          await dm.pollAppApi();
+        },
+      };
+    }
+
+    const saysOnline = (value: boolean): CloudStateCapability[] => [
+      { type: "devices.capabilities.online", instance: "online", state: { value } },
+    ];
+
+    it("its 'online' is neither a report nor a sign of life, on the first list and on every later one", async () => {
+      const { d, online, list } = account();
+      for (let i = 0; i < 3; i++) {
+        await list({ online: true });
+        expect(online()).toBe(false);
+      }
+      expect(d.state).toEqual({ online: false });
+    });
+
+    it("an entry that says nothing about reachability is no sign of life either", async () => {
+      const { d, online, list } = account();
+      await list({ battery: 80 });
+      expect(online()).toBe(false);
+      expect(d.state.cloudLivenessAt).toBeUndefined();
+    });
+
+    it("it does not renew an older proof: a device that fell silent runs out", async () => {
+      const at = Date.now() - 29 * MINUTE;
+      const { d, list } = account({
+        iotTopic: "GD/own",
+        state: { online: true, cloudReportedOnline: true, cloudReportedBy: "stateRead", cloudReportedOnlineAt: at },
+      });
+      await list({ online: true });
+      expect(d.state.cloudReportedOnlineAt).toBe(at);
+      expect(resolveDeviceReachability(d, at + CLOUD_ONLINE_EVIDENCE_TTL_MS).online).toBe(false);
+    });
+
+    it("a fresh reading in the list counts, whatever the list says beside it — an old one does not", async () => {
+      for (const flag of [true, false]) {
+        const fresh = account({ iotTopic: "GD/own" });
+        await fresh.list({ online: flag, tem: 2100, lastTime: Date.now() - 5 * MINUTE });
+        expect(fresh.online(), `fresh, ${flag}`).toBe(true);
+        const old = account({ iotTopic: "GD/own" });
+        await old.list({ online: flag, tem: 2100, lastTime: Date.now() - 24 * 60 * MINUTE });
+        expect(old.online(), `old, ${flag}`).toBe(false);
+      }
+    });
+
+    it("what comes from the device itself counts: its status packet and the broker's 'online' event", async () => {
+      for (const packet of [
+        { cmd: "status", transaction: `v_${Date.now()}000`, state: { onOff: 1 } },
+        { cmd: "online", state: { result: 1 } },
+      ]) {
+        const { dm, d, online, list } = account();
+        await list({ online: true });
+        expect(online()).toBe(false);
+        dm.handleMqttStatus({ sku: d.sku, device: ID, ...packet });
+        expect(online(), packet.cmd).toBe(true);
+      }
+    });
+
+    it("the state read is not the account list: its 'online' counts as before", async () => {
+      const { dm, d, online, list } = account();
+      await list({ online: true });
+      dm.applyCloudStateOnline(d, saysOnline(true));
+      expect(online()).toBe(true);
+    });
+
+    it("where the adapter cannot ask, the list decides as before", async () => {
+      const offline = account({}, false);
+      await offline.list({ online: true });
+      expect(offline.online(), "broker not connected").toBe(true);
+
+      const noAccount = account();
+      noAccount.dm.setStatusRequester(null);
+      await noAccount.list({ online: true });
+      expect(noAccount.online(), "nobody sends requests").toBe(true);
+
+      const noTopic = account();
+      await noTopic.list({ online: true }, {});
+      expect(noTopic.online(), "no topic").toBe(true);
+      await noTopic.list({ online: false }, {});
+      expect(noTopic.online(), "no topic, offline").toBe(false);
+
+      const silent = account({}, false);
+      await silent.list({ battery: 80 });
+      expect(silent.online(), "an entry is a sign of life there").toBe(true);
+    });
+
+    it("after a start a reachable device stays reachable until it could be asked, the broker up or not yet", async () => {
+      for (const connected of [true, false]) {
+        const { dm, d, asked, online, list } = account({}, connected);
+        dm.applyCloudStateOnline(d, saysOnline(true));
+        await list({ online: false });
+        expect(online(), `first list, broker ${connected}`).toBe(true);
+        dm.requestStaleStatuses();
+        expect(asked).toEqual([ID]);
+        await list({ online: false });
+        expect(online(), `no answer by the second list, broker ${connected}`).toBe(false);
+      }
+    });
+  });
+
   describe("a device behind a gateway has no address of its own (GV-24)", () => {
     const LAN = { ip: "192.168.1.77", device: "AABBCCDDEEFF0011", sku: "H5110" };
     const gatewayInfo = { sku: "H5044", device: "11:22:33:44:55:66:77:88" };

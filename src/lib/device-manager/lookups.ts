@@ -9,7 +9,7 @@ import {
   type ReachabilitySource,
 } from "../types";
 import { mapKey } from "../device-key";
-import { GOVEE_DEVICE_TYPE } from "../govee-constants";
+import { GOVEE_DEVICE_TYPE, isAppGroup } from "../govee-constants";
 import { CLOUD_ONLINE_EVIDENCE_TTL_MS, LAN_CAPABLE_MEMORY_MS, LAN_REPLY_FRESHNESS_MS } from "../timing-constants";
 import type { DeviceRegistry } from "../device-registry";
 
@@ -523,6 +523,17 @@ export function isLanDriven(device: GoveeDevice, now: number = Date.now()): bool
  */
 export function behindGateway(device: GoveeDevice): boolean {
   return Boolean(device.gateway) || Boolean(device.gatewayDeviceId);
+}
+
+/**
+ * Whether a device can answer a status request over the account broker (GV-09): it has a topic of its own, is no app
+ * group, and no local interface decides for it. A device behind a gateway has no topic (GV-24).
+ *
+ * @param device The device
+ * @param now Current time (ms epoch)
+ */
+export function answersStatusRequests(device: GoveeDevice, now: number): boolean {
+  return Boolean(device.iotTopic) && !isAppGroup(device) && !isLanDriven(device, now);
 }
 
 /**

@@ -4,6 +4,7 @@ import { DiagnosticsCollector } from "./diagnostics";
 import { APP_GROUP_SKU, GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE, isAppGroup, isPseudoGroupSku } from "./govee-constants";
 import { LogOnce } from "./log-once";
 import {
+  answersStatusRequests,
   behindGateway,
   deviceKey as deviceKeyHelper,
   dropOwnAddresses,
@@ -23,6 +24,7 @@ import {
 import {
   buildCapabilitiesFromAppEntry as buildCapabilitiesFromAppEntryHelper,
   filterCloudDevicesWithCapabilities,
+  readingFreshUntil,
 } from "./device-manager/mapping";
 import * as cacheHelpers from "./device-manager/cache";
 import * as cloudMergeHelpers from "./device-manager/cloud-merge";
@@ -590,8 +592,7 @@ export class DeviceManager {
     }
     let scheduled = 0;
     for (const device of this.devices.values()) {
-      const topic = device.iotTopic;
-      if (!topic || isAppGroup(device) || isLanDriven(device, now)) {
+      if (!answersStatusRequests(device, now)) {
         continue;
       }
       const askedAt = device.lastStatusRequestAt;
@@ -2645,6 +2646,7 @@ export class DeviceManager {
       // gateway gets none, although some lists name one, and loses a LAN
       // address learned before its gateway was known (GV-24).
       const topic = entry.settings?.topic;
+      const hadTopic = device.iotTopic !== undefined;
       if (behindGateway(device)) {
         dropOwnAddresses(device);
       } else if (typeof topic === "string" && topic) {
@@ -2671,7 +2673,7 @@ export class DeviceManager {
       // never reaches info.online via the capability pipeline. Pluck it out and
       // apply it directly — otherwise sensor SKUs like H5179 stay at
       // info.online=false forever even while their readings keep updating.
-      this.maybeApplyCloudOnline(device, caps, "appList");
+      this.applyAccountListOnline(device, entry, caps, !hadTopic);
       // Govee's entry as it came, not the parsed projection: `lastDeviceData`
       // is cut down to five known fields by the parser, and a value Govee sends
       // under any other name (a battery level, say) was invisible in the report.
@@ -2773,8 +2775,8 @@ export class DeviceManager {
       // appliances, and sensors under the same rule — is never polled for
       // reachability: every 20 minutes would be 72 of the 90 calls a day, and
       // once they are spent it is the user's own commands that get refused
-      // (issue #47). Its proofs are the state read at start, its status push,
-      // a command, and the account list saying online. The one question after
+      // (issue #47). Its proofs are the state read at start, its status push —
+      // the status request brings one — and a command. The one question after
       // a failed command is no poll (GV-13).
       if (!unconfirmed && applianceBudget(device) !== undefined) {
         continue;
@@ -2921,6 +2923,42 @@ export class DeviceManager {
   }
 
   /**
+   * Apply what the account list says about a device's reachability.
+   *
+   * A device the adapter can ask over the account broker speaks for itself (GV-09): the list saying "online", or naming
+   * the device at all, proves nothing there — renewed every two minutes, it would keep an unplugged device reachable
+   * for good. Only a fresh reading in the list still counts, it came from the device. Without a way to ask, the list
+   * decides as before.
+   *
+   * The list's "offline" does not count in the answer that brings the device's address: nobody can have asked the
+   * device yet, and Govee's list says "offline" of every Wi-Fi device. Right after a start it turned reachable devices
+   * unreachable until their first answer came (#56, #57, #91, #94, #135). From the next list on it counts.
+   *
+   * @param device Target device
+   * @param entry The device's entry in the account list
+   * @param caps The capabilities built from that entry
+   * @param addressIsNew Whether this list brought the device's broker topic
+   */
+  private applyAccountListOnline(
+    device: GoveeDevice,
+    entry: AppDeviceEntry,
+    caps: CloudStateCapability[],
+    addressIsNew: boolean,
+  ): void {
+    const now = Date.now();
+    const canAsk = this.statusRequester !== null && this.commandRouter.brokerConnected;
+    const proofless = entry.lastData?.online === false ? addressIsNew : canAsk;
+    if (
+      proofless &&
+      answersStatusRequests(device, now) &&
+      readingFreshUntil(entry.lastData?.lastTime, entry.settings?.uploadRate, now) === undefined
+    ) {
+      return;
+    }
+    this.maybeApplyCloudOnline(device, caps, "appList");
+  }
+
+  /**
    * Hook callback for sources that emit `CloudStateCapability[]` updates
    * outside the normal Cloud-poll path (App-API, OpenAPI-MQTT). Caller is
    * responsible for wiring it to the adapter-side state-write path.
@@ -2978,12 +3016,11 @@ export class DeviceManager {
       if (dev.type !== GOVEE_DEVICE_TYPE.LIGHT) {
         return true;
       }
-      // Since 2.30.0 a light with no local interface also needs this call — it
-      // is the guaranteed renewer of its reachability proof. The account push
-      // is event-driven: a device that simply sits there and does nothing sends
-      // nothing, so its proof would expire and the device would go grey while
-      // being perfectly fine. One account-wide call every 2 minutes, exactly the
-      // cost an installation with any sensor already pays.
+      // A light with no local interface needs this call too: the list brings the
+      // address its status request goes to, and the request is what renews its
+      // proof (GV-09) — a device that simply sits there sends nothing by itself.
+      // One account-wide call every 2 minutes, exactly the cost an installation
+      // with any sensor already pays.
       if (!isLanDriven(dev)) {
         return true;
       }

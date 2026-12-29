@@ -643,7 +643,7 @@ export interface DeviceState {
    * When that report was heard. Evidence has to be able to grow old: without a
    * timestamp a device that said "online" once would read as reachable forever,
    * sitting unplugged in a drawer. Renewed by the account push, by the 2-minute
-   * account list, and by the reachability refresh
+   * account list where the device cannot be asked itself (GV-09), and by the reachability refresh
    * ({@link DeviceManager.refreshExpiringReachability}) — which is the only
    * renewer that needs no account credentials.
    */

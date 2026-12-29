@@ -182,6 +182,11 @@ export class CommandRouter {
     this.brokerClient = client;
   }
 
+  /** Whether the account broker is connected. */
+  get brokerConnected(): boolean {
+    return this.brokerClient?.connected === true;
+  }
+
   /**
    * The way the latest successful command to this device went — `broker` means only the device's own status packet
    * may confirm it (the publish has no receipt).
@@ -340,7 +345,7 @@ export class CommandRouter {
       return undefined;
     }
     const route = {
-      brokerConnected: this.brokerClient?.connected === true,
+      brokerConnected: this.brokerConnected,
       brokerExcluded: quirks.brokenBrokerCommands === true,
     };
     if (segment && brokerCarriesFrames(device, route)) {
@@ -360,7 +365,7 @@ export class CommandRouter {
    */
   private projectorTransport(device: GoveeDevice): TransportDecision {
     const route = {
-      brokerConnected: this.brokerClient?.connected === true,
+      brokerConnected: this.brokerConnected,
       brokerExcluded: this.registry.getQuirks(device.sku)?.brokenBrokerCommands === true,
     };
     return brokerCarriesFrames(device, route)
@@ -406,7 +411,7 @@ export class CommandRouter {
     if (
       brokerCarries(device, command, {
         lanPath: false,
-        brokerConnected: this.brokerClient?.connected === true,
+        brokerConnected: this.brokerConnected,
         brokerExcluded: this.registry.getQuirks(device.sku)?.brokenBrokerCommands === true,
       })
     ) {

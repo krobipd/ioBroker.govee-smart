@@ -2,7 +2,7 @@
 // as govee2mqtt does) instead of believing the account list. Models with a different request version get it through a quirk.
 // krobi 2026-09-22 10:13 chose "status request over the account broker"; 12:49: "1, and where is your problem? do it"
 // (point 1: the statusCmdVersion quirk for the H6121)
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // device-manager pulls i18n → @iobroker/adapter-core, whose import-time controller lookup exits outside a js-controller.
 vi.mock("@iobroker/adapter-core", () => ({
@@ -81,6 +81,10 @@ function client(): { mqtt: GoveeMqttClient; published: Array<{ topic: string; ms
 }
 
 describe("GV-09 status request over the account broker with the quirk's version", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("a device without LAN is asked over the account broker — a model with a version quirk in that version, another in its own", () => {
     const { mqtt, published } = client();
     const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
@@ -96,7 +100,7 @@ describe("GV-09 status request over the account broker with the quirk's version"
     expect(askedIn("GD/AA:BB:CC:DD:EE:FF:00:99")).not.toBe(1);
   });
 
-  it("the device's answer counts, not the account list: a fresh status push stays online against a polled 'offline' (list or state read share one cap)", () => {
+  it("the device's answer counts, not the account list: a fresh status push stays online against a polled 'offline'", () => {
     const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
     const strip = cloudLight("H6199", "AA:BB:CC:DD:EE:FF:00:99");
     (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("k", strip);
@@ -111,6 +115,49 @@ describe("GV-09 status request over the account broker with the quirk's version"
       state: { onOff: 1 },
     });
     dm.applyCloudStateOnline(strip, listSaysOffline);
+    expect(resolveDeviceReachability(strip).online).toBe(true);
+  });
+
+  it("a device that stays silent when asked is not reachable, however often the account list says 'online' — once it answers, it is", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.UTC(2026, 11, 29, 12) });
+    const { mqtt } = client();
+    const dm = new DeviceManager(log, timers, registry, new DeviceIdRegistry());
+    dm.setStatusRequester(brokerStatusRequester(() => mqtt));
+    dm.setBrokerClient(mqtt);
+    const strip = cloudLight("H6199", "AA:BB:CC:DD:EE:FF:00:99");
+    const topic = strip.iotTopic;
+    delete strip.iotTopic;
+    (dm as unknown as { devices: Map<string, GoveeDevice> }).devices.set("H6199_aabbccddeeff0099", strip);
+    dm.setApiClient({
+      hasBearerToken: () => true,
+      fetchDeviceList: () =>
+        Promise.resolve([
+          {
+            sku: "H6199",
+            device: strip.deviceId,
+            deviceName: "Strip",
+            lastData: { online: true },
+            settings: { topic },
+          },
+        ]),
+    } as never);
+    /** An hour as the adapter runs it: the account list every two minutes, then the questions to the devices. */
+    const anHour = async (): Promise<void> => {
+      for (let minute = 0; minute < 60; minute += 2) {
+        await dm.pollAppApi();
+        dm.requestStaleStatuses();
+        vi.setSystemTime(Date.now() + 2 * 60_000);
+      }
+    };
+    await anHour();
+    expect(resolveDeviceReachability(strip).online).toBe(false);
+    dm.handleMqttStatus({
+      sku: "H6199",
+      device: strip.deviceId,
+      cmd: "status",
+      transaction: `v_${Date.now()}000`,
+      state: { onOff: 1 },
+    });
     expect(resolveDeviceReachability(strip).online).toBe(true);
   });
 });
