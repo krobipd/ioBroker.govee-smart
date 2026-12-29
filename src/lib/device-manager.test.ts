@@ -1771,6 +1771,45 @@ describe("DeviceManager", () => {
       expect(dev.pushReports).toEqual(["control.background_light_toggle", "control.main_light_toggle"]);
     });
 
+    it("a lamp whose parts report in a frame of their own reaches its switches too (H60B2, homebridge-govee #1395)", () => {
+      const heads = ["light1Toggle", "light2Toggle", "light3Toggle"];
+      const lamps = new DeviceRegistry({
+        data: {
+          devices: {
+            H60B2: {
+              name: "Tree Floor Lamp",
+              type: "light",
+              status: "seed",
+              quirks: { partSwitches: heads, partSwitchEncoding: "h60b2" },
+            },
+          },
+        },
+      });
+      const dm2 = new DeviceManager(mockLog, mockTimers, lamps, new DeviceIdRegistry());
+      dm2.handleLanDiscovery({ ip: "192.168.1.98", device: "AABBCCDDEEFF0098", sku: "H60B2" });
+      dm2.getDevices()[0].capabilities = heads.map(instance => ({
+        type: "devices.capabilities.toggle",
+        instance,
+      }));
+      dm2.releaseHeldPushes();
+      const received: unknown[] = [];
+      dm2.setOnCloudCapabilities((_, caps) => caps.forEach(c => received.push([c.instance, c.state?.value])));
+      const frame = Buffer.alloc(20);
+      frame.set([0xaa, 0x36, 0x01, 0x00, 0x01]);
+      frame[19] = 0xaa ^ 0x36;
+      dm2.handleMqttStatus({
+        sku: "H60B2",
+        device: "AABBCCDDEEFF0098",
+        cmd: "status",
+        op: { command: [frame.toString("base64")] },
+      });
+      expect(received).toEqual([
+        ["light1Toggle", 1],
+        ["light2Toggle", 0],
+        ["light3Toggle", 1],
+      ]);
+    });
+
     it("the projector's own report keeps its settings and hands them on once the tree stands (H7073, issue #91)", () => {
       const report = [
         "qgUEZAAAAAAAAAAAAAAAAAAAAM8=",
