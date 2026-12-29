@@ -3408,6 +3408,8 @@ describe("GoveeAdapter — callback wiring", () => {
     const live = firstArg<(account: string) => number>(f.mqtt.setLoginWait);
     const host = internalOf(adapter).buildMessageRouterHost();
     const probe = host.createMqttProbeClient as (email: string, password: string) => unknown;
+    // one mock stands for both clients — only the probe's own call counts
+    f.mqtt.setLoginWait.mockClear();
     probe("a@b.c", "pw");
     expect(f.mqtt.enableProbeMode).toHaveBeenCalled();
     expect(f.mqtt.setLoginWait.mock.calls.at(-1)?.[0]).toBe(live);

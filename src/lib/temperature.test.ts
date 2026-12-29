@@ -148,6 +148,8 @@ describe("the API's answers (GV-11)", () => {
     for (const value of [77, { temperature: 77 }, { temperature: 77, unit: "Kelvin" }, "", null]) {
       expect(targetReadingsShown([target(value)], undefined, "°C")).toEqual([]);
     }
+    // an empty text is no reading, never 0 degrees
+    expect(targetReadingsShown([target(" ")], "°C", "°C")).toEqual([]);
     expect(targetReadingsShown([target({ temperature: 77, unit: 7 })], "°C", "°C")).toEqual([]);
   });
 

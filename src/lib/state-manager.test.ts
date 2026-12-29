@@ -2405,6 +2405,18 @@ describe("StateManager", () => {
       expect(states.get("devices.h6160-0011.info.ip")).toMatchObject({ val: "10.0.0.5" });
     });
 
+    it("keeps the stored ip when the start's bulk read failed — one read asks for it", async () => {
+      const { adapter, states } = createMockAdapter();
+      states.set("devices.h6160-0011.info.ip", { val: "10.0.0.5", ack: true } as ioBroker.State);
+      adapter.getStatesAsync = () => Promise.reject(new Error("DB closed"));
+      const sm = new StateManager(adapter as never, registry);
+      await sm.primeReadOnly();
+
+      await createAllStatesForTest(sm, createTestDevice({ lanIp: undefined }), []);
+
+      expect(states.get("devices.h6160-0011.info.ip")).toMatchObject({ val: "10.0.0.5" });
+    });
+
     it("a group's legacy cleanup asks once per run — a second build reads nothing (audit YAGNI-8)", async () => {
       const { adapter, calls, objects } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);
