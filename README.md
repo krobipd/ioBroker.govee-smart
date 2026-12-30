@@ -111,14 +111,14 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 ### **WORK IN PROGRESS**
 
 - Fixed: the diagnostics report contains the object tree again
-- New: the diagnostics report carries the device's own answer to its live status request, not only how fast it came
+- New: the diagnostics report shows what the device itself answers
 - Fixed: older lights such as the H6110 switch again when controlled over the Govee account
 - Fixed: the colour temperature no longer keeps its old value while the light shows a colour, and the colour no longer shows Govee's placeholder in colour-temperature mode
-- New: a white tone set in the Govee app also shows as colour temperature, at every step of the app's table from 1000 to 10000 K within the light's own range
+- New: a white tone set in the Govee app also shows as colour temperature
 - Fixed: local snapshots and the segment wizard restore a colour as a colour and a colour temperature as a colour temperature
 - Fixed: a device renamed in the Govee app also shows its new name after a restart
 - Fixed: a device's IP address is no longer emptied when the adapter starts before it finds the device on the network again
-- Fixed: after a rate-limit answer from Govee, no further call goes to that server until the wait Govee asks for has passed
+- Fixed: the adapter keeps to the waiting time when Govee reports too many requests
 - Improved: the adapter settings page loads about 8 MB less and opens faster
 - Fixed: scenes that showed the wrong animation over LAN, such as Halloween and Sweet on the H612F, run like in the Govee app
 - Fixed: a music mode chosen over LAN starts the chosen effect, now also with its sensitivity and colour
@@ -137,12 +137,12 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: every brightness in percent carries ioBroker's role for it, level.dimmer instead of level.brightness
 - Fixed: the night light brightness of the H7131 heater shows its unit, percent
 - Changed: a verification code stays in the settings after use; the adapter no longer clears it and restarts itself
-- Changed: Govee's limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
+- Changed: the adapter stays within Govee's limits, also after a restart
 - Changed: needs js-controller 8.0.2 and Admin 8.3.31
-- New: every device shows as a card in the admin's device manager, with its connection ways LAN, Govee account and API
+- New: every device shows as a card in the admin's device manager
 - New: add a light by its IP address, and change a light's address on its card
-- New: setting "Find lights": network search and entered addresses, only the network search, or only entered addresses
-- New: with a Govee account, the network search also asks the address the account knows for each light
+- New: setting "Find lights" for how the adapter finds lights in the network
+- New: with a Govee account the adapter also finds lights that the network search alone misses
 - New: delete a device on its card; it stays out until it is admitted again from the excluded devices
 - New: two settings decide whether a deleted datapoint with a recording goes, and whether its recorded data goes with it
 - Fixed: a start that fails ends with an error line, and ioBroker starts the instance again
@@ -151,27 +151,26 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: a sensor reading is written only when its value changes, with the time it was measured
 - New: heaters, kettles, the H5106 and the H5140 report their measured temperature themselves; this needs a Govee account
 - New: the temperature calibration set in the Govee app counts in the measured temperature
-- Fixed: a new sensor datapoint no longer stays at 0 when a second report arrives while the first one creates it
+- Fixed: a new sensor datapoint no longer stays at 0 although the sensor reports a value
 - New: the datapoints in the object tree carry a description
-- Fixed: the H1741 battery shows the bars of the Govee app as 0, 25, 50, 75 or 100 % instead of the raw byte as a percentage
+- Fixed: the battery of the H1741 shows the same level as the bars in the Govee app
 - Fixed: lights such as the H6199 and the H605C no longer get a segment they do not have
-- Fixed: a segment no longer disappears when a light reports its number of segments while its datapoints are still being created
-- Fixed: a light's own report writes only the segments that changed, and one that arrives during the start is kept until the datapoints exist
+- Fixed: segments of a light no longer go missing from the object tree
+- Fixed: the segments of a light show what the light reports, also right after a start
 - Fixed: the log no longer asks for a diagnostics report for a group of the Govee app
 - Fixed: a group of the Govee app also shows a member as unreachable that went offline without anyone reporting it
-- New: the H7073 projector gets its laser and its aurora as folders of their own, each with its switches and sliders; this needs a Govee account
+- New: own controls for the laser and the aurora of the H7073 projector, not yet confirmed on a device; this needs a Govee account
 - New: the main light and the ring of the H60A6 ceiling light are set one by one as segments; this needs a Govee account
 - Changed: the part switches of the H607C and H1252 lamps, such as pillar and base, go over LAN instead of the API
-- Changed: the segments of light panels such as the H6061 and of the H60B0 and H60B3 floor lamps are set over LAN the way the Govee app does it
-- Changed: older lights such as the H6104, H6159 and the first H6199 get brightness and colour over the Govee account in the form their hardware expects
+- Changed: new LAN control of single segments for light panels such as the H6061 and for the H60B0 and H60B3 floor lamps, not yet confirmed on a device
+- Changed: new control of brightness and colour over the Govee account for older lights such as the H6104, H6159 and the first H6199, not yet confirmed on a device
 - Fixed: the H6022 and H6052 lamps no longer show segments
 - Fixed: scenes of the H6022 table lamp such as Aurora and Summer, which only glowed red or blinked over LAN, now play
 - Fixed: scenes and snapshots of the H60A6 ceiling light start over the API
 - Fixed: the full water tank of dehumidifiers such as the H7152 has a translated name and an explanation
-- Fixed: after a failed command an appliance is asked for its real state too, also without a Govee account
+- Fixed: an appliance shows its real state again after a failed command, also without a Govee account
 - Fixed: a scene, segment or gradient command that could not be sent over LAN is no longer shown as confirmed, and the light is asked for its real state
 - Fixed: a device behind a Govee gateway is reachable as long as its gateway is
-- Fixed: a sensor behind a Govee gateway is no longer asked itself over the Govee account
 - Fixed: with a Govee account an unplugged device no longer stays reachable, and a reachable one no longer drops out briefly after a start
 - Fixed: the connection card in the settings always shows the current state of the connections, also when one changes while the page opens
 - New: humidifiers such as the H7142 and H7145 report their mode, the measured humidity and an empty water tank themselves; this needs a Govee account
@@ -182,7 +181,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: the R1250 ceiling light no longer offers two switches that Govee confirms and the light ignores
 - Fixed: a group of the Govee app that Govee lists under a number no longer appears as a light
 - Fixed: a command no longer reaches the wrong light after the router gave a light's address to another one
-- Fixed: reports of older lights that Govee sends in a wrapped form are read instead of dropped
+- Fixed: state changes that some older lights report over the Govee account are no longer lost
 
 ### 3.2.1 (2026-10-15) — stable
 
