@@ -60,7 +60,7 @@ For details and how to disable it, see the [Sentry plugin documentation](https:/
 
 - Node.js >= 22
 - ioBroker js-controller >= 8.0.2
-- ioBroker Admin >= 8.3.27
+- ioBroker Admin >= 8.3.31
 - A Govee account and at least one Govee WiFi device. LAN control needs a light with LAN mode enabled in the Govee Home app — see Govee's [LAN-supported device list](https://app-h5.govee.com/user-manual/wlan-guide).
 
 ---
@@ -138,7 +138,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: the night light brightness of the H7131 heater shows its unit, percent
 - Changed: a verification code stays in the settings after use; the adapter no longer clears it and restarts itself
 - Changed: Govee's limits are kept as sliding windows per endpoint and device, and every limit counts on across a restart
-- Changed: needs js-controller 8.0.2 and Admin 8.3.27
+- Changed: needs js-controller 8.0.2 and Admin 8.3.31
 - New: every device shows as a card in the admin's device manager, with its connection ways LAN, Govee account and API
 - New: add a light by its IP address, and change a light's address on its card
 - New: setting "Find lights": network search and entered addresses, only the network search, or only entered addresses
@@ -147,14 +147,14 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - New: two settings decide whether a deleted datapoint with a recording goes, and whether its recorded data goes with it
 - Fixed: a start that fails ends with an error line, and ioBroker starts the instance again
 - Changed: temperatures stand in the unit set for the device in the Govee app, °C or °F, and the datapoint names it; °C while the setting is not known
-- Changed: the measured temperature comes only with a Govee account, because the API does not name its unit; without an account the datapoint goes
+- Changed: the measured temperature comes only with a Govee account; without an account the datapoint goes
 - Changed: a sensor reading is written only when its value changes, with the time it was measured
 - New: heaters, kettles, the H5106 and the H5140 report their measured temperature themselves; this needs a Govee account
 - New: the temperature calibration set in the Govee app counts in the measured temperature
 - Fixed: a new sensor datapoint no longer stays at 0 when a second report arrives while the first one creates it
 - New: the datapoints in the object tree carry a description
 - Fixed: the H1741 battery shows the bars of the Govee app as 0, 25, 50, 75 or 100 % instead of the raw byte as a percentage
-- Fixed: lights such as the H6199 and the H605C no longer get a segment they do not have; a tree that has one gets back to the right number
+- Fixed: lights such as the H6199 and the H605C no longer get a segment they do not have
 - Fixed: a segment no longer disappears when a light reports its number of segments while its datapoints are still being created
 - Fixed: a light's own report writes only the segments that changed, and one that arrives during the start is kept until the datapoints exist
 - Fixed: the log no longer asks for a diagnostics report for a group of the Govee app
@@ -164,21 +164,21 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Changed: the part switches of the H607C and H1252 lamps, such as pillar and base, go over LAN instead of the API
 - Changed: the segments of light panels such as the H6061 and of the H60B0 and H60B3 floor lamps are set over LAN the way the Govee app does it
 - Changed: older lights such as the H6104, H6159 and the first H6199 get brightness and colour over the Govee account in the form their hardware expects
-- Fixed: the H6022 and H6052 lamps no longer show segments, they are one light surface; an update removes the ones they had
+- Fixed: the H6022 and H6052 lamps no longer show segments
 - Fixed: scenes of the H6022 table lamp such as Aurora and Summer, which only glowed red or blinked over LAN, now play
-- Fixed: scenes and snapshots of the H60A6 ceiling light start over the API, because the light ignores them over LAN
+- Fixed: scenes and snapshots of the H60A6 ceiling light start over the API
 - Fixed: the full water tank of dehumidifiers such as the H7152 has a translated name and an explanation
 - Fixed: after a failed command an appliance is asked for its real state too, also without a Govee account
 - Fixed: a scene, segment or gradient command that could not be sent over LAN is no longer shown as confirmed, and the light is asked for its real state
-- Fixed: a device behind a Govee gateway is reachable as long as its gateway is; the time of a reading shows how old it is
+- Fixed: a device behind a Govee gateway is reachable as long as its gateway is
 - Fixed: a sensor behind a Govee gateway is no longer asked itself over the Govee account
-- Fixed: with a Govee account an unplugged device no longer stays reachable because Govee's device list says so, and a reachable one no longer drops out briefly after a start
+- Fixed: with a Govee account an unplugged device no longer stays reachable, and a reachable one no longer drops out briefly after a start
 - Fixed: the connection card in the settings always shows the current state of the connections, also when one changes while the page opens
 - New: humidifiers such as the H7142 and H7145 report their mode, the measured humidity and an empty water tank themselves; this needs a Govee account
 - New: the fans H7103, H7105 and H7107 report their speed and the measured temperature themselves; this needs a Govee account
 - New: the three lights of the H60B2 tree floor lamp switch over LAN and show their real state
-- Fixed: the H601C offers white from 2700 K, the warmest the light can do
-- Fixed: the H5310 pool thermometer no longer shows a humidity, it has no sensor for it
+- Fixed: the H601C offers white from 2700 K
+- Fixed: the H5310 pool thermometer no longer shows a humidity
 - Fixed: the R1250 ceiling light no longer offers two switches that Govee confirms and the light ignores
 - Fixed: a group of the Govee app that Govee lists under a number no longer appears as a light
 - Fixed: a command no longer reaches the wrong light after the router gave a light's address to another one
