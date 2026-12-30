@@ -8,7 +8,6 @@ import {
 } from "./govee-lan-client";
 import { localNets } from "./network-address";
 import {
-  buildDiyPackets,
   buildGradientPacket,
   buildMusicModePacket,
   buildScenePackets,
@@ -437,32 +436,24 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
   // which socket, which port, which IP, and which builder each one reaches.
   // That is the class of defect the dead sync button was (a path nothing ever
   // drove), and CLAUDE.md claimed the send path as covered.
-  it("the five ptReal senders each put their builder's packet on port 4003 of the device", () => {
+  it("the four ptReal senders each put their builder's packet on port 4003 of the device", () => {
     const { client, sendSock, hook } = startedClient();
     void client.setGradient("10.0.0.5", true);
-    void client.setDiyScene("10.0.0.5", "");
     void client.setMusicMode("10.0.0.5", MUSIC, 50, { r: 255, g: 0, b: 0 });
     void client.setSegmentColor("10.0.0.5", 255, 0, 0, [0, 1]);
     void client.setSegmentBrightness("10.0.0.5", 50, [0, 1]);
 
     // every one of them is a ptReal datagram to the device's command port
-    expect(sendSock.sends.map(d => [d.address, d.port])).toEqual([
-      ["10.0.0.5", 4003],
-      ["10.0.0.5", 4003],
-      ["10.0.0.5", 4003],
-      ["10.0.0.5", 4003],
-      ["10.0.0.5", 4003],
-    ]);
-    expect(hook.map(h => h.cmd)).toEqual(["ptReal", "ptReal", "ptReal", "ptReal", "ptReal"]);
+    expect(sendSock.sends.map(d => [d.address, d.port])).toEqual(Array(4).fill(["10.0.0.5", 4003]));
+    expect(hook.map(h => h.cmd)).toEqual(Array(4).fill("ptReal"));
 
     // …and each carries exactly what its own builder produces
     const command = (i: number): string[] =>
       (decode(sendSock.sends[i]) as { msg: { cmd: string; data: { command: string[] } } }).msg.data.command;
     expect(command(0)).toEqual([buildGradientPacket(true)]);
-    expect(command(1)).toEqual(buildDiyPackets(""));
-    expect(command(2)).toEqual([buildMusicModePacket(MUSIC, 50, { r: 255, g: 0, b: 0 })]);
-    expect(command(3)).toEqual([buildSegmentColorPacket(255, 0, 0, [0, 1])]);
-    expect(command(4)).toEqual([buildSegmentBrightnessPacket(50, [0, 1])]);
+    expect(command(1)).toEqual([buildMusicModePacket(MUSIC, 50, { r: 255, g: 0, b: 0 })]);
+    expect(command(2)).toEqual([buildSegmentColorPacket(255, 0, 0, [0, 1])]);
+    expect(command(3)).toEqual([buildSegmentBrightnessPacket(50, [0, 1])]);
     client.stop();
   });
 
@@ -714,7 +705,6 @@ describe("GoveeLanClient — command send path (what really leaves the socket)",
     ["setColor", (c: GoveeLanClient) => c.setColor("10.0.0.5", 1, 2, 3)],
     ["setColorTemperature", (c: GoveeLanClient) => c.setColorTemperature("10.0.0.5", 4000)],
     ["setScene", (c: GoveeLanClient) => c.setScene("10.0.0.5", 42, "")],
-    ["setDiyScene", (c: GoveeLanClient) => c.setDiyScene("10.0.0.5", "")],
     ["setGradient", (c: GoveeLanClient) => c.setGradient("10.0.0.5", true)],
     ["setPartSwitch", (c: GoveeLanClient) => c.setPartSwitch("10.0.0.5", 0, true)],
     ["setMusicMode", (c: GoveeLanClient) => c.setMusicMode("10.0.0.5", MUSIC, 50)],

@@ -43,7 +43,6 @@ function makeLanStub(): { client: GoveeLanClient; calls: LanCall[] } {
     setColor: record("setColor"),
     setColorTemperature: record("setColorTemperature"),
     setScene: record("setScene"),
-    setDiyScene: record("setDiyScene"),
     setMusicMode: record("setMusicMode"),
     setGradient: record("setGradient"),
     setPartSwitch: record("setPartSwitch"),
@@ -195,10 +194,9 @@ describe("CommandRouter", () => {
       expect(clock.pending.map(p => p.cleared)).toEqual([false, false]);
     });
 
-    /** A scene, a DIY scene and a snapshot the light takes over LAN. */
+    /** A scene and a snapshot the light takes over LAN. */
     const local = {
       sceneLibrary: [{ name: "Aurora", sceneCode: 10 }],
-      diyLibrary: [{ name: "MyDiy", diyCode: 3 }],
       snapshotBleCmds: [{ name: "Snap1", cmds: [["AAAA"]] }],
     } as Partial<GoveeDevice>;
     for (const [command, value, method] of [
@@ -208,7 +206,6 @@ describe("CommandRouter", () => {
       ["colorTemperature", 4000, "setColorTemperature"],
       ["gradientToggle", true, "setGradient"],
       ["lightScene", 1, "setScene"],
-      ["diyScene", 1, "setDiyScene"],
       ["snapshot", 1, "sendPtReal"],
       ["segmentColor:0", "#ff0000", "setSegmentColor"],
       ["segmentBrightness:0", 40, "setSegmentBrightness"],
@@ -360,7 +357,22 @@ describe("CommandRouter", () => {
       router.setLanClient(lan.client);
       await router.sendCommand(makeDevice(), "gradientToggle", true);
       expect(lan.calls[0].method).toBe("setGradient");
-      expect(lan.calls[0].args).toEqual(["192.168.1.42", true]);
+      expect(lan.calls[0].args).toEqual(["192.168.1.42", true, undefined]);
+    });
+
+    it("hands the gradient frame of the model's catalogue entry to the LAN client", async () => {
+      registry = new DeviceRegistry({
+        data: {
+          devices: {
+            H6160: { name: "Test", type: "light", status: "seed", quirks: { gradientEncoding: "h6127" } },
+          },
+        } as never,
+      });
+      const lan = makeLanStub();
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      router.setLanClient(lan.client);
+      await router.sendCommand(makeDevice(), "gradientToggle", false);
+      expect(lan.calls[0]).toEqual({ method: "setGradient", args: ["192.168.1.42", false, "h6127"] });
     });
   });
 
@@ -407,9 +419,8 @@ describe("CommandRouter", () => {
     });
 
     it("a LAN case that falls through to a FAILING Cloud call rejects — the state may not be acked", async () => {
-      // `control.scene` has no LAN case at all, so every scene write on a LAN
-      // light lands in the default branch and goes to the cloud. This used to
-      // be fire-and-forget: sendCommand resolved, the router acked the state,
+      // A scene the library does not carry has no packets, so the LAN case hands
+      // it to the cloud. This used to be fire-and-forget: sendCommand resolved, the router acked the state,
       // and a cloud call that failed afterwards was invisible — the user saw a
       // confirmed scene and an unchanged strip.
       const lan = makeLanStub();
@@ -420,7 +431,7 @@ describe("CommandRouter", () => {
       router.setCloudClient({
         controlDevice: () => Promise.reject(new Error("Govee quota exceeded")),
       } as never);
-      await expect(router.sendCommand(makeDevice(), "scene", 3)).rejects.toThrow(/quota/i);
+      await expect(router.sendCommand(makeDevice(), "lightScene", "1")).rejects.toThrow(/quota/i);
     });
 
     it("the same fallback with no API key at all rejects instead of confirming silently", async () => {
@@ -428,7 +439,7 @@ describe("CommandRouter", () => {
       const router = new CommandRouter(mockLog, noopTimers, registry);
       router.setLanClient(lan.client);
       // No cloud client: the command cannot be sent by any route.
-      await expect(router.sendCommand(makeDevice(), "scene", 3)).rejects.toThrow(/No Cloud connection/i);
+      await expect(router.sendCommand(makeDevice(), "lightScene", "1")).rejects.toThrow(/No Cloud connection/i);
     });
 
     it("a failed fallback is recorded as a FAILURE in the diagnostics report", async () => {
@@ -444,7 +455,7 @@ describe("CommandRouter", () => {
         controlDevice: () => Promise.reject(new Error("Govee quota exceeded")),
       } as never);
       router.onCommandResult = (_, r) => results.push(r);
-      await expect(router.sendCommand(makeDevice(), "scene", 3)).rejects.toThrow();
+      await expect(router.sendCommand(makeDevice(), "lightScene", "1")).rejects.toThrow();
       expect(results).toHaveLength(1);
       expect(results[0].ok).toBe(false);
       expect(results[0].error).toMatch(/quota/i);
@@ -1079,10 +1090,14 @@ describe("CommandRouter", () => {
       const lan = makeLanStub();
       const router = new CommandRouter(mockLog, noopTimers, registry);
       router.setLanClient(lan.client);
+      const cloud = makeCloudStub();
+      router.setCloudClient(cloud.client);
       await expect(router.sendCommand(makeDevice(), "lightScene", "99")).rejects.toThrow("invalid scene index");
       await expect(router.sendCommand(makeDevice(), "diyScene", "abc")).rejects.toThrow("invalid scene index");
+      await expect((router as any).sendLanCommand(makeDevice(), "diyScene", "1")).rejects.toThrow("has no LAN form");
       await expect(router.sendCommand(makeDevice(), "snapshot", "42")).rejects.toThrow("invalid snapshot index");
       expect(lan.calls).toEqual([]);
+      expect(cloud.calls).toEqual([]);
     });
 
     it("a LAN send whose client is gone by then (adapter stopping) is refused, not silently confirmed (C9)", async () => {
@@ -1160,6 +1175,29 @@ describe("CommandRouter", () => {
       await router.sendCommand(device, "snapshot", "1");
       const ptRealCall = lan.calls.find(c => c.method === "sendPtReal");
       expect(ptRealCall).toBeDefined();
+    });
+
+    it("what has no LAN form goes through the API at once, and the report names that way", async () => {
+      const { client: lanClient, calls: lanCalls } = makeLanStub();
+      const cloud = makeCloudStub();
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      router.setLanClient(lanClient);
+      router.setCloudClient(cloud.client);
+      const results: unknown[] = [];
+      router.onCommandResult = (_device, entry) => results.push(entry);
+      for (const command of ["diyScene", "scene"]) {
+        expect(router.resolveTransport(makeDevice(), command), command).toEqual({
+          kind: "cloud",
+          reason: "no-lan-form",
+        });
+      }
+      await router.sendCommand(makeDevice(), "diyScene", "1");
+      expect(lanCalls).toEqual([]);
+      expect(cloud.calls.map(c => c.instance)).toEqual(["diyScene"]);
+      expect(results).toEqual([{ stateId: "diyScene", value: "1", transport: "Cloud", ok: true }]);
+      router.setCloudClient(null as any);
+      const noCloud = makeDevice({ channels: { lan: true, mqtt: false, cloud: false } });
+      await expect(router.sendCommand(noCloud, "diyScene", "1")).rejects.toThrow("it needs the Cloud");
     });
 
     it("gradientToggle=cloud → Cloud via extended findCapabilityForCommand", async () => {
@@ -1967,7 +2005,7 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
     it("sends what is made of frames through the API, and power, brightness and colour over the LAN", () => {
       const { router, lan } = setup();
       const device = ceiling();
-      for (const command of ["lightScene", "diyScene", "snapshot", "gradientToggle"]) {
+      for (const command of ["lightScene", "snapshot", "gradientToggle"]) {
         expect(router.resolveTransport(device, command), command).toEqual({ kind: "cloud", reason: "frames" });
       }
       for (const command of ["power", "brightness", "colorRgb", "colorTemperature"]) {

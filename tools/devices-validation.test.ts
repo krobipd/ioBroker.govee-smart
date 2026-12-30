@@ -66,6 +66,8 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ partSwitches: ["a", "b", "c"] })).toEqual([]);
     expect(msgs({ partSwitchEncoding: "h60b3" })[0]).toMatch(/partSwitchEncoding/);
     expect(msgs({ partSwitchEncoding: "h60b2" })).toEqual([]);
+    expect(msgs({ gradientEncoding: "h6145" })[0]).toMatch(/gradientEncoding/);
+    expect(msgs({ gradientEncoding: "h6127" })).toEqual([]);
     expect(msgs({ accountBrightnessMin: 0 })[0]).toMatch(/accountBrightnessMin/);
     expect(msgs({ accountBrightnessMin: 101 })[0]).toMatch(/accountBrightnessMin/);
     expect(msgs({ accountBrightnessMin: 6.5 })[0]).toMatch(/accountBrightnessMin/);

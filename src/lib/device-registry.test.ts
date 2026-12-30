@@ -345,6 +345,15 @@ describe("devices.json — ignoredCloudCapabilities and the Bluetooth-only remov
     expect(active.getQuirks("H601C")?.colorTempRange).toEqual({ min: 2700, max: 9000 });
   });
 
+  it("switches the gradient of the first RGBIC generation with its own frame (Govee app 7.7.10, color/Config: H6145 family, types 17 and 18)", () => {
+    const active = new DeviceRegistry({ filePath: file });
+    const old = ["H6102", "H6116", "H6125", "H6126", "H6127", "H6145", "H6146", "H6147", "H6161", "H6171"];
+    expect(old.map(sku => active.getQuirks(sku)?.gradientEncoding)).toEqual(old.map(() => "h6127"));
+    expect(["H612F", "H605C", "H6199", "H6117"].map(sku => active.getQuirks(sku)?.gradientEncoding)).toEqual(
+      Array(4).fill(undefined),
+    );
+  });
+
   it("drops the zone switches of the R1250, the H1250 under another number (homebridge-govee #1431)", () => {
     const active = new DeviceRegistry({ filePath: file });
     expect(active.getQuirks("R1250")?.ignoredCloudCapabilities).toEqual(["mainLightToggle", "backgroundLightToggle"]);

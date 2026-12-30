@@ -147,6 +147,10 @@
           "enum": ["h60b2"],
           "description": "The frame of the part switches — 'h60b2' is the three-headed floor lamp (33 36 <head> <on>, report aa 36, proven on the device, homebridge-govee #1395). Without it frame 30 applies."
         },
+        "gradientEncoding": {
+          "enum": ["h6127"],
+          "description": "The frame of the gradient switch over the LAN — 'h6127' is the first RGBIC generation (33 14 <on>, the Govee app's color/Config: the H6145 family, type 17 with H6116, H6125, H6126, H6127 and H6161, type 18 with H6102). Without it 33 a3 <on> applies."
+        },
         "accountBrightnessMin": {
           "type": "integer",
           "minimum": 1,

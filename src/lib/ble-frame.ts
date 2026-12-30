@@ -1,7 +1,7 @@
 // Govee's BLE frames as the LAN API relays them (ptReal): the encoders for scenes, DIY, music, gradient and
 // segments, the scene-speed byte, and the one rule a received frame has to pass.
 import { clampByte } from "./color";
-import type { PartSwitchEncoding, SceneEncoding, SegmentEncoding } from "./device-catalog";
+import type { GradientEncoding, PartSwitchEncoding, SceneEncoding, SegmentEncoding } from "./device-catalog";
 import type { MusicEffect } from "./music-codes";
 
 /**
@@ -211,26 +211,6 @@ export function buildModePackets(mode: number, settings: number[]): string[] {
   ];
 }
 
-/**
- * Build Base64-encoded BLE packets for DIY scene activation via ptReal.
- * Uses A1 framing for multi-packet data, then sends activation command.
- *
- * @param scenceParam Base64-encoded DIY parameter data (may be empty)
- */
-export function buildDiyPackets(scenceParam: string): string[] {
-  const packets: string[] = [];
-
-  // Multi-packet DIY data (A1 framing: header A1 02 00 00, continuation A1 02)
-  if (scenceParam) {
-    const paramBytes = Array.from(Buffer.from(scenceParam, "base64"));
-    packets.push(...buildAFramedPackets(paramBytes, [0xa1, 0x02, 0x00, 0x00], [0xa1, 0x02], 2));
-  }
-
-  // Activation: 33 05 0A
-  packets.push(Buffer.from(finishPacket([0x33, 0x05, 0x0a])).toString("base64"));
-  return packets;
-}
-
 /** The segment mask of {@link buildColorModePacket}: the 15 segments of its lights, all of them. */
 const ALL_15_SEGMENTS = [0xff, 0x7f] as const;
 
@@ -251,12 +231,15 @@ export function buildColorModePacket(color: { r: number; g: number; b: number },
 }
 
 /**
- * Build a Base64-encoded BLE packet for gradient toggle via ptReal.
+ * Build a Base64-encoded BLE packet for gradient toggle via ptReal: `33 a3 <on>`. Govee's own server switches a H605C
+ * with it (#56), and the lamps' snapshots carry it (#26, #44, #57, #120).
  *
  * @param on Gradient on/off
+ * @param encoding The catalogue's `gradientEncoding` quirk, none for the usual frame
  */
-export function buildGradientPacket(on: boolean): string {
-  return Buffer.from(finishPacket([0x33, 0x14, on ? 0x01 : 0x00])).toString("base64");
+export function buildGradientPacket(on: boolean, encoding?: GradientEncoding): string {
+  const command = encoding === "h6127" ? 0x14 : 0xa3;
+  return Buffer.from(finishPacket([0x33, command, on ? 0x01 : 0x00])).toString("base64");
 }
 
 /**

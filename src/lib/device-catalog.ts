@@ -118,6 +118,14 @@ export interface DeviceQuirks {
    */
   partSwitchEncoding?: PartSwitchEncoding;
   /**
+   * The frame of the gradient switch (`ble-frame.ts`, `buildGradientPacket`). `h6127` is the first RGBIC generation,
+   * which takes `33 14 <on>` — the Govee app's `color/Config` (7.7.10) sends it to the device type of the H6145 family
+   * and, while their protocol number (`pactType`) is below 10, to type 17 (H6116, H6125, H6126, H6127, H6161) and type
+   * 18 (H6102); `OldDreamColorUtil` names the models of both. ha-govee-led-ble does the same for H6102, H6125 and H6127.
+   * A model without the quirk takes `33 a3 <on>`.
+   */
+  gradientEncoding?: GradientEncoding;
+  /**
    * The first hardware generation of the model (`versionHard` 1.x) counts brightness from this value to 254 over the
    * Govee account, in the command and in its status, instead of 1 to 100 (`broker-commands.ts`). Model list and formula
    * are the Govee app's (`BrightnessConfig`, 7.7.10); proven on the device for the H6054: 50 % is reported as 136,
@@ -189,6 +197,12 @@ export const PART_SWITCH_ENCODINGS = ["h60b2"] as const;
 
 /** A part switch encoding name. */
 export type PartSwitchEncoding = (typeof PART_SWITCH_ENCODINGS)[number];
+
+/** The gradient encodings a catalogue entry may name (`ble-frame.ts`). */
+export const GRADIENT_ENCODINGS = ["h6127"] as const;
+
+/** A gradient encoding name. */
+export type GradientEncoding = (typeof GRADIENT_ENCODINGS)[number];
 
 /**
  * The commands that may appear as a key of `transportOverrides` in devices.json.

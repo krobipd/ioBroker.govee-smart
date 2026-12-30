@@ -1392,7 +1392,8 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "brokenPlatformApi": true
+        "brokenPlatformApi": true,
+        "gradientEncoding": "h6127"
       }
     },
     "H6104": {
@@ -1483,7 +1484,10 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "gradientEncoding": "h6127"
+      }
     },
     "H6117": {
       "name": "Smart Light",
@@ -1557,19 +1561,28 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "gradientEncoding": "h6127"
+      }
     },
     "H6126": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "gradientEncoding": "h6127"
+      }
     },
     "H6127": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "gradientEncoding": "h6127"
+      }
     },
     "H6129": {
       "name": "Smart Light",
@@ -1730,7 +1743,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "gradientEncoding": "h6127"
       }
     },
     "H6146": {
@@ -1739,7 +1753,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "gradientEncoding": "h6127"
       }
     },
     "H6147": {
@@ -1748,7 +1763,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "gradientEncoding": "h6127"
       }
     },
     "H6148": {
@@ -1878,7 +1894,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "gradientEncoding": "h6127"
       }
     },
     "H6163": {
@@ -1965,7 +1982,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "gradientEncoding": "h6127"
       }
     },
     "H6172": {

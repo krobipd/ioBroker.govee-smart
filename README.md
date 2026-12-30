@@ -41,7 +41,7 @@ A short guide ships with the adapter: [English](docs/en/README.md) · [Deutsch](
 - **LAN-first for lights** — UDP multicast discovery, sub-50 ms commands, status updates via AWS IoT MQTT
 - **Cloud + MQTT push for sensors and appliances** — readings via the App API, events via the OpenAPI MQTT broker
 - **Per-segment color and brightness** for LED strips with the right capability, including batch commands and a visual segment-detection wizard (with a live, correctable strip map) for cut strips
-- **Scenes, DIY scenes, music mode, gradient toggle** — activated locally via BLE-over-LAN where possible, Cloud fallback otherwise
+- **Scenes, music mode, gradient toggle** — activated locally via BLE-over-LAN where possible, Cloud fallback otherwise; DIY scenes go through the API
 - **Cloud and local snapshots** — Govee-app snapshots and ioBroker-side snapshots side by side
 - **Groups** — bridge Govee groups into ioBroker with capability intersection across members
 - **Diagnostics report per device** — tab Expert → Diagnostics: an anonymised JSON report to attach to a bug report
@@ -120,7 +120,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: a device's IP address is no longer emptied when the adapter starts before it finds the device on the network again
 - Fixed: the adapter keeps to the waiting time when Govee reports too many requests
 - Improved: the adapter settings page loads about 8 MB less and opens faster
-- Fixed: scenes that showed the wrong animation over LAN, such as Halloween and Sweet on the H612F, run like in the Govee app
+- Fixed: some scenes showed the wrong animation over LAN; confirmed on the H612F with Halloween and Sweet
 - Fixed: a music mode chosen over LAN starts the chosen effect, now also with its sensitivity and colour
 - New: with a Govee account a light's music mode, sensitivity and automatic colour follow the light's own report, also after a change in the Govee app
 - Fixed: a mode chosen right after a colour or another mode stays selected instead of jumping back to ---
@@ -182,6 +182,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: a group of the Govee app that Govee lists under a number no longer appears as a light
 - Fixed: a command no longer reaches the wrong light after the router gave a light's address to another one
 - Fixed: state changes that some older lights report over the Govee account are no longer lost
+- Fixed: switching the gradient of a light over LAN; not yet confirmed on a device
 
 ### 3.2.1 (2026-10-15) — stable
 

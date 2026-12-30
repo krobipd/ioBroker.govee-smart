@@ -48,6 +48,7 @@ interface CatalogRules {
   sceneEncodings: Set<unknown>;
   segmentEncodings: Set<unknown>;
   partSwitchEncodings: Set<unknown>;
+  gradientEncodings: Set<unknown>;
   partSwitchesMax: number;
   accountBrightnessMin: { min: number; max: number };
   overrideTargets: Map<string, Set<unknown>>;
@@ -156,6 +157,7 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
     sceneEncodings: new Set(list(schema, [...quirks, "sceneEncoding"], "enum")),
     segmentEncodings: new Set(list(schema, [...quirks, "segmentEncoding"], "enum")),
     partSwitchEncodings: new Set(list(schema, [...quirks, "partSwitchEncoding"], "enum")),
+    gradientEncodings: new Set(list(schema, [...quirks, "gradientEncoding"], "enum")),
     partSwitchesMax: bound(schema, [...quirks, "partSwitches"], "maxItems"),
     accountBrightnessMin: {
       min: bound(schema, [...quirks, "accountBrightnessMin"], "minimum"),
@@ -245,6 +247,12 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
     issues.push({
       sku,
       msg: `'partSwitchEncoding' must be one of ${[...rules.partSwitchEncodings].join("/")} (got ${JSON.stringify(q.partSwitchEncoding)})`,
+    });
+  }
+  if (q.gradientEncoding !== undefined && !rules.gradientEncodings.has(q.gradientEncoding)) {
+    issues.push({
+      sku,
+      msg: `'gradientEncoding' must be one of ${[...rules.gradientEncodings].join("/")} (got ${JSON.stringify(q.gradientEncoding)})`,
     });
   }
   if (q.brightnessUnit !== undefined && !rules.brightnessUnits.has(q.brightnessUnit)) {

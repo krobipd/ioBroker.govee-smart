@@ -2154,20 +2154,15 @@ describe("DeviceManager", () => {
     });
   });
 
-  describe("sendCommand — DIY scene via LAN", () => {
-    it("should route DIY scene via ptReal when library match found", async () => {
+  describe("sendCommand — DIY scene", () => {
+    it("goes through the API, also on a light with a LAN address and a library entry of that name", async () => {
       const lanTracker = createCallTracker();
-      const mockLan = {
-        setPower: lanTracker.track("setPower"),
-        setBrightness: lanTracker.track("setBrightness"),
-        setColor: lanTracker.track("setColor"),
-        setColorTemperature: lanTracker.track("setColorTemperature"),
-        setScene: lanTracker.track("setScene"),
-        setGradient: lanTracker.track("setGradient"),
-        setDiyScene: lanTracker.track("setDiyScene"),
+      dm.setLanClient({
+        sendPtReal: lanTracker.track("sendPtReal"),
         requestStatus: (): void => undefined,
-      };
-      dm.setLanClient(mockLan as any);
+      } as any);
+      const cloudTracker = createCallTracker();
+      dm.setCloudClient({ controlDevice: cloudTracker.track("controlDevice") } as any);
 
       const device = createTestDevice({
         diyScenes: [{ name: "MyDIY", value: { id: 100, paramId: "xyz" } }],
@@ -2176,45 +2171,9 @@ describe("DeviceManager", () => {
       (dm as any).devices.set("H6160_aabbccddeeff0011", device);
 
       await dm.sendCommand(device, "diyScene", "1");
-      expect(lanTracker.calls).toHaveLength(1);
-      expect(lanTracker.calls[0].method).toBe("setDiyScene");
-      expect(lanTracker.calls[0].args[1]).toBe("ABCD");
-    });
-
-    it("should fall back to Cloud for DIY scene not in library", async () => {
-      const lanTracker = createCallTracker();
-      const mockLan = {
-        setPower: lanTracker.track("setPower"),
-        setBrightness: lanTracker.track("setBrightness"),
-        setColor: lanTracker.track("setColor"),
-        setColorTemperature: lanTracker.track("setColorTemperature"),
-        setScene: lanTracker.track("setScene"),
-        setGradient: lanTracker.track("setGradient"),
-        setDiyScene: lanTracker.track("setDiyScene"),
-        requestStatus: (): void => undefined,
-      };
-      dm.setLanClient(mockLan as any);
-
-      const cloudTracker = createCallTracker();
-      const mockCloud = {
-        controlDevice: (...args: unknown[]) => {
-          cloudTracker.calls.push({ method: "controlDevice", args });
-          return Promise.resolve();
-        },
-      };
-      dm.setCloudClient(mockCloud as any);
-
-      const device = createTestDevice({
-        diyScenes: [{ name: "MyDIY", value: { id: 100, paramId: "xyz" } }],
-        diyLibrary: [{ name: "OtherDIY", diyCode: 50, scenceParam: "ABCD" }],
-      });
-      (dm as any).devices.set("H6160_aabbccddeeff0011", device);
-
-      await dm.sendCommand(device, "diyScene", "1");
-      // LAN setDiyScene should NOT be called
-      expect(lanTracker.calls.filter(c => c.method === "setDiyScene")).toHaveLength(0);
-      // Cloud should be called
+      expect(lanTracker.calls).toEqual([]);
       expect(cloudTracker.calls).toHaveLength(1);
+      expect(cloudTracker.calls[0].args.at(-1)).toEqual({ id: 100, paramId: "xyz" });
     });
   });
 

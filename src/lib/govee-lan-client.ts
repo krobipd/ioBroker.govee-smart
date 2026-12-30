@@ -4,7 +4,6 @@ import { errText, type LanDevice, type LanMessage, type LanStatus, type TimerAda
 import { clampByte } from "./color";
 import {
   buildScenePackets,
-  buildDiyPackets,
   buildGradientPacket,
   buildPartSwitchPacket,
   buildMusicModePacket,
@@ -16,7 +15,7 @@ import { FORCE_COLOR_MODE_SETTLE_MS } from "./timing-constants";
 import { logCallFailure } from "./error-category";
 import { LogOnce } from "./log-once";
 import { counterpartNamed } from "./api-limits";
-import type { PartSwitchEncoding, SceneEncoding, SegmentEncoding } from "./device-catalog";
+import type { GradientEncoding, PartSwitchEncoding, SceneEncoding, SegmentEncoding } from "./device-catalog";
 import type { MusicEffect } from "./music-codes";
 import { carriesAddress, chosenAddress, localNets, type LocalNet } from "./network-address";
 import { CallGate } from "./call-gate";
@@ -842,9 +841,10 @@ export class GoveeLanClient {
    *
    * @param ip Device IP address
    * @param on Gradient on/off
+   * @param encoding The catalogue's `gradientEncoding` quirk, none for the usual frame
    */
-  setGradient(ip: string, on: boolean): Promise<void> {
-    return this.sendPtReal(ip, [buildGradientPacket(on)]);
+  setGradient(ip: string, on: boolean, encoding?: GradientEncoding): Promise<void> {
+    return this.sendPtReal(ip, [buildGradientPacket(on, encoding)]);
   }
 
   /**
@@ -857,18 +857,6 @@ export class GoveeLanClient {
    */
   setPartSwitch(ip: string, part: number, on: boolean, encoding?: PartSwitchEncoding): Promise<void> {
     return this.sendPtReal(ip, [buildPartSwitchPacket(part, on, encoding)]);
-  }
-
-  /**
-   * Activate a DIY scene via ptReal BLE-passthrough.
-   * Sends A1 multi-packet data (if provided) + activation command.
-   *
-   * @param ip Device IP address
-   * @param scenceParam Base64-encoded DIY parameter data (may be empty to activate last DIY)
-   */
-  setDiyScene(ip: string, scenceParam: string): Promise<void> {
-    const packets = buildDiyPackets(scenceParam);
-    return this.sendPtReal(ip, packets);
   }
 
   /**

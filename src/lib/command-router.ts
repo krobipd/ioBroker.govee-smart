@@ -33,12 +33,23 @@ export type TransportDecision =
   | { kind: "broker"; reason: "no-lan" | "frames" }
   | {
       kind: "cloud";
-      reason: "override" | "no-lan" | "no-segments-heuristic" | "light-no-lan-fallback" | "frames";
+      reason: "override" | "no-lan" | "no-lan-form" | "no-segments-heuristic" | "light-no-lan-fallback" | "frames";
     }
   | { kind: "skip"; reason: "no-channel" | "override-cloud-missing" | "frames" };
 
+/** The commands with a LAN form, beside the segments. Every other one goes through the API on a light with a LAN address. */
+const LAN_COMMANDS: ReadonlySet<string> = new Set([
+  "power",
+  "brightness",
+  "colorRgb",
+  "colorTemperature",
+  "gradientToggle",
+  "lightScene",
+  "snapshot",
+]);
+
 /** The commands that go over the LAN as raw frames — a light with `brokenLanFrames` ignores them there. */
-const FRAME_COMMANDS: ReadonlySet<string> = new Set(["lightScene", "diyScene", "snapshot", "gradientToggle"]);
+const FRAME_COMMANDS: ReadonlySet<string> = new Set(["lightScene", "snapshot", "gradientToggle"]);
 
 /**
  * Whether a command addresses single segments.
@@ -400,6 +411,12 @@ export class CommandRouter {
       return byFrames;
     }
 
+    if (device.lanIp && this.lanClient && !LAN_COMMANDS.has(command) && !isSegmentCommand(command)) {
+      return device.channels.cloud && this.cloudClient
+        ? { kind: "cloud", reason: "no-lan-form" }
+        : { kind: "skip", reason: "no-channel" };
+    }
+
     if (device.lanIp && this.lanClient) {
       if (this.shouldHeuristicallyUseCloud(device, command)) {
         return device.channels.cloud && this.cloudClient
@@ -485,7 +502,8 @@ export class CommandRouter {
       // init race: the cloud client is built a moment after the tree
       message = `Cloud client not ready yet for ${deviceLabel(device)}/${command}`;
     } else {
-      message = `No channel available for ${deviceLabel(device)}/${command} (no LAN address, no Cloud)`;
+      const missing = device.lanIp ? "it needs the Cloud" : "no LAN address, no Cloud";
+      message = `No channel available for ${deviceLabel(device)}/${command} (${missing})`;
     }
     this.log.debug(`Command refused: ${message}`);
     return message;
@@ -1329,27 +1347,12 @@ export class CommandRouter {
         await this.lanClient.setColorTemperature(device.lanIp, value as number);
         break;
       case "gradientToggle":
-        await this.lanClient.setGradient(device.lanIp, value as boolean);
+        await this.lanClient.setGradient(
+          device.lanIp,
+          value as boolean,
+          this.registry.getQuirks(device.sku)?.gradientEncoding,
+        );
         break;
-      case "diyScene": {
-        // Try ptReal BLE-over-LAN if DIY scene is in library
-        const diyIdx = parseInt(String(value), 10);
-        if (isNaN(diyIdx) || diyIdx < 1 || diyIdx > device.diyScenes.length) {
-          throw new Error(`${deviceLabel(device)}: invalid scene index ${String(value)}`);
-        }
-        const diyScene = device.diyScenes[diyIdx - 1];
-        if (diyScene) {
-          const diyLib = device.diyLibrary.find(d => d.name === diyScene.name);
-          if (diyLib) {
-            this.log.debug(`ptReal DIY: ${diyScene.name} → code=${diyLib.diyCode}`);
-            await this.lanClient.setDiyScene(device.lanIp, diyLib.scenceParam ?? "");
-            return;
-          }
-        }
-        // No library match — fall through to Cloud
-        await this.cloudFallbackForCase(device, command, value);
-        break;
-      }
       case "lightScene": {
         // Try ptReal BLE-over-LAN if scene is in scene library.
         // The no-segments → Cloud heuristic now lives centrally in
@@ -1410,14 +1413,14 @@ export class CommandRouter {
         break;
       }
       default:
-        // LAN doesn't support this command — fall through to Cloud
-        await this.cloudFallbackForCase(device, command, value);
+        // resolveTransport sends only LAN_COMMANDS here; a silent return would confirm what was never sent.
+        throw new Error(`${deviceLabel(device)}/${command} has no LAN form`);
     }
   }
 
   /**
    * Cloud fallback when a LAN case cannot service the command locally (library
-   * miss, no BLE data, unsupported command). Dedup through the shared category
+   * miss, no BLE data). Dedup through the shared category
    * map so log spam is bounded, then RETHROW.
    *
    * The rethrow is the point. This used to be fire-and-forget: `sendCommand`
@@ -1425,9 +1428,8 @@ export class CommandRouter {
    * acked the state, and a cloud call that failed afterwards — quota,
    * rejected key, no network — was invisible. The user saw a confirmed scene
    * and an unchanged strip, and the diagnostics report recorded the command as
-   * `transport: "LAN", ok: true`. Reachable through `control.scene` on every
-   * device (LAN has no case for it), through a scene or DIY scene missing from
-   * the library, and through a snapshot with no BLE packets.
+   * `transport: "LAN", ok: true`. Reachable through a scene missing from the
+   * library and through a snapshot with no BLE packets.
    *
    * @param device Target device
    * @param command Command type

@@ -6,7 +6,6 @@ import {
   buildGradientPacket,
   buildPartSwitchPacket,
   buildMusicModePacket,
-  buildDiyPackets,
   buildSegmentBitmask,
   buildSegmentColorPacket,
   buildSegmentBrightnessPacket,
@@ -162,31 +161,17 @@ describe("scene encoding h6022 — the app's scene switch 12 (#126)", () => {
 });
 
 describe("buildGradientPacket", () => {
-  it("should build gradient ON packet", () => {
-    const buf = Buffer.from(buildGradientPacket(true), "base64");
-    expect(buf).toHaveLength(20);
-    expect(buf[0]).toBe(0x33);
-    expect(buf[1]).toBe(0x14);
-    expect(buf[2]).toBe(0x01);
-    for (let i = 3; i < 19; i++) {
-      expect(buf[i]).toBe(0);
-    }
+  const hex = (on: boolean, encoding?: "h6127"): string =>
+    Buffer.from(buildGradientPacket(on, encoding), "base64").toString("hex");
+
+  it("switches with a3, the frame Govee's own server and the lamps' snapshots use (#26, #44, #56, #57, #120)", () => {
+    expect(hex(true)).toBe(`33a301${"00".repeat(16)}91`);
+    expect(hex(false)).toBe(`33a300${"00".repeat(16)}90`);
   });
 
-  it("should build gradient OFF packet", () => {
-    const buf = Buffer.from(buildGradientPacket(false), "base64");
-    expect(buf[0]).toBe(0x33);
-    expect(buf[1]).toBe(0x14);
-    expect(buf[2]).toBe(0x00);
-  });
-
-  it("should have valid XOR checksum", () => {
-    const buf = Buffer.from(buildGradientPacket(true), "base64");
-    let xor = 0;
-    for (let i = 0; i < 19; i++) {
-      xor ^= buf[i];
-    }
-    expect(buf[19]).toBe(xor);
+  it("the first RGBIC generation has a frame of its own (Govee app 7.7.10, color/Config)", () => {
+    expect(hex(true, "h6127")).toBe(`331401${"00".repeat(16)}26`);
+    expect(hex(false, "h6127")).toBe(`331400${"00".repeat(16)}27`);
   });
 });
 
@@ -223,56 +208,8 @@ describe("buildMusicModePacket", () => {
   });
 });
 
-describe("buildDiyPackets", () => {
-  it("should build activation-only packet when no param data", () => {
-    const packets = buildDiyPackets("");
-    expect(packets).toHaveLength(1);
-    const buf = Buffer.from(packets[0], "base64");
-    expect(buf[0]).toBe(0x33);
-    expect(buf[1]).toBe(0x05);
-    expect(buf[2]).toBe(0x0a);
-  });
-
-  it("should include A1 data packets for scenceParam", () => {
-    const param = Buffer.from([0x01, 0x02, 0x03, 0x04, 0x05]).toString("base64");
-    const packets = buildDiyPackets(param);
-    expect(packets.length).toBeGreaterThan(1);
-    const firstBuf = Buffer.from(packets[0], "base64");
-    expect(firstBuf[0]).toBe(0xa1);
-    const lastBuf = Buffer.from(packets[packets.length - 1], "base64");
-    expect(lastBuf[0]).toBe(0x33);
-    expect(lastBuf[1]).toBe(0x05);
-    expect(lastBuf[2]).toBe(0x0a);
-  });
-
-  it("should produce 20-byte packets with valid checksums", () => {
-    const bigParam = Buffer.alloc(30, 0xcd).toString("base64");
-    const packets = buildDiyPackets(bigParam);
-    for (const p of packets) {
-      const buf = Buffer.from(p, "base64");
-      expect(buf).toHaveLength(20);
-      let xor = 0;
-      for (let i = 0; i < 19; i++) {
-        xor ^= buf[i];
-      }
-      expect(buf[19]).toBe(xor);
-    }
-  });
-
-  it("preserves the A1-02 prefix on the continuation line (M1: no off-by-one)", () => {
-    const bigParam = Buffer.alloc(30, 0xcd).toString("base64"); // >15 bytes → forces a continuation line
-    const packets = buildDiyPackets(bigParam);
-    // packets = [data0, data1(continuation), activation]. The continuation line
-    // must start A1 02 FF — the off-by-one clobbered the mandatory 0x02.
-    const cont = Buffer.from(packets[1], "base64");
-    expect([cont[0], cont[1], cont[2]]).toEqual([0xa1, 0x02, 0xff]);
-  });
-});
-
-// Byte-golden master for the A3/A1 packet framing — pins the exact base64
-// output so a DRY refactor of buildScenePackets/buildDiyPackets is provably
-// byte-identical. The structural tests above check headers/checksums; these
-// lock every byte, including the multi-packet continuation where numLines
+// Byte-golden master for the A3 packet framing — pins the exact base64 output of buildScenePackets. The structural
+// tests above check headers/checksums; these lock every byte, including the multi-packet continuation where numLines
 // increments and lastLineMarker moves (the subtle off-by-one spot).
 describe("A-frame packet framing (byte-golden)", () => {
   const small = Buffer.from([1, 2, 3, 4, 5]).toString("base64"); // 5B → single data chunk
@@ -286,17 +223,6 @@ describe("A-frame packet framing (byte-golden)", () => {
       "owEODxAREhMUFRYXGBkaGxwdHrw=",
       "o/8fICEiIyQlJicAAAAAAAAAAEM=",
       "MwUE9AEAAAAAAAAAAAAAAAAAAMc=",
-    ]);
-  });
-
-  it("buildDiyPackets: empty / single / multi-packet are byte-exact", () => {
-    expect(buildDiyPackets("")).toEqual(["MwUKAAAAAAAAAAAAAAAAAAAAADw="]);
-    expect(buildDiyPackets(small)).toEqual(["oQL/AQECAwQFAAAAAAAAAAAAAFw=", "MwUKAAAAAAAAAAAAAAAAAAAAADw="]);
-    expect(buildDiyPackets(big)).toEqual([
-      "oQIAAwABAgMEBQYHCAkKCwwNDq8=",
-      "oQIBDxAREhMUFRYXGBkaGxwdHrI=",
-      "oQL/HyAhIiMkJSYnAAAAAAAAAEM=",
-      "MwUKAAAAAAAAAAAAAAAAAAAAADw=",
     ]);
   });
 });
