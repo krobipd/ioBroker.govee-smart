@@ -4477,6 +4477,12 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "R6860": {
+      "name": "C9 String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "R6861": {
       "name": "C9 String Lights",
       "type": "light",
