@@ -31,12 +31,16 @@
     {
       "name": "govee2mqtt quirks",
       "url": "https://raw.githubusercontent.com/wez/govee2mqtt/main/src/service/quirks.rs"
+    },
+    {
+      "name": "Govee's Matter certifications (Distributed Compliance Ledger, vendor 4999)",
+      "url": "https://on.dcl.csa-iot.org/dcl/model/models/4999"
     }
   ],
   "excluded": {
     "H1162": "Music Sync Box: Govee's own product page (SKU H1162011) answers „How to connect this music sync box?“ with „Bluetooth connection only.“ — https://us.govee.com/products/govee-music-sync-box (2026-12-16)",
-    "H3001": "Solar string lights: homebridge-govee marks the model as bluetooth-only, citing its issue 1328, where the reporter ticks only Bluetooth and the account entry carries empty Wi-Fi versions — homebridge-plugins/homebridge-govee@10e00fb72820d83f8b49d36f9538f5cb0e12baef lib/utils/constants.js:233",
     "H5010": "Body fat scale: the reporter names Bluetooth as its only connection, and its account entry carries only Bluetooth fields (bleName, bleMac), no Wi-Fi field and no topic — https://github.com/homebridge-plugins/homebridge-govee/issues/1235 (2026-12-16)",
+    "H5020": "Jump rope: Govee's manual pairs it over Bluetooth alone: enable Bluetooth on the phone, then search for H5020 in the app — https://fcc.report/FCC-ID/2AQA6-H5020/4883750.pdf (2026-12-30)",
     "H5181": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5181 (2026-12-16)",
     "H5182": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5182 (2026-12-16)",
     "H5183": "Meat thermometer: its FCC grant covers 2402–2480 MHz with a Bluetooth LE test report and no Wi-Fi report, unlike the Wi-Fi meat thermometer H5198 — https://fccid.io/2AQA6-H5183 (2026-12-16)",

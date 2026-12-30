@@ -183,6 +183,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: a command no longer reaches the wrong light after the router gave a light's address to another one
 - Fixed: state changes that some older lights report over the Govee account are no longer lost
 - Fixed: switching the gradient of a light over LAN; not yet confirmed on a device
+- New: 44 models added as untested, such as the Outdoor String Lights 3 (H3010 to H3013), the galaxy projector H1880 and the ceiling fans with light H1311 and H1312
 
 ### 3.2.1 (2026-10-15) — stable
 

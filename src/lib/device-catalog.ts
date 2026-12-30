@@ -254,6 +254,7 @@ export const DEVICE_TYPES = [
   "socket",
   "kettle",
   "ice_maker",
+  "rice_cooker",
   "aroma_diffuser",
   "button",
   "gateway",

@@ -371,8 +371,17 @@ describe("devices.json — ignoredCloudCapabilities and the Bluetooth-only remov
     expect(active.getQuirks("H1771")?.ignoredCloudCapabilities).toEqual(["dreamViewToggle"]);
   });
 
-  it("no longer lists the Bluetooth-only H3001 — the catalog is for Wi-Fi products", () => {
+  it("lists no Bluetooth-only model that device-sources.json excludes — the catalog is for Wi-Fi products", () => {
     const real = JSON.parse(fs.readFileSync(file, "utf-8")) as { devices: Record<string, unknown> };
-    expect(real.devices.H3001).toBeUndefined();
+    const sources = path.join(path.dirname(file), "device-sources.json");
+    const { excluded } = JSON.parse(fs.readFileSync(sources, "utf-8")) as { excluded: Record<string, string> };
+    expect(Object.keys(excluded)).toContain("H1162");
+    expect(Object.keys(excluded).filter(sku => sku in real.devices)).toEqual([]);
+  });
+
+  it("lists the solar lights together with their gateway, the H3000 (GV-00)", () => {
+    const real = JSON.parse(fs.readFileSync(file, "utf-8")) as { devices: Record<string, { type: string }> };
+    expect(real.devices.H3000?.type).toBe("gateway");
+    expect(["H3001", "H3210", "H3520"].map(sku => real.devices[sku]?.type)).toEqual(Array(3).fill("light"));
   });
 });

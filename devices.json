@@ -25,6 +25,12 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "H1141": {
+      "name": "Linear Pendant Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H1161": {
       "name": "Govee Sync",
       "type": "light",
@@ -91,6 +97,18 @@
       "status": "reported",
       "since": "2.24.0"
     },
+    "H1311": {
+      "name": "Ceiling Fan with Light",
+      "type": "fan",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H1312": {
+      "name": "Ceiling Fan with Light",
+      "type": "fan",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H1370": {
       "name": "Ceiling Fan with Light",
       "type": "fan",
@@ -108,6 +126,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H14B1": {
+      "name": "Smart LED Bulb",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H14C0": {
       "name": "Edison Bulb",
@@ -133,6 +157,12 @@
       "status": "reported",
       "since": "2.17.0"
     },
+    "H16A0": {
+      "name": "Floor Lamp 2 Pro",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H16B0": {
       "name": "Floor Lamp",
       "type": "light",
@@ -154,6 +184,12 @@
         "pushDecoder": "h1741-battery"
       }
     },
+    "H1742": {
+      "name": "Table Lamp",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H1771": {
       "name": "Table Lamp",
       "type": "light",
@@ -168,6 +204,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H1880": {
+      "name": "Galaxy Light Projector",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H1A42": {
       "name": "Strip Light",
@@ -247,6 +289,42 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "H3000": {
+      "name": "Solar Lights Bridge",
+      "type": "gateway",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H3001": {
+      "name": "Solar String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H3010": {
+      "name": "LED Bulb String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H3011": {
+      "name": "LED Bulb String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H3012": {
+      "name": "LED Bulb String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H3013": {
+      "name": "LED Bulb String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H30D0": {
       "name": "Bulb String Lights",
       "type": "light",
@@ -264,6 +342,18 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H3210": {
+      "name": "Solar Spotlight",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H3270": {
+      "name": "TriBeam Spotlights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H3351": {
       "name": "Wall Floodlight",
@@ -301,11 +391,29 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "H3520": {
+      "name": "Solar Pathway Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H3700": {
+      "name": "Classic Wall Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H3751": {
       "name": "Wall Light Pro",
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H3810": {
+      "name": "Outdoor Laser Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H3860": {
       "name": "Projector Light",
@@ -354,6 +462,18 @@
       "type": "sensor",
       "status": "seed",
       "since": "2.39.0"
+    },
+    "H5040": {
+      "name": "Wi-Fi Smart Gateway",
+      "type": "gateway",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H5041": {
+      "name": "Wi-Fi Smart Gateway",
+      "type": "gateway",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H5042": {
       "name": "Smart Gateway",
@@ -709,6 +829,12 @@
       "status": "seed",
       "since": "2.39.0"
     },
+    "H5210": {
+      "name": "Thermo-Hygrometer mini",
+      "type": "thermometer",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H5220": {
       "name": "same broadcast format as the H5101 family",
       "type": "thermometer",
@@ -729,6 +855,12 @@
       "type": "thermometer",
       "status": "seed",
       "since": "2.40.0"
+    },
+    "H5770": {
+      "name": "Temperature Controller",
+      "type": "socket",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H5830": {
       "name": "Water Leak Detector",
@@ -1186,6 +1318,12 @@
         "partSwitches": ["pillarLightToggle", "baseLightToggle"]
       }
     },
+    "H607D": {
+      "name": "Floor Lamp",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H6083": {
       "name": "Smart Light",
       "type": "light",
@@ -1296,6 +1434,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.30.0"
+    },
+    "H609A": {
+      "name": "Wall Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H609D": {
       "name": "Galaxy Light Projector 2 Pro",
@@ -2349,6 +2493,12 @@
       "status": "seed",
       "since": "2.30.0"
     },
+    "H61C4": {
+      "name": "Neon Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H61C5": {
       "name": "Smart Light",
       "type": "light",
@@ -2384,6 +2534,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H61D7": {
+      "name": "Neon Rope Light 2",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H61E0": {
       "name": "Smart Light",
@@ -2426,6 +2582,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H6250": {
+      "name": "2-in-1 String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H6350": {
       "name": "Net Lights",
@@ -2552,6 +2714,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H6812": {
+      "name": "Net Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H6820": {
       "name": "Smart Light",
@@ -2828,6 +2996,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H7034": {
+      "name": "String Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H7037": {
       "name": "Smart Light",
@@ -3149,6 +3323,18 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "H7096": {
+      "name": "Outdoor Pool Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H7097": {
+      "name": "Outdoor Pool Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H70A1": {
       "name": "Smart Light",
@@ -3781,11 +3967,35 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "H7180": {
+      "name": "Smart Rice Cooker Pro",
+      "type": "rice_cooker",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H7184": {
       "name": "Smart Composter",
       "type": "composter",
       "status": "seed",
       "since": "2.39.0"
+    },
+    "H7205": {
+      "name": "Doorbell",
+      "type": "sensor",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H7212": {
+      "name": "Baby Monitor",
+      "type": "sensor",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "H7214": {
+      "name": "Baby Monitor",
+      "type": "sensor",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "H7308": {
       "name": "Copper Wire Light",
@@ -4015,6 +4225,12 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "H80C1": {
+      "name": "Pendant Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H80C4": {
       "name": "Smart Light",
       "type": "light",
@@ -4066,6 +4282,12 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "H8150": {
+      "name": "Clear Ice Cube Maker",
+      "type": "ice_maker",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "H8604": {
       "name": "Smart Light",
       "type": "light",
@@ -4111,6 +4333,18 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "R1311": {
+      "name": "Ceiling Fan with Light",
+      "type": "fan",
+      "status": "seed",
+      "since": "3.3.0"
+    },
+    "R1312": {
+      "name": "Ceiling Fan with Light",
+      "type": "fan",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "R1401": {
       "name": "Smart Light",
       "type": "light",
@@ -4122,6 +4356,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "R14B1": {
+      "name": "Smart LED Bulb",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "R14C0": {
       "name": "Smart Light",
@@ -4165,6 +4405,12 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "R1771": {
+      "name": "Table Lamp",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "R1810": {
       "name": "Star Light Projector",
       "type": "light",
@@ -4182,6 +4428,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "R3352": {
+      "name": "Dual-Head Flood Light",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     },
     "R3A51": {
       "name": "Permanent Lights",
@@ -4237,6 +4489,12 @@
       "status": "seed",
       "since": "2.33.0"
     },
+    "R7015": {
+      "name": "LED Bulb String Lights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
+    },
     "R707A": {
       "name": "Permanent Lights Prism",
       "type": "light",
@@ -4254,6 +4512,12 @@
       "type": "light",
       "status": "seed",
       "since": "2.33.0"
+    },
+    "R8067": {
+      "name": "Outdoor Spotlights",
+      "type": "light",
+      "status": "seed",
+      "since": "3.3.0"
     }
   }
 }
