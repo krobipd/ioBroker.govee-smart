@@ -1470,6 +1470,61 @@ describe("StateManager", () => {
     });
   });
 
+  describe("the effects of a light (catalog quirk effects)", () => {
+    const withEffects = new DeviceRegistry({
+      data: {
+        devices: {
+          H612F: { name: "Strip", type: "light", status: "seed", quirks: { effects: "h1a42", effectLeds: 12 } },
+        },
+      } as never,
+    });
+    const strip = (extra: Partial<GoveeDevice> = {}): GoveeDevice =>
+      createTestDevice({ sku: "H612F", deviceId: "AABBCCDDEEFF612F", lanIp: undefined, ...extra });
+    const effectObjects = (objects: Map<string, unknown>, prefix: string): string[] =>
+      [...objects.keys()].filter(key => key.startsWith(`${prefix}.effects`)).sort();
+
+    it("come with an address in the network or with a Govee account, in their own channel", async () => {
+      for (const [device, account, there] of [
+        [strip(), false, false],
+        [strip(), true, true],
+        [strip({ lanIp: "192.168.1.61" }), false, true],
+      ] as const) {
+        const { adapter, objects } = createMockAdapter();
+        const sm = new StateManager(adapter as never, withEffects);
+        await sm.createEffectStates(device, account);
+        const prefix = `${sm.devicePrefix(device)}.effects`;
+        expect(effectObjects(objects, sm.devicePrefix(device))).toEqual(
+          there
+            ? [
+                prefix,
+                ...["command", "effect", "effect_background", "effect_colors", "effect_speed"].map(
+                  key => `${prefix}.${key}`,
+                ),
+              ]
+            : [],
+        );
+      }
+    });
+
+    it("a model without effects gets none", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, registry);
+      await sm.createEffectStates(strip({ lanIp: "192.168.1.61" }), true);
+      expect([...objects.keys()]).toEqual([]);
+    });
+
+    it("stay when the light is not found at a later start and through the next Cloud build", async () => {
+      const { adapter, objects } = createMockAdapter();
+      const sm = new StateManager(adapter as never, withEffects);
+      await sm.createEffectStates(strip({ lanIp: "192.168.1.61" }), false);
+      const before = effectObjects(objects, sm.devicePrefix(strip()));
+      await sm.createEffectStates(strip(), false);
+      await createAllStatesForTest(sm, strip(), []);
+      expect(effectObjects(objects, sm.devicePrefix(strip()))).toEqual(before);
+      expect(before).toHaveLength(6);
+    });
+  });
+
   describe("migration of the LAN colour-temperature limits (2.40.0, M7)", () => {
     it("an existing 2000/9000 object takes the declared 2200/6500 on the next LAN build", async () => {
       const { adapter, objects } = createMockAdapter();

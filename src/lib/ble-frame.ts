@@ -211,6 +211,30 @@ export function buildModePackets(mode: number, settings: number[]): string[] {
   ];
 }
 
+/** The data bytes the first A3 frame holds; an effect needs a second frame, the light ignores a single one. */
+const FIRST_FRAME_DATA_BYTES = 14;
+
+/**
+ * Build Base64-encoded BLE packets that hand over an own effect and start it via ptReal: its bytes in A3 frames
+ * (`a3 00 01 <frames> <command> …`), then `33 05 0a <id>`.
+ *
+ * @param command The command byte of the effect's kind
+ * @param data The effect's bytes
+ * @param startId The id the effect is started with
+ */
+export function buildEffectPackets(command: number, data: readonly number[], startId: number): string[] {
+  const missing = Math.max(0, FIRST_FRAME_DATA_BYTES + 1 - data.length);
+  return [
+    ...buildAFramedPackets(
+      [...data, ...new Array<number>(missing).fill(0)],
+      [0xa3, 0x00, 0x01, 0x00, command],
+      [0xa3],
+      1,
+    ),
+    Buffer.from(finishPacket([0x33, 0x05, 0x0a, startId & 0xff, (startId >> 8) & 0xff])).toString("base64"),
+  ];
+}
+
 /** The segment mask of {@link buildColorModePacket}: the 15 segments of its lights, all of them. */
 const ALL_15_SEGMENTS = [0xff, 0x7f] as const;
 

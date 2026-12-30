@@ -1,5 +1,5 @@
 {
-  "_comment": "Govee device support catalog. See Wiki for the rendered list. Schema: devices.schema.json. Status: verified (multiple confirmed reports), reported (1 user with diagnostics), seed (imported from external source, untested). Quirks: only fields actually wired in code (colorTempRange, segmentCount, statusCmdVersion, brightnessUnit, ignoredCloudCapabilities, pushDecoder, sceneEncoding, segmentEncoding, partSwitches, partSwitchEncoding, accountBrightnessMin, accountOldColor, accountColorFrame, brokenLanFrames, projector, brokenPlatformApi, brokenBrokerCommands, transportOverrides).",
+  "_comment": "Govee device support catalog. See Wiki for the rendered list. Schema: devices.schema.json. Status: verified (multiple confirmed reports), reported (1 user with diagnostics), seed (imported from external source, untested). Quirks: only fields actually wired in code (colorTempRange, segmentCount, statusCmdVersion, brightnessUnit, ignoredCloudCapabilities, pushDecoder, sceneEncoding, segmentEncoding, partSwitches, partSwitchEncoding, accountBrightnessMin, accountOldColor, accountColorFrame, brokenLanFrames, projector, effects, effectLeds, brokenPlatformApi, brokenBrokerCommands, transportOverrides).",
   "devices": {
     "B5178": {
       "name": "Thermo-Hygrometer",
@@ -11,25 +11,37 @@
       "name": "4 pcs Rock Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "b7080"
+      }
     },
     "B7081": {
       "name": "8 pcs Rock Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "b7080"
+      }
     },
     "B7082": {
       "name": "6 pcs Rock Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "b7080"
+      }
     },
     "H1141": {
       "name": "Linear Pendant Light",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1141"
+      }
     },
     "H1161": {
       "name": "Govee Sync",
@@ -59,7 +71,10 @@
       "name": "Ceiling Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1232"
+      }
     },
     "H1250": {
       "name": "18-Inch Ceiling Light Pro",
@@ -67,7 +82,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "ignoredCloudCapabilities": ["mainLightToggle", "backgroundLightToggle"]
+        "ignoredCloudCapabilities": ["mainLightToggle", "backgroundLightToggle"],
+        "effects": "h1250"
       }
     },
     "H1252": {
@@ -76,86 +92,126 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "partSwitches": ["mainLightToggle", "backgroundLightToggle"]
+        "partSwitches": ["mainLightToggle", "backgroundLightToggle"],
+        "effects": "h1252"
       }
     },
     "H1270": {
       "name": "Ceiling Light Ultra",
       "type": "light",
       "status": "seed",
-      "since": "2.22.0"
+      "since": "2.22.0",
+      "quirks": {
+        "effects": "h1270"
+      }
     },
     "H12D0": {
       "name": "Govee Ceiling Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h12d0"
+      }
     },
     "H1310": {
       "name": "Smart Ceiling Fan",
       "type": "fan",
       "status": "reported",
-      "since": "2.24.0"
+      "since": "2.24.0",
+      "quirks": {
+        "effects": "h1310"
+      }
     },
     "H1311": {
       "name": "Ceiling Fan with Light",
       "type": "fan",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1310"
+      }
     },
     "H1312": {
       "name": "Ceiling Fan with Light",
       "type": "fan",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1310"
+      }
     },
     "H1370": {
       "name": "Ceiling Fan with Light",
       "type": "fan",
       "status": "seed",
-      "since": "2.22.0"
+      "since": "2.22.0",
+      "quirks": {
+        "effects": "h1370"
+      }
     },
     "H1401": {
       "name": "Smart Bulb A21",
       "type": "light",
       "status": "seed",
-      "since": "2.18.1"
+      "since": "2.18.1",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H14A1": {
       "name": "Smart LED Bulb",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H14B1": {
       "name": "Smart LED Bulb",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H14C0": {
       "name": "Edison Bulb",
       "type": "light",
       "status": "seed",
-      "since": "2.22.0"
+      "since": "2.22.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H14C1": {
       "name": "G25 Edison Bulb",
       "type": "light",
       "status": "seed",
-      "since": "2.22.0"
+      "since": "2.22.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H14C2": {
       "name": "Edison Bulb",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H1630": {
       "name": "Lantern Floor Lamp",
       "type": "light",
       "status": "reported",
-      "since": "2.17.0"
+      "since": "2.17.0",
+      "quirks": {
+        "effects": "h1630"
+      }
     },
     "H16A0": {
       "name": "Floor Lamp 2 Pro",
@@ -167,13 +223,20 @@
       "name": "Floor Lamp",
       "type": "light",
       "status": "seed",
-      "since": "2.18.1"
+      "since": "2.18.1",
+      "quirks": {
+        "effects": "h16b0"
+      }
     },
     "H16C0": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h16c0",
+        "effectLeds": 28
+      }
     },
     "H1741": {
       "name": "Table Lamp",
@@ -181,7 +244,8 @@
       "status": "reported",
       "since": "2.18.1",
       "quirks": {
-        "pushDecoder": "h1741-battery"
+        "pushDecoder": "h1741-battery",
+        "effects": "h1741"
       }
     },
     "H1742": {
@@ -196,98 +260,156 @@
       "status": "reported",
       "since": "2.33.0",
       "quirks": {
-        "ignoredCloudCapabilities": ["dreamViewToggle"]
+        "ignoredCloudCapabilities": ["dreamViewToggle"],
+        "effects": "h1771"
       }
     },
     "H1811": {
       "name": "Projector Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1811"
+      }
     },
     "H1880": {
       "name": "Galaxy Light Projector",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1880"
+      }
     },
     "H1A42": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 12
+      }
     },
     "H1A43": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H1A44": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H1A45": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 80
+      }
     },
     "H1AA2": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2",
+        "effectLeds": 32
+      }
     },
     "H1AA5": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2",
+        "effectLeds": 80
+      }
     },
     "H1AB1": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2",
+        "effectLeds": 30
+      }
     },
     "H1AB2": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2",
+        "effectLeds": 50
+      }
     },
     "H1AB3": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2",
+        "effectLeds": 100
+      }
     },
     "H1B6A": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 14
+      }
     },
     "H2800": {
       "name": "Monitor Light Bar",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h2800"
+      }
     },
     "H2A40": {
       "name": "TV Backlight 3",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 72
+      }
     },
     "H2A41": {
       "name": "TV Backlight 3",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 100
+      }
     },
     "H3000": {
       "name": "Solar Lights Bridge",
@@ -305,43 +427,64 @@
       "name": "LED Bulb String Lights",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H3011": {
       "name": "LED Bulb String Lights",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H3012": {
       "name": "LED Bulb String Lights",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H3013": {
       "name": "LED Bulb String Lights",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H30D0": {
       "name": "Bulb String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H30D1": {
       "name": "Bulb String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H3200": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3200"
+      }
     },
     "H3210": {
       "name": "Solar Spotlight",
@@ -353,43 +496,64 @@
       "name": "TriBeam Spotlights",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h3270"
+      }
     },
     "H3351": {
       "name": "Wall Floodlight",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H3401": {
       "name": "Outdoor Deck Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3401"
+      }
     },
     "H3500": {
       "name": "RGBIC Path Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3501"
+      }
     },
     "H3501": {
       "name": "RGBIC Path Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3501"
+      }
     },
     "H3510": {
       "name": "Cylinder Pathway Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h351011"
+      }
     },
     "H3511": {
       "name": "Cylinder Pathway Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h351011"
+      }
     },
     "H3520": {
       "name": "Solar Pathway Light",
@@ -401,13 +565,19 @@
       "name": "Classic Wall Light",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h3700"
+      }
     },
     "H3751": {
       "name": "Wall Light Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3751"
+      }
     },
     "H3810": {
       "name": "Outdoor Laser Light",
@@ -419,25 +589,37 @@
       "name": "Projector Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3860"
+      }
     },
     "H3A51": {
       "name": "Permanent Lights 2 Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3a5x"
+      }
     },
     "H3A52": {
       "name": "Permanent Lights 2 Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3a5x"
+      }
     },
     "H3A53": {
       "name": "Permanent Lights 2 Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3a5x"
+      }
     },
     "H5001": {
       "name": "Smart Plug",
@@ -892,14 +1074,18 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "brokenPlatformApi": true
+        "brokenPlatformApi": true,
+        "effects": "h1401"
       }
     },
     "H6004": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H6005": {
       "name": "Smart Light",
@@ -907,14 +1093,18 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h1401"
       }
     },
     "H6006": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H6007": {
       "name": "Smart Light",
@@ -926,67 +1116,100 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H6009": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H600A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H600B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H600C": {
       "name": "Smart Bulb",
       "type": "light",
       "status": "reported",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H600D": {
       "name": "GU10 Smart Bulb",
       "type": "light",
       "status": "reported",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H6010": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H6011": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H6013": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H601A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H601B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H601C": {
       "name": "Smart Light",
@@ -994,32 +1217,48 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "colorTempRange": { "min": 2700, "max": 9000 }
+        "colorTempRange": {
+          "min": 2700,
+          "max": 9000
+        },
+        "effects": "h1401"
       }
     },
     "H601D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H601E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h601e"
+      }
     },
     "H601F": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h601e"
+      }
     },
     "H6020": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6020"
+      }
     },
     "H6022": {
       "name": "Table Lamp",
@@ -1032,92 +1271,135 @@
           "max": 6500
         },
         "ignoredCloudCapabilities": ["segmentedColorRgb"],
-        "sceneEncoding": "h6022"
+        "sceneEncoding": "h6022",
+        "effects": "h6022"
       }
     },
     "H6038": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6038"
+      }
     },
     "H6039": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039"
+      }
     },
     "H6042": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6042"
+      }
     },
     "H6043": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6042"
+      }
     },
     "H6046": {
       "name": "TV Backlight",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h6046"
+      }
     },
     "H6047": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6047"
+      }
     },
     "H6048": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6048"
+      }
     },
     "H6049": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6046"
+      }
     },
     "H604A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604a"
+      }
     },
     "H604B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604b"
+      }
     },
     "H604C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604a"
+      }
     },
     "H604D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604b"
+      }
     },
     "H6050": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6050"
+      }
     },
     "H6051": {
       "name": "Smart Desk Lamp",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h6050"
+      }
     },
     "H6052": {
       "name": "Smart Light",
@@ -1125,7 +1407,8 @@
       "status": "seed",
       "since": "2.30.0",
       "quirks": {
-        "ignoredCloudCapabilities": ["segmentedColorRgb", "segmentedBrightness"]
+        "ignoredCloudCapabilities": ["segmentedColorRgb", "segmentedBrightness"],
+        "effects": "h6052"
       }
     },
     "H6053": {
@@ -1135,7 +1418,8 @@
       "since": "2.0.0",
       "quirks": {
         "brokenPlatformApi": true,
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h6046"
       }
     },
     "H6054": {
@@ -1144,62 +1428,91 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h6046"
       }
     },
     "H6055": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6050"
+      }
     },
     "H6056": {
       "name": "Light Strip",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h6046"
+      }
     },
     "H6057": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6022"
+      }
     },
     "H6058": {
       "name": "StarPal Pro Portable Table Lamp",
       "type": "light",
       "status": "reported",
-      "since": "2.16.0"
+      "since": "2.16.0",
+      "quirks": {
+        "effects": "h6050"
+      }
     },
     "H6059": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6059"
+      }
     },
     "H605A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604a"
+      }
     },
     "H605B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H605C": {
       "name": "Envisual TV Backlight T2",
       "type": "light",
       "status": "reported",
-      "since": "2.16.0"
+      "since": "2.16.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 100
+      }
     },
     "H605D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6061": {
       "name": "Glide Hexa Light Panel",
@@ -1207,14 +1520,19 @@
       "status": "seed",
       "since": "2.30.0",
       "quirks": {
-        "segmentEncoding": "panel"
+        "segmentEncoding": "panel",
+        "effects": "h605b"
       }
     },
     "H6062": {
       "name": "Glide Light Bar",
       "type": "light",
       "status": "reported",
-      "since": "2.24.0"
+      "since": "2.24.0",
+      "quirks": {
+        "effects": "h6062",
+        "effectLeds": 57
+      }
     },
     "H6063": {
       "name": "Smart Light",
@@ -1222,7 +1540,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "segmentEncoding": "panel"
+        "segmentEncoding": "panel",
+        "effects": "h6063"
       }
     },
     "H6065": {
@@ -1231,7 +1550,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "segmentEncoding": "panel"
+        "segmentEncoding": "panel",
+        "effects": "h605b"
       }
     },
     "H6066": {
@@ -1240,7 +1560,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "segmentEncoding": "panel"
+        "segmentEncoding": "panel",
+        "effects": "h605b"
       }
     },
     "H6067": {
@@ -1249,14 +1570,18 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "segmentEncoding": "panel"
+        "segmentEncoding": "panel",
+        "effects": "h605b"
       }
     },
     "H6069": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6069"
+      }
     },
     "H606A": {
       "name": "Glide Hexa Ultra",
@@ -1264,7 +1589,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "segmentEncoding": "panel"
+        "segmentEncoding": "panel",
+        "effects": "h606a"
       }
     },
     "H6071": {
@@ -1277,13 +1603,20 @@
       "name": "Lyra Floor Lamp",
       "type": "light",
       "status": "reported",
-      "since": "2.16.0"
+      "since": "2.16.0",
+      "quirks": {
+        "effects": "h16c0",
+        "effectLeds": 66
+      }
     },
     "H6073": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6073"
+      }
     },
     "H6075": {
       "name": "Smart Light",
@@ -1295,19 +1628,29 @@
       "name": "RGBICW Smart Corner Floor Lamp",
       "type": "light",
       "status": "reported",
-      "since": "2.16.0"
+      "since": "2.16.0",
+      "quirks": {
+        "effects": "h16c0",
+        "effectLeds": 14
+      }
     },
     "H6078": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6078"
+      }
     },
     "H6079": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6079"
+      }
     },
     "H607C": {
       "name": "Floor Lamp 2",
@@ -1315,7 +1658,9 @@
       "status": "reported",
       "since": "2.13.1",
       "quirks": {
-        "partSwitches": ["pillarLightToggle", "baseLightToggle"]
+        "partSwitches": ["pillarLightToggle", "baseLightToggle"],
+        "effects": "h6079",
+        "effectLeds": 144
       }
     },
     "H607D": {
@@ -1336,56 +1681,85 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h6085"
       }
     },
     "H6086": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6085"
+      }
     },
     "H6087": {
       "name": "Wall Sconce",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h6087"
+      }
     },
     "H6088": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6088"
+      }
     },
     "H6089": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6085"
+      }
     },
     "H608A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 25
+      }
     },
     "H608B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 15
+      }
     },
     "H608C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 10
+      }
     },
     "H608D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 50
+      }
     },
     "H6091": {
       "name": "Smart Light",
@@ -1397,43 +1771,67 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6092"
+      }
     },
     "H6093": {
       "name": "Star Light Projector",
       "type": "light",
       "status": "reported",
-      "since": "2.16.0"
+      "since": "2.16.0",
+      "quirks": {
+        "effects": "h6093"
+      }
     },
     "H6094": {
       "name": "Star Light Projector",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6094"
+      }
     },
     "H6095": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6095"
+      }
     },
     "H6097": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 24
+      }
     },
     "H6098": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 50
+      }
     },
     "H6099": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 50
+      }
     },
     "H609A": {
       "name": "Wall Light",
@@ -1445,13 +1843,19 @@
       "name": "Galaxy Light Projector 2 Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.22.0"
+      "since": "2.22.0",
+      "quirks": {
+        "effects": "h609d"
+      }
     },
     "H60A0": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H60A1": {
       "name": "Ceiling Light",
@@ -1462,14 +1866,18 @@
         "colorTempRange": {
           "min": 2200,
           "max": 6500
-        }
+        },
+        "effects": "h60a0"
       }
     },
     "H60A4": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a4"
+      }
     },
     "H60A6": {
       "name": "Ceiling Light",
@@ -1479,7 +1887,8 @@
       "quirks": {
         "partSwitches": ["mainLightToggle", "backgroundLightToggle"],
         "segmentCount": 13,
-        "brokenLanFrames": true
+        "brokenLanFrames": true,
+        "effects": "h60a6"
       }
     },
     "H60B0": {
@@ -1489,14 +1898,18 @@
       "since": "2.33.0",
       "quirks": {
         "segmentCount": 8,
-        "segmentEncoding": "h60b0"
+        "segmentEncoding": "h60b0",
+        "effects": "h60b0"
       }
     },
     "H60B1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60b1"
+      }
     },
     "H60B2": {
       "name": "Tree Floor Lamp",
@@ -1505,7 +1918,8 @@
       "since": "2.33.0",
       "quirks": {
         "partSwitches": ["light1Toggle", "light2Toggle", "light3Toggle"],
-        "partSwitchEncoding": "h60b2"
+        "partSwitchEncoding": "h60b2",
+        "effects": "h60b2"
       }
     },
     "H60B3": {
@@ -1515,20 +1929,27 @@
       "since": "2.33.0",
       "quirks": {
         "segmentCount": 8,
-        "segmentEncoding": "h60b0"
+        "segmentEncoding": "h60b0",
+        "effects": "h60b3"
       }
     },
     "H60C1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60c1"
+      }
     },
     "H6101": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6102": {
       "name": "LED Strip",
@@ -1537,7 +1958,8 @@
       "since": "2.0.0",
       "quirks": {
         "brokenPlatformApi": true,
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h6102"
       }
     },
     "H6104": {
@@ -1547,7 +1969,8 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h6102"
       }
     },
     "H6105": {
@@ -1556,14 +1979,18 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6107": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6109": {
       "name": "Smart Light",
@@ -1572,20 +1999,27 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H610A": {
       "name": "Light Strip",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h610a"
+      }
     },
     "H610B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h610b"
+      }
     },
     "H610E": {
       "name": "Smart Light",
@@ -1606,7 +2040,8 @@
       "since": "2.30.0",
       "quirks": {
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6113": {
@@ -1615,14 +2050,18 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6114": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6116": {
       "name": "Smart Light",
@@ -1630,7 +2069,9 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6117": {
@@ -1639,7 +2080,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 6
+        "accountBrightnessMin": 6,
+        "effects": "h6102"
       }
     },
     "H6118": {
@@ -1648,7 +2090,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6119": {
@@ -1657,7 +2100,9 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "brokenPlatformApi": true
+        "brokenPlatformApi": true,
+        "effects": "h1a42",
+        "effectLeds": 12
       }
     },
     "H611A": {
@@ -1669,14 +2114,19 @@
         "accountBrightnessMin": 20,
         "transportOverrides": {
           "music": "cloud"
-        }
+        },
+        "effects": "h1a42",
+        "effectLeds": 60
       }
     },
     "H611B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H611C": {
       "name": "Smart Light",
@@ -1688,7 +2138,10 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H6121": {
       "name": "Smart Light",
@@ -1698,7 +2151,8 @@
       "quirks": {
         "statusCmdVersion": 1,
         "accountBrightnessMin": 20,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6125": {
@@ -1707,7 +2161,9 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6126": {
@@ -1716,7 +2172,9 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6127": {
@@ -1725,50 +2183,79 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6129": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H612A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H612B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H612C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H612D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "H612E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 80
+      }
     },
     "H612F": {
       "name": "RGBIC LED Strip",
       "type": "light",
       "status": "verified",
-      "since": "1.0.0"
+      "since": "1.0.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 12
+      }
     },
     "H6135": {
       "name": "Smart Light",
@@ -1786,55 +2273,82 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6139": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H613A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H613B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H613C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H613D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H613E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H613F": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H613G": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6141": {
       "name": "LED Strip",
@@ -1844,7 +2358,8 @@
       "quirks": {
         "brokenPlatformApi": true,
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6142": {
@@ -1854,7 +2369,8 @@
       "since": "2.30.0",
       "quirks": {
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6143": {
@@ -1866,7 +2382,9 @@
         "accountBrightnessMin": 20,
         "transportOverrides": {
           "music": "cloud"
-        }
+        },
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6144": {
@@ -1878,7 +2396,9 @@
         "accountBrightnessMin": 20,
         "transportOverrides": {
           "music": "cloud"
-        }
+        },
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6145": {
@@ -1888,7 +2408,9 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6146": {
@@ -1898,7 +2420,9 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 50
       }
     },
     "H6147": {
@@ -1908,7 +2432,9 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 60
       }
     },
     "H6148": {
@@ -1918,7 +2444,8 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6149": {
@@ -1934,7 +2461,8 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H614B": {
@@ -1944,14 +2472,18 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H614C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H614D": {
       "name": "Smart Light",
@@ -1966,14 +2498,18 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6154": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6159": {
       "name": "LED Strip",
@@ -1983,38 +2519,54 @@
       "quirks": {
         "brokenPlatformApi": true,
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H615A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H615B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H615C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H615D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H615E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H615F": {
       "name": "Smart Light",
@@ -2029,7 +2581,8 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6161": {
@@ -2039,7 +2592,8 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h6102"
       }
     },
     "H6163": {
@@ -2048,7 +2602,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 6
+        "accountBrightnessMin": 6,
+        "effects": "h6102"
       }
     },
     "H6165": {
@@ -2057,32 +2612,48 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6166": {
       "name": "Rock Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6167": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 12
+      }
     },
     "H6168": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 38
+      }
     },
     "H6169": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 46
+      }
     },
     "H616B": {
       "name": "RGB Strip Lights",
@@ -2090,26 +2661,39 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H616C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H616D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H616E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H6170": {
       "name": "Smart Light",
@@ -2117,7 +2701,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6171": {
@@ -2127,32 +2712,50 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "gradientEncoding": "h6127"
+        "gradientEncoding": "h6127",
+        "effects": "h1a42",
+        "effectLeds": 60
       }
     },
     "H6172": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H6173": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H6175": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H6176": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "H6178": {
       "name": "Smart Light",
@@ -2160,7 +2763,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6179": {
@@ -2169,14 +2773,19 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H617A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 15
+      }
     },
     "H617C": {
       "name": "LED Strip",
@@ -2184,7 +2793,9 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "brokenPlatformApi": true
+        "brokenPlatformApi": true,
+        "effects": "h1a42",
+        "effectLeds": 30
       }
     },
     "H617E": {
@@ -2193,7 +2804,9 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "brokenPlatformApi": true
+        "brokenPlatformApi": true,
+        "effects": "h1a42",
+        "effectLeds": 30
       }
     },
     "H617F": {
@@ -2202,20 +2815,29 @@
       "status": "seed",
       "since": "2.0.0",
       "quirks": {
-        "brokenPlatformApi": true
+        "brokenPlatformApi": true,
+        "effects": "h1a42",
+        "effectLeds": 45
       }
     },
     "H617G": {
       "name": "RGBIC LED Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "H6181": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H6182": {
       "name": "Smart Light",
@@ -2223,7 +2845,8 @@
       "status": "seed",
       "since": "2.30.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6184": {
@@ -2232,7 +2855,9 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h1a42",
+        "effectLeds": 21
       }
     },
     "H6185": {
@@ -2241,7 +2866,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h1a42"
       }
     },
     "H6188": {
@@ -2251,38 +2877,59 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H618A": {
       "name": "RGBIC Strip Lights",
       "type": "light",
       "status": "verified",
-      "since": "1.0.0"
+      "since": "1.0.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 15
+      }
     },
     "H618C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H618E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H618F": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 45
+      }
     },
     "H618G": {
       "name": "RGBIC LED Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "H6192": {
       "name": "Motorcycle LED Lights",
@@ -2290,7 +2937,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6194": {
@@ -2299,7 +2947,8 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h605b"
       }
     },
     "H6195": {
@@ -2309,7 +2958,8 @@
       "since": "2.33.0",
       "quirks": {
         "accountBrightnessMin": 6,
-        "accountOldColor": true
+        "accountOldColor": true,
+        "effects": "h605b"
       }
     },
     "H6196": {
@@ -2318,14 +2968,18 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "accountBrightnessMin": 6
+        "accountBrightnessMin": 6,
+        "effects": "h605b"
       }
     },
     "H6198": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H6199": {
       "name": "DreamView T1 TV Backlight",
@@ -2334,74 +2988,119 @@
       "since": "2.16.0",
       "quirks": {
         "accountBrightnessMin": 20,
-        "accountColorFrame": true
+        "accountColorFrame": true,
+        "effects": "h1a42"
       }
     },
     "H619A": {
       "name": "RGBIC LED Strip",
       "type": "light",
       "status": "seed",
-      "since": "2.16.0"
+      "since": "2.16.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H619B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H619C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H619D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H619E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H619Z": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 12
+      }
     },
     "H61A0": {
       "name": "Light Strip",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 42
+      }
     },
     "H61A1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 28
+      }
     },
     "H61A2": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 70
+      }
     },
     "H61A3": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 56
+      }
     },
     "H61A5": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 140
+      }
     },
     "H61A8": {
       "name": "Outdoor Neon LED Strip 10m",
@@ -2412,86 +3111,139 @@
         "transportOverrides": {
           "snapshot": "cloud"
         },
-        "accountBrightnessMin": 20
+        "accountBrightnessMin": 20,
+        "effects": "h1a42",
+        "effectLeds": 140
       }
     },
     "H61A9": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 180
+      }
     },
     "H61B1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 50
+      }
     },
     "H61B2": {
       "name": "TV Backlight",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H61B3": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 30
+      }
     },
     "H61B5": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 50
+      }
     },
     "H61B6": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 100
+      }
     },
     "H61B8": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H61B9": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "H61BA": {
       "name": "Glide Wall Light",
       "type": "light",
       "status": "verified",
-      "since": "1.0.0"
+      "since": "1.0.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H61BC": {
       "name": "Glide Hexa Light Panels",
       "type": "light",
       "status": "verified",
-      "since": "1.0.0"
+      "since": "1.0.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H61BE": {
       "name": "Glide Wall Light Wide",
       "type": "light",
       "status": "verified",
-      "since": "1.0.0"
+      "since": "1.0.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H61C2": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 28
+      }
     },
     "H61C3": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 42
+      }
     },
     "H61C4": {
       "name": "Neon Light",
@@ -2503,37 +3255,56 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 70
+      }
     },
     "H61D2": {
       "name": "Neon Rope Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h61d2"
+      }
     },
     "H61D3": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h61d2"
+      }
     },
     "H61D4": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.39.0"
+      "since": "2.39.0",
+      "quirks": {
+        "effects": "h61d2"
+      }
     },
     "H61D5": {
       "name": "LED Strip",
       "type": "light",
       "status": "verified",
-      "since": "2.1.2"
+      "since": "2.1.2",
+      "quirks": {
+        "effects": "h61d2"
+      }
     },
     "H61D6": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h61d2"
+      }
     },
     "H61D7": {
       "name": "Neon Rope Light 2",
@@ -2545,43 +3316,71 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H61E1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 50
+      }
     },
     "H61E5": {
       "name": "COB Light Strip",
       "type": "light",
       "status": "reported",
-      "since": "2.24.0"
+      "since": "2.24.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 36
+      }
     },
     "H61E6": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "H61F2": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H61F5": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 50
+      }
     },
     "H61F6": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 100
+      }
     },
     "H6250": {
       "name": "2-in-1 String Lights",
@@ -2593,49 +3392,74 @@
       "name": "Net Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6350"
+      }
     },
     "H6351": {
       "name": "Net Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6350"
+      }
     },
     "H6601": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604a"
+      }
     },
     "H6602": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H6603": {
       "name": "AI Sync Box Kit",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604a"
+      }
     },
     "H6604": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H6608": {
       "name": "Gaming Light Kit G1",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h604a"
+      }
     },
     "H6609": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6609",
+        "effectLeds": 36
+      }
     },
     "H6611": {
       "name": "Smart Light",
@@ -2647,73 +3471,116 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6630"
+      }
     },
     "H6631": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6630"
+      }
     },
     "H6640": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 42
+      }
     },
     "H6641": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 70
+      }
     },
     "H6671": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 44
+      }
     },
     "H6672": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 56
+      }
     },
     "H6690": {
       "name": "TV Backlight 3 Lite",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 18
+      }
     },
     "H66A0": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h66a0",
+        "effectLeds": 90
+      }
     },
     "H66A1": {
       "name": "TV Backlight 3 Pro",
       "type": "light",
       "status": "reported",
-      "since": "2.16.0"
+      "since": "2.16.0",
+      "quirks": {
+        "effects": "h66a0",
+        "effectLeds": 124
+      }
     },
     "H6800": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6800"
+      }
     },
     "H6810": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6811"
+      }
     },
     "H6811": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6811"
+      }
     },
     "H6812": {
       "name": "Net Lights",
@@ -2725,13 +3592,19 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.39.0"
+      "since": "2.39.0",
+      "quirks": {
+        "effects": "h6821"
+      }
     },
     "H6821": {
       "name": "Meteor Shower Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6821"
+      }
     },
     "H6822": {
       "name": "Smart Light",
@@ -2743,55 +3616,82 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6840"
+      }
     },
     "H6841": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6840"
+      }
     },
     "H6842": {
       "name": "Cone Tree Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6840"
+      }
     },
     "H6843": {
       "name": "Cone Tree Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6840"
+      }
     },
     "H6850": {
       "name": "Govee Ball Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6850"
+      }
     },
     "H6860": {
       "name": "C9 String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2"
+      }
     },
     "H6861": {
       "name": "C9 String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2"
+      }
     },
     "H6870": {
       "name": "RGBWIC String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6870"
+      }
     },
     "H6871": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6870"
+      }
     },
     "H7001": {
       "name": "Smart Light",
@@ -2872,13 +3772,19 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7016": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7017": {
       "name": "Smart Light",
@@ -2896,13 +3802,19 @@
       "name": "Bulb String Lights",
       "type": "light",
       "status": "reported",
-      "since": "2.24.0"
+      "since": "2.24.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7021": {
       "name": "String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7022": {
       "name": "Smart Light",
@@ -2929,55 +3841,82 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7025"
+      }
     },
     "H7026": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7025"
+      }
     },
     "H7027": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7025"
+      }
     },
     "H7028": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7029": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H702A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H702B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H702C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3010"
+      }
     },
     "H7030": {
       "name": "Outdoor String Lights 2",
       "type": "light",
       "status": "seed",
-      "since": "3.2.0"
+      "since": "3.2.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7031": {
       "name": "Smart Light",
@@ -2995,7 +3934,10 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7033"
+      }
     },
     "H7034": {
       "name": "String Light",
@@ -3007,235 +3949,363 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7037"
+      }
     },
     "H7038": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7037"
+      }
     },
     "H7039": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7037"
+      }
     },
     "H703A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h703a",
+        "effectLeds": 45
+      }
     },
     "H703B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h703a",
+        "effectLeds": 90
+      }
     },
     "H7040": {
       "name": "Camping lantern",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7040"
+      }
     },
     "H7041": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7042": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H7045": {
       "name": "String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7045"
+      }
     },
     "H7046": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7045"
+      }
     },
     "H7050": {
       "name": "Outdoor Bulb",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h7050"
+      }
     },
     "H7051": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7050"
+      }
     },
     "H7052": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7050"
+      }
     },
     "H7053": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7050"
+      }
     },
     "H7055": {
       "name": "Outdoor Bulb",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h7050"
+      }
     },
     "H7056": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7056"
+      }
     },
     "H7057": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3200"
+      }
     },
     "H7058": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3200"
+      }
     },
     "H705A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 36
+      }
     },
     "H705B": {
       "name": "Outdoor Lamp",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 36
+      }
     },
     "H705C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 36
+      }
     },
     "H705D": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 108
+      }
     },
     "H705E": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 108
+      }
     },
     "H705F": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 108
+      }
     },
     "H7060": {
       "name": "Outdoor Floodlight",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h7060"
+      }
     },
     "H7061": {
       "name": "Outdoor Floodlight",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h7061"
+      }
     },
     "H7062": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7062"
+      }
     },
     "H7063": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7062"
+      }
     },
     "H7065": {
       "name": "Outdoor Spotlight",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h7065"
+      }
     },
     "H7066": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7065"
+      }
     },
     "H7067": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7067"
+      }
     },
     "H7068": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7067"
+      }
     },
     "H7069": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7067"
+      }
     },
     "H706A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 120
+      }
     },
     "H706B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 120
+      }
     },
     "H706C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 120
+      }
     },
     "H7070": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7070"
+      }
     },
     "H7071": {
       "name": "Decoration Projector",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7071"
+      }
     },
     "H7072": {
       "name": "Lamp Post Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7072"
+      }
     },
     "H7073": {
       "name": "Projector Light",
@@ -3243,86 +4313,128 @@
       "status": "reported",
       "since": "2.33.0",
       "quirks": {
-        "projector": true
+        "projector": true,
+        "effects": "h7070"
       }
     },
     "H7075": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7075"
+      }
     },
     "H7076": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7076"
+      }
     },
     "H7078": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7078"
+      }
     },
     "H707A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h707a"
+      }
     },
     "H707B": {
       "name": "Permanent Lights Prism",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h707a"
+      }
     },
     "H707C": {
       "name": "Permanent Lights Prism",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h707a"
+      }
     },
     "H7086": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7086"
+      }
     },
     "H7087": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7087"
+      }
     },
     "H7090": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7090",
+        "effectLeds": 12
+      }
     },
     "H7092": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7092",
+        "effectLeds": 24
+      }
     },
     "H7093": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7093"
+      }
     },
     "H7094": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3200"
+      }
     },
     "H7095": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7092"
+      }
     },
     "H7096": {
       "name": "Outdoor Pool Lights",
@@ -3340,19 +4452,31 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 20
+      }
     },
     "H70A2": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 40
+      }
     },
     "H70A3": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "H70B1": {
       "name": "Curtain Lights",
@@ -3363,7 +4487,8 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h70b1"
       }
     },
     "H70B3": {
@@ -3375,7 +4500,8 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h70b3"
       }
     },
     "H70B4": {
@@ -3387,7 +4513,8 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h70b3"
       }
     },
     "H70B5": {
@@ -3399,38 +4526,54 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h70b3"
       }
     },
     "H70B6": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6630"
+      }
     },
     "H70B8": {
       "name": "Lightwall",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6630"
+      }
     },
     "H70BC": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h70bc"
+      }
     },
     "H70C1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h70c1"
+      }
     },
     "H70C2": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.30.0"
+      "since": "2.30.0",
+      "quirks": {
+        "effects": "h70c1"
+      }
     },
     "H70C4": {
       "name": "Christmas String Lights 2 (20m)",
@@ -3441,7 +4584,8 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h6870"
       }
     },
     "H70C5": {
@@ -3453,14 +4597,18 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h6870"
       }
     },
     "H70C6": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.39.0"
+      "since": "2.39.0",
+      "quirks": {
+        "effects": "h6870"
+      }
     },
     "H70C7": {
       "name": "Christmas String Lights 2 (50m)",
@@ -3471,14 +4619,18 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h6870"
       }
     },
     "H70C8": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.39.0"
+      "since": "2.39.0",
+      "quirks": {
+        "effects": "h6870"
+      }
     },
     "H70C9": {
       "name": "Christmas String Lights 2 (100m)",
@@ -3489,32 +4641,45 @@
         "transportOverrides": {
           "snapshot": "cloud",
           "lightScene": "cloud"
-        }
+        },
+        "effects": "h6870"
       }
     },
     "H70CB": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h70c1"
+      }
     },
     "H70D1": {
       "name": "Icicle Lights",
       "type": "light",
       "status": "verified",
-      "since": "1.0.0"
+      "since": "1.0.0",
+      "quirks": {
+        "effects": "h70d1"
+      }
     },
     "H70D2": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h70d1"
+      }
     },
     "H70D3": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h70d1"
+      }
     },
     "H7100": {
       "name": "Smart Fan",
@@ -4013,7 +5178,10 @@
       "name": "Copper Wire Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H7311": {
       "name": "Copper Wire Light",
@@ -4025,7 +5193,10 @@
       "name": "Copper Wire Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H7313": {
       "name": "Copper Wire Light",
@@ -4043,19 +5214,28 @@
       "name": "RGB Copper Wire Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H7318": {
       "name": "RGB Copper Wire Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h605b"
+      }
     },
     "H800B": {
       "name": "Govee Smart Bulb",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H8015": {
       "name": "Smart Light",
@@ -4067,163 +5247,258 @@
       "name": "Downlight",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H801B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 144
+      }
     },
     "H801C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H801D": {
       "name": "Recessed Downlight",
       "type": "light",
       "status": "seed",
-      "since": "2.22.0"
+      "since": "2.22.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "H8022": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6022"
+      }
     },
     "H8025": {
       "name": "Smart Outdoor String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.18.1"
+      "since": "2.18.1",
+      "quirks": {
+        "effects": "h7025"
+      }
     },
     "H8026": {
       "name": "LED Bulb String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h7025"
+      }
     },
     "H802A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 15
+      }
     },
     "H8048": {
       "name": "Gaming Light Bars",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6048"
+      }
     },
     "H8057": {
       "name": "Flood Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3200"
+      }
     },
     "H805A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 108
+      }
     },
     "H805B": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 108
+      }
     },
     "H805C": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 108
+      }
     },
     "H805D": {
       "name": "Permanent Lights Elite",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 132
+      }
     },
     "H8066": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3200"
+      }
     },
     "H8067": {
       "name": "Outdoor Spotlights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3200"
+      }
     },
     "H8069": {
       "name": "Mini Panel Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6069"
+      }
     },
     "H806A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 120
+      }
     },
     "H806C": {
       "name": "Permanent Lights Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 120
+      }
     },
     "H8072": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h16c0",
+        "effectLeds": 66
+      }
     },
     "H8076": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h16c0",
+        "effectLeds": 14
+      }
     },
     "H807C": {
       "name": "Floor Lamp 2",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6079",
+        "effectLeds": 144
+      }
     },
     "H808A": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6039",
+        "effectLeds": 25
+      }
     },
     "H8098": {
       "name": "RGBIC TV Backlight 3S",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 42
+      }
     },
     "H80A1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a0"
+      }
     },
     "H80A4": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60a4"
+      }
     },
     "H80B5": {
       "name": "Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 100
+      }
     },
     "H80C1": {
       "name": "Pendant Light",
@@ -4235,19 +5510,28 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6870"
+      }
     },
     "H80C5": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6870"
+      }
     },
     "H80D1": {
       "name": "Icicle Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h70d1"
+      }
     },
     "H8102": {
       "name": "Ice Maker",
@@ -4292,31 +5576,46 @@
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42"
+      }
     },
     "H8630": {
       "name": "Gaming Pixel Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6630"
+      }
     },
     "H8811": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6811"
+      }
     },
     "H8840": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6840"
+      }
     },
     "H8841": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6840"
+      }
     },
     "R1250": {
       "name": "Smart Light",
@@ -4324,110 +5623,165 @@
       "status": "seed",
       "since": "2.33.0",
       "quirks": {
-        "ignoredCloudCapabilities": ["mainLightToggle", "backgroundLightToggle"]
+        "ignoredCloudCapabilities": ["mainLightToggle", "backgroundLightToggle"],
+        "effects": "h1250"
       }
     },
     "R1310": {
       "name": "Smart Fan",
       "type": "fan",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1310"
+      }
     },
     "R1311": {
       "name": "Ceiling Fan with Light",
       "type": "fan",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1310"
+      }
     },
     "R1312": {
       "name": "Ceiling Fan with Light",
       "type": "fan",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1310"
+      }
     },
     "R1401": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "R14A1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "R14B1": {
       "name": "Smart LED Bulb",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "R14C0": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "R14C1": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "R14C2": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "R1501": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1401"
+      }
     },
     "R1630": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1630"
+      }
     },
     "R16D0": {
       "name": "Smart Floor Lamp",
       "type": "light",
       "status": "seed",
-      "since": "2.22.0"
+      "since": "2.22.0",
+      "quirks": {
+        "effects": "h16c0",
+        "effectLeds": 14
+      }
     },
     "R1741": {
       "name": "Smart Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1741"
+      }
     },
     "R1771": {
       "name": "Table Lamp",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1771"
+      }
     },
     "R1810": {
       "name": "Star Light Projector",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "r1810"
+      }
     },
     "R2A80": {
       "name": "TV Backlight 3 Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h66a0",
+        "effectLeds": 90
+      }
     },
     "R2A81": {
       "name": "TV Backlight 3 Pro",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h66a0",
+        "effectLeds": 124
+      }
     },
     "R3352": {
       "name": "Dual-Head Flood Light",
@@ -4439,7 +5793,10 @@
       "name": "Permanent Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h3a5x"
+      }
     },
     "R5044": {
       "name": "Smart Gateway 1s",
@@ -4457,43 +5814,66 @@
       "name": "Uplighter Floor Lamp",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h60b3"
+      }
     },
     "R617G": {
       "name": "RGBIC LED Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "R618D": {
       "name": "RGBIC LED Strip Light",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1a42",
+        "effectLeds": 60
+      }
     },
     "R6842": {
       "name": "Cone Tree Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6840"
+      }
     },
     "R6860": {
       "name": "C9 String Lights",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h1aa2"
+      }
     },
     "R6861": {
       "name": "C9 String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h1aa2"
+      }
     },
     "R6871": {
       "name": "RGBWIC String Lights",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h6870"
+      }
     },
     "R7015": {
       "name": "LED Bulb String Lights",
@@ -4505,25 +5885,37 @@
       "name": "Permanent Lights Prism",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h707a"
+      }
     },
     "R707B": {
       "name": "Permanent Lights Prism",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h707a"
+      }
     },
     "R707C": {
       "name": "Permanent Lights Prism",
       "type": "light",
       "status": "seed",
-      "since": "2.33.0"
+      "since": "2.33.0",
+      "quirks": {
+        "effects": "h707a"
+      }
     },
     "R8067": {
       "name": "Outdoor Spotlights",
       "type": "light",
       "status": "seed",
-      "since": "3.3.0"
+      "since": "3.3.0",
+      "quirks": {
+        "effects": "h7067"
+      }
     }
   }
 }

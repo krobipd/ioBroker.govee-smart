@@ -51,6 +51,8 @@ interface CatalogRules {
   gradientEncodings: Set<unknown>;
   partSwitchesMax: number;
   accountBrightnessMin: { min: number; max: number };
+  effectsPattern: RegExp;
+  effectLeds: { min: number; max: number };
   overrideTargets: Map<string, Set<unknown>>;
 }
 
@@ -134,6 +136,10 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
   if (typeof semver !== "string") {
     throw new Error("devices.schema.json: deviceEntry.since has no pattern");
   }
+  const effects = node(schema, [...quirks, "effects"]).pattern;
+  if (typeof effects !== "string") {
+    throw new Error("devices.schema.json: quirks.effects has no pattern");
+  }
   const overrides = [...quirks, "transportOverrides", "properties"];
   return {
     skuPattern: new RegExp(skuPatterns[0]),
@@ -162,6 +168,11 @@ export function rulesFromSchema(schema: unknown): CatalogRules {
     accountBrightnessMin: {
       min: bound(schema, [...quirks, "accountBrightnessMin"], "minimum"),
       max: bound(schema, [...quirks, "accountBrightnessMin"], "maximum"),
+    },
+    effectsPattern: new RegExp(effects),
+    effectLeds: {
+      min: bound(schema, [...quirks, "effectLeds"], "minimum"),
+      max: bound(schema, [...quirks, "effectLeds"], "maximum"),
     },
     overrideTargets: new Map(
       keys(schema, overrides).map(cmd => [cmd, new Set(list(schema, [...overrides, cmd], "enum"))]),
@@ -269,6 +280,18 @@ function validateQuirks(sku: string, q: Record<string, unknown>, rules: CatalogR
         sku,
         msg: `'accountBrightnessMin' must be a whole number ${min}..${max} (got ${JSON.stringify(lowest)})`,
       });
+    }
+  }
+  if (q.effects !== undefined && (typeof q.effects !== "string" || !rules.effectsPattern.test(q.effects))) {
+    issues.push({ sku, msg: `'effects' must name a list of effects.json (got ${JSON.stringify(q.effects)})` });
+  }
+  if (q.effectLeds !== undefined) {
+    const leds = q.effectLeds;
+    const { min, max } = rules.effectLeds;
+    if (typeof leds !== "number" || !Number.isInteger(leds) || leds < min || leds > max) {
+      issues.push({ sku, msg: `'effectLeds' must be a whole number ${min}..${max} (got ${JSON.stringify(leds)})` });
+    } else if (q.effects === undefined) {
+      issues.push({ sku, msg: "'effectLeds' needs a list in 'effects'" });
     }
   }
   for (const field of ["accountOldColor", "accountColorFrame", "brokenLanFrames", "projector"] as const) {

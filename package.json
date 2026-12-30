@@ -63,6 +63,7 @@
     "build/main.js",
     "build/main.js.map",
     "devices.json",
+    "effects.json",
     "io-package.json",
     "LICENSE",
     "README.md",

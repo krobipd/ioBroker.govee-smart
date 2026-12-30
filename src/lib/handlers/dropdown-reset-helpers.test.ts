@@ -227,4 +227,31 @@ describe("resetAfterWrite — one rule for a device and a group (audit DRY-4)", 
     await resetAfterWrite(adapter, PREFIX, "music.music_mode", "2");
     expect(writes.map(w => w.id)).toEqual([id("scenes.light_scene")]);
   });
+
+  it("a running effect ends with every other mode, and an effect ends them; its look alone ends nothing (K17)", async () => {
+    const running = { ...active(), [id("effects.effect")]: "5" };
+    for (const [suffix, value] of [
+      ["control.power", false],
+      ["control.color_rgb", "#ff0000"],
+      ["scenes.light_scene", "3"],
+      ["music.music_mode", "2"],
+    ] as const) {
+      const { adapter, writes } = makeAdapter(running);
+      await resetAfterWrite(adapter, PREFIX, suffix, value);
+      expect(
+        writes.map(w => w.id),
+        suffix,
+      ).toContain(id("effects.effect"));
+    }
+    for (const suffix of ["effects.effect", "effects.command"]) {
+      const { adapter, writes } = makeAdapter(running);
+      await resetAfterWrite(adapter, PREFIX, suffix, "5");
+      expect(writes.map(w => w.id).sort(), suffix).toEqual([id("music.music_mode"), id("scenes.light_scene")]);
+    }
+    for (const suffix of ["effects.effect_colors", "effects.effect_background", "effects.effect_speed"]) {
+      const { adapter, writes } = makeAdapter(running);
+      await resetAfterWrite(adapter, PREFIX, suffix, "#ff0000");
+      expect(writes, suffix).toEqual([]);
+    }
+  });
 });

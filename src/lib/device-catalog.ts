@@ -159,6 +159,16 @@ export interface DeviceQuirks {
    * with one setting changed. Reading proven on the H7073 of #91; the frames that write it are the Govee app's (7.7.10).
    */
   projector?: true;
+  /**
+   * The list in effects.json with the own effects this model takes (`effects.ts`) — which ones and in which bytes is read
+   * from the Govee app (7.7.10); a light the app offers none for carries no list. Proven on a H612F by eye.
+   */
+  effects?: string;
+  /**
+   * How many LED groups the painted effects are laid on, as the Govee app counts them for the model. Only on a model
+   * whose app page offers painted effects.
+   */
+  effectLeds?: number;
 }
 
 /** The push decoders a catalogue entry may name, each after the first model it was read on (`appliance-frames.ts`). */

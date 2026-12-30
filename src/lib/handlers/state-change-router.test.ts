@@ -26,6 +26,7 @@ import {
 import { sendMusicCommand } from "./music-command";
 import { loadCloudStates } from "./cloud-state-loader";
 import { syncDevicesManually } from "./cloud-retry-handler";
+import devicesFile from "../../../devices.json";
 import type { DeviceEntry } from "../device-catalog";
 import type { MusicEffect } from "../music-codes";
 import type { GoveeDevice } from "../types";
@@ -1576,5 +1577,51 @@ describe("a setting of the laser and aurora projector (issue #91)", () => {
     await write(rig, id("laser.brightness"), 0);
     expect(rig.acks).toEqual([]);
     expect(rig.warns).toEqual([expect.stringContaining("laser.brightness does not take 0")]);
+  });
+});
+
+describe("the effect datapoints of a light", () => {
+  const MODES = ["scenes.light_scene", "scenes.diy_scene", "snapshots.snapshot_cloud", "music.music_mode"];
+  const catalog: Record<string, DeviceEntry> = {
+    [device.sku]: { ...(devicesFile.devices.H612F as unknown as DeviceEntry) },
+  };
+
+  it("a chosen effect is confirmed by the clean send and ends every other mode (GV-13, K17)", async () => {
+    const rig = makeRig([device], { catalog });
+    MODES.forEach(mode => rig.states.set(id(mode), "3"));
+    await write(rig, id("effects.effect"), "1");
+    expect(rig.commands.map(c => c.command)).toEqual(["effect"]);
+    expect(rig.acks[0]).toEqual({ id: id("effects.effect"), val: "1" });
+    expect(
+      rig.acks
+        .slice(1)
+        .map(a => a.id)
+        .sort(),
+    ).toEqual(MODES.map(id).sort());
+  });
+
+  it("a new speed and the --- entry end no other mode", async () => {
+    const rig = makeRig([device], { catalog });
+    MODES.forEach(mode => rig.states.set(id(mode), "3"));
+    await write(rig, id("effects.effect_speed"), 20);
+    await write(rig, id("effects.effect"), "0");
+    expect(rig.commands).toEqual([]);
+    expect(rig.acks).toEqual([
+      { id: id("effects.effect_speed"), val: 20 },
+      { id: id("effects.effect"), val: "0" },
+    ]);
+  });
+
+  it("what cannot be read or sent stays unconfirmed, says why and leaves the running scene", async () => {
+    const rig = makeRig([device], { catalog });
+    rig.states.set(id("scenes.light_scene"), "3");
+    await write(rig, id("effects.command"), "Sunset");
+    rig.setSendFailure(() => new Error("neither is there"));
+    await write(rig, id("effects.effect"), "1");
+    expect(rig.acks).toEqual([]);
+    expect(rig.warns).toEqual([
+      expect.stringContaining('"Sunset" is no effect of this light'),
+      expect.stringContaining("neither is there"),
+    ]);
   });
 });

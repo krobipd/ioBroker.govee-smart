@@ -21,6 +21,7 @@ import { loadCloudStates } from "./cloud-state-loader";
 import * as cloudRetryHandler from "./cloud-retry-handler";
 import type * as connectionState from "./connection-state";
 import * as dropdownReset from "./dropdown-reset-helpers";
+import { sendEffectCommand } from "./effect-command";
 import { sendMusicCommand } from "./music-command";
 import { confirmationFor } from "../confirmation";
 
@@ -675,6 +676,18 @@ export async function onStateChange(
         !sent.reportable.includes(stateSuffix),
       );
       await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
+      return;
+    }
+
+    if (command === "effect") {
+      // No report of a light names an effect, so the clean send confirms it (GV-13).
+      const values = await sendEffectCommand(adapter, device, prefix, stateSuffix, val);
+      for (const [suffix, sentValue] of Object.entries(values)) {
+        await adapter.setState(`${adapter.namespace}.${prefix}.${suffix}`, { val: sentValue, ack: true });
+      }
+      if (val !== "0" && val !== 0 && val !== "") {
+        await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
+      }
       return;
     }
 

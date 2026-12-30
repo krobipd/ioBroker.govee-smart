@@ -1,3 +1,4 @@
+import { EFFECT_IDS } from "../effect-ids";
 import { PROJECTOR_COMMAND, PROJECTOR_IDS } from "../projector";
 
 /**
@@ -37,6 +38,11 @@ export const STATE_TO_COMMAND: Readonly<Record<string, string>> = {
   "music.music_auto_color": "music",
   "snapshots.snapshot_cloud": "snapshot",
   "segments.command": "segmentBatch",
+  [EFFECT_IDS.effect]: "effect",
+  [EFFECT_IDS.colors]: "effect",
+  [EFFECT_IDS.background]: "effect",
+  [EFFECT_IDS.speed]: "effect",
+  [EFFECT_IDS.command]: "effect",
 };
 
 /** Dropdowns whose value is a mode-selection — reset to "---" (0) when the mode stops. */
@@ -46,6 +52,7 @@ export const MODE_DROPDOWNS: readonly string[] = [
   "snapshots.snapshot_cloud",
   "snapshots.snapshot_local",
   "music.music_mode",
+  EFFECT_IDS.effect,
 ];
 
 /** Map command → its own dropdown path (excluded from reset when that mode is the one that was just activated). */
@@ -55,6 +62,7 @@ export const COMMAND_DROPDOWN: Readonly<Record<string, string>> = {
   snapshot: "snapshots.snapshot_cloud",
   snapshotLocal: "snapshots.snapshot_local",
   music: "music.music_mode",
+  effect: EFFECT_IDS.effect,
   colorRgb: "",
   colorTemperature: "",
 };
@@ -90,7 +98,7 @@ export function stateToCommand(suffix: string): string | null {
  * What a written datapoint does to the mode dropdowns — the ONE rule for a device and a group (until 3.1.0 the
  * group reset only after a scene or music mode, so a group switched off or set to a colour kept showing its old
  * scene; audit DRY-4): power off resets every mode, a mode or a colour resets the other modes, the music
- * sensitivity and auto colour change no mode.
+ * sensitivity and auto colour and the look of an effect change no mode.
  *
  * @param adapter ioBroker adapter surface
  * @param prefix Device or group state prefix
@@ -115,6 +123,9 @@ export async function resetAfterWrite(
     return;
   }
   if (command === "music" && stateSuffix !== "music.music_mode") {
+    return;
+  }
+  if (command === "effect" && stateSuffix !== EFFECT_IDS.effect && stateSuffix !== EFFECT_IDS.command) {
     return;
   }
   await resetRelatedDropdowns(adapter, prefix, command, since);

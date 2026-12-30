@@ -42,6 +42,7 @@ A short guide ships with the adapter: [English](docs/en/README.md) · [Deutsch](
 - **Cloud + MQTT push for sensors and appliances** — readings via the App API, events via the OpenAPI MQTT broker
 - **Per-segment color and brightness** for LED strips with the right capability, including batch commands and a visual segment-detection wizard (with a live, correctable strip map) for cut strips
 - **Scenes, music mode, gradient toggle** — activated locally via BLE-over-LAN where possible, Cloud fallback otherwise; DIY scenes go through the API
+- **Effects in your own colours** — twinkle, breathe, chase and more, with colours, speed and background of your choice, over LAN or the Govee account
 - **Cloud and local snapshots** — Govee-app snapshots and ioBroker-side snapshots side by side
 - **Groups** — bridge Govee groups into ioBroker with capability intersection across members
 - **Diagnostics report per device** — tab Expert → Diagnostics: an anonymised JSON report to attach to a bug report
@@ -99,6 +100,8 @@ For anything else, open the adapter's **Expert** tab, press **Diagnostics**, pic
 
 This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementation was informed by research from [govee2mqtt](https://github.com/wez/govee2mqtt) by Wez Furlong. Their reverse-engineering of the Govee AWS IoT MQTT protocol and undocumented API endpoints was invaluable.
 
+The effects in your own colours were checked against [ha-govee-led-ble](https://github.com/teh-hippo/ha-govee-led-ble) by teh-hippo (MIT), which writes the same effects over Bluetooth; some effects of the H7025, H60B2 and H7046 come from there.
+
 ---
 
 ## Changelog
@@ -110,6 +113,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 
 ### **WORK IN PROGRESS**
 
+- New: effects in your own colours, for example twinkle, breathe or chase, with a choice of speed; over LAN or the Govee account; seen so far only on the H612F
 - Fixed: the diagnostics report contains the object tree again
 - New: the diagnostics report shows what the device itself answers
 - Fixed: older lights such as the H6110 switch again when controlled over the Govee account
@@ -182,7 +186,7 @@ This adapter's MQTT authentication and BLE-over-LAN (ptReal) protocol implementa
 - Fixed: a group of the Govee app that Govee lists under a number no longer appears as a light
 - Fixed: a command no longer reaches the wrong light after the router gave a light's address to another one
 - Fixed: state changes that some older lights report over the Govee account are no longer lost
-- Fixed: switching the gradient of a light over LAN; not yet confirmed on a device
+- Fixed: switching the gradient of a light over LAN; confirmed on the H612F
 - New: 45 models added as untested, such as the Outdoor String Lights 3 (H3010 to H3013), the galaxy projector H1880 and the ceiling fans with light H1311 and H1312
 
 ### 3.2.1 (2026-10-15) — stable

@@ -56,6 +56,7 @@ function makeRig(
 
   const adapter = {
     log: mockLog,
+    config: {},
     namespace: "govee-smart.0",
     deviceManager: {
       getDevices: () => devices,
@@ -92,6 +93,10 @@ function makeRig(
       },
       createLanStates: () => {
         calls.push("createLanStates");
+        return Promise.resolve();
+      },
+      createEffectStates: (_d: GoveeDevice, account: boolean) => {
+        calls.push(`createEffectStates:${account}`);
         return Promise.resolve();
       },
       createCloudStates: (_d: GoveeDevice, defs: StateDefinition[], segmentCount: number, pending: string[]) => {
@@ -271,6 +276,24 @@ describe("onLanDeviceReady (phase 1)", () => {
     onLanDeviceReady(rig.adapter, device, [device]);
     await Promise.all(rig.queue);
     expect(rig.calls[0]).toBe(`runDeviceBuild:${device.deviceId}`);
+  });
+});
+
+describe("the effects of a light", () => {
+  it("are built in both phases, and know whether a Govee account is entered", async () => {
+    for (const [config, account] of [
+      [{}, false],
+      [{ goveeEmail: "a@b.c", goveePassword: "x" }, true],
+    ] as const) {
+      for (const phase of [onLanDeviceReady, onCloudDataReady]) {
+        const device = createTestDevice();
+        const rig = makeRig({ devices: [device], statesReady: false });
+        (rig.adapter as unknown as { config: unknown }).config = config;
+        phase(rig.adapter, device, [device]);
+        await Promise.all(rig.queue);
+        expect(rig.calls, phase.name).toContain(`createEffectStates:${account}`);
+      }
+    }
   });
 });
 

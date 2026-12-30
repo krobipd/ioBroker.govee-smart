@@ -5,6 +5,7 @@ import {
   usesSceneEncoding,
   buildGradientPacket,
   buildPartSwitchPacket,
+  buildEffectPackets,
   buildMusicModePacket,
   buildSegmentBitmask,
   buildSegmentColorPacket,
@@ -224,6 +225,30 @@ describe("A-frame packet framing (byte-golden)", () => {
       "o/8fICEiIyQlJicAAAAAAAAAAEM=",
       "MwUE9AEAAAAAAAAAAAAAAAAAAMc=",
     ]);
+  });
+});
+
+describe("buildEffectPackets", () => {
+  const frames = (packets: string[]): string[] => packets.map(p => Buffer.from(p, "base64").toString("hex"));
+
+  it("hands over the bytes and starts them, always in two frames — a light ignores a single one", () => {
+    // The packet a real H612F blinked with on 2026-12-30: family 2, speed 0x50, one colour
+    expect(frames(buildEffectPackets(0x04, [0x02, 0x00, 0x50, 0x03, 0xff, 0x50, 0x00, 0x00], 24))).toEqual([
+      "a30001020402005003ff5000000000000000005a",
+      "a3ff00000000000000000000000000000000005c",
+      "33050a1800000000000000000000000000000024",
+    ]);
+    for (const length of [1, 14, 15, 31]) {
+      const packets = frames(buildEffectPackets(0x04, new Array<number>(length).fill(1), 24));
+      expect(packets, String(length)).toHaveLength(3);
+      expect(packets[0].slice(6, 8), String(length)).toBe("02");
+    }
+  });
+
+  it("a longer effect takes as many frames as it needs, the last one marked, and the id goes out low byte first", () => {
+    const packets = frames(buildEffectPackets(0x03, new Array<number>(32).fill(1), 800));
+    expect(packets.map(p => p.slice(0, 8))).toEqual(["a3000103", "a3010101", "a3ff0100", "33050a20"]);
+    expect(packets[3].slice(8, 10)).toBe("03");
   });
 });
 

@@ -13,6 +13,7 @@ vi.mock("@iobroker/adapter-core", () => ({
 
 import { CommandRouter } from "./command-router";
 import { DeviceRegistry } from "./device-registry";
+import type { EffectOrder } from "./effects";
 import type { GoveeCloudClient } from "./govee-cloud-client";
 import type { GoveeLanClient } from "./govee-lan-client";
 import type { RateLimiter } from "./rate-limiter";
@@ -2134,6 +2135,100 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
       router.setLanClient(makeLanStub().client);
       const device = projector({ lanIp: "192.168.1.91" });
       expect(router.resolveTransport(device, "projector:laser.power")).toEqual({ kind: "broker", reason: "frames" });
+    });
+  });
+
+  describe("an own effect (catalog quirk effects)", () => {
+    const ORDER: EffectOrder = {
+      effect: "Breathe",
+      look: { colors: ["#ff5000"], background: "#000000", speed: 50 },
+      frames: ["AAAA", "BBBB"],
+    };
+    const setup = (
+      opts: { lan?: boolean; broker?: boolean; quirks?: Record<string, unknown> } = {},
+    ): {
+      router: CommandRouter;
+      lan: ReturnType<typeof makeLanStub>;
+      broker: ReturnType<typeof makeBroker>;
+      cloud: ReturnType<typeof makeCloudStub>;
+    } => {
+      const { router, cloud } = cloudRouter(
+        new DeviceRegistry({
+          data: {
+            devices: { H612F: { name: "Strip", type: "light", status: "seed", quirks: opts.quirks ?? {} } },
+          } as never,
+        }),
+      );
+      const lan = makeLanStub();
+      if (opts.lan !== false) {
+        router.setLanClient(lan.client);
+      }
+      const broker = makeBroker(opts.broker !== false);
+      router.setBrokerClient(broker.client);
+      return { router, lan, broker, cloud };
+    };
+    const strip = (extra: Partial<GoveeDevice> = {}): GoveeDevice =>
+      makeDevice({
+        sku: "H612F",
+        lanIp: "192.168.1.61",
+        iotTopic: TOPIC,
+        capabilities: [
+          {
+            type: "devices.capabilities.segment_color_setting",
+            instance: "segmentedColorRgb",
+            parameters: {} as never,
+          },
+        ],
+        ...extra,
+      });
+
+    it("goes over the LAN as its frames, never over the API", async () => {
+      const { router, lan, broker, cloud } = setup();
+      const device = strip();
+      expect(router.resolveTransport(device, "effect")).toEqual({ kind: "lan", reason: "default" });
+      await router.sendCommand(device, "effect", ORDER);
+      expect(lan.calls.filter(c => c.method === "sendPtReal")).toEqual([
+        { method: "sendPtReal", args: ["192.168.1.61", ORDER.frames] },
+      ]);
+      expect([broker.published, cloud.calls]).toEqual([[], []]);
+    });
+
+    it("without an address it goes over the Govee account", async () => {
+      const { router, broker, cloud } = setup();
+      const device = strip({ lanIp: undefined });
+      await router.sendCommand(device, "effect", ORDER);
+      expect(broker.published).toEqual([{ topic: TOPIC, cmd: "ptReal", data: { command: ORDER.frames } }]);
+      expect(cloud.calls).toEqual([]);
+      expect(router.transportUsed(device, "effect")).toBe("broker");
+    });
+
+    it("goes over the LAN first also where the scenes take the API, by the catalog or for want of segments", () => {
+      const curtain = setup({ quirks: { transportOverrides: { lightScene: "cloud" } } });
+      expect(curtain.router.resolveTransport(strip(), "effect").kind).toBe("lan");
+      const plain = strip({ capabilities: [], segmentCount: undefined });
+      expect(setup().router.resolveTransport(plain, "effect").kind).toBe("lan");
+    });
+
+    it("a light that ignores raw frames over the LAN gets it over the account, or not at all", () => {
+      const quirks = { brokenLanFrames: true };
+      expect(setup({ quirks }).router.resolveTransport(strip(), "effect")).toEqual({
+        kind: "broker",
+        reason: "frames",
+      });
+      const deaf = setup({ quirks, broker: false });
+      expect(deaf.router.resolveTransport(strip(), "effect")).toEqual({ kind: "skip", reason: "no-channel" });
+    });
+
+    it("refuses with the reason when neither way is there, or the account drops while sending", async () => {
+      const reason = /The effects of .* work over the LAN or the Govee account, and neither is there/;
+      const none = setup({ broker: false });
+      await expect(none.router.sendCommand(strip({ lanIp: undefined }), "effect", ORDER)).rejects.toThrow(reason);
+      const dropped = setup();
+      dropped.broker.client.publishCommand = () => false;
+      await expect(dropped.router.sendCommand(strip({ lanIp: undefined }), "effect", ORDER)).rejects.toThrow(reason);
+      const locked = setup({ quirks: { brokenBrokerCommands: true } });
+      await expect(locked.router.sendCommand(strip({ lanIp: undefined }), "effect", ORDER)).rejects.toThrow(reason);
+      expect(none.cloud.calls).toEqual([]);
     });
   });
 

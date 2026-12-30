@@ -132,6 +132,14 @@ function trackStateCreation(adapter: DeviceEventsAdapter, p: Promise<void>): voi
 }
 
 /**
+ * Whether a Govee account is entered.
+ *
+ * @param adapter The adapter surface
+ */
+const hasAccount = (adapter: Pick<connectionState.ConnectionStateAdapter, "config">): boolean =>
+  hasAccountCredentials(adapter.config.goveeEmail, adapter.config.goveePassword);
+
+/**
  * Phase 1 callback — LAN-Discovery has found a device. Creates info-channel
  * states (always-existing metadata) plus LAN-default control states (power,
  * brightness, colorRgb, colorTemperature).
@@ -157,6 +165,7 @@ export function onLanDeviceReady<T extends DeviceEventsAdapter & connectionState
     .runDeviceBuild(device, async () => {
       await sm.createInfoStates(device);
       await sm.createLanStates(device);
+      await sm.createEffectStates(device, hasAccount(adapter));
     })
     .catch(e => {
       adapter.log.error(`onLanDeviceReady failed for ${deviceLabel(device)}: ${errText(e)}`);
@@ -225,7 +234,7 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
       // A stored temperature takes the device's unit before the definitions below write it on the object (GV-11).
       if (carriesTemperature(device)) {
         const prefix = sm.devicePrefix(device);
-        if (!hasAccountCredentials(adapter.config.goveeEmail, adapter.config.goveePassword)) {
+        if (!hasAccount(adapter)) {
           await sm.settleMissingTemperature(device, false);
         }
         for (const id of ["sensor.temperature", "control.target_temperature"]) {
@@ -239,6 +248,7 @@ export function onCloudDataReady<T extends DeviceEventsAdapter & connectionState
       // writes today's definition over it — the other way round the old texts stayed (the seed label changed in 3.3.0)
       await sm.migrateLegacyDiagnostics(device);
       await sm.createCloudStates(device, cloudDefs, segmentCount, undecided);
+      await sm.createEffectStates(device, hasAccount(adapter));
       await sm.updateDeviceTier(device, adapter.deviceRegistry.getTier(device.sku));
     })
     .catch(e => {

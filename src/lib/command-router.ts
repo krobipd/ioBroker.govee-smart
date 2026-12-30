@@ -20,6 +20,7 @@ import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE } from "./govee-constants";
 import { isLanDriven, isOneSurface, resolveSegmentCount } from "./device-manager/lookups";
 import { SEGMENT_HARD_MAX } from "./segment-list";
+import type { EffectOrder } from "./effects";
 import { PROJECTOR_COMMAND, projectorPackets, withProjectorValue } from "./projector";
 import { brokerCarries, brokerCarriesFrames, brokerForm, brokerMessage } from "./broker-commands";
 
@@ -385,6 +386,21 @@ export class CommandRouter {
   }
 
   /**
+   * The way of an own effect: its frames go over the LAN, else over the Govee account; the API has no such command.
+   * The catalog's way for scenes does not count here: it stands for the form of a scene, not for frames that get lost.
+   *
+   * @param device Target device
+   */
+  private effectTransport(device: GoveeDevice): TransportDecision {
+    const quirks = this.registry.getQuirks(device.sku);
+    if (device.lanIp && this.lanClient && quirks?.brokenLanFrames !== true) {
+      return { kind: "lan", reason: "default" };
+    }
+    const account = Boolean(device.iotTopic) && this.brokerConnected && quirks?.brokenBrokerCommands !== true;
+    return account ? { kind: "broker", reason: "frames" } : { kind: "skip", reason: "no-channel" };
+  }
+
+  /**
    * Single point of truth for channel routing. Quirk-driven `transportOverrides`
    * take precedence over the LAN-first default. Returns a `TransportDecision`
    * carrying both the chosen kind and a reason — caller emits the reason
@@ -404,6 +420,9 @@ export class CommandRouter {
     }
     if (command.startsWith(PROJECTOR_COMMAND)) {
       return this.projectorTransport(device);
+    }
+    if (command === "effect") {
+      return this.effectTransport(device);
     }
     // overrideTarget === "lan" is a no-op fall-through to default routing.
     const byFrames = this.frameTransport(device, command);
@@ -495,6 +514,8 @@ export class CommandRouter {
     let message: string;
     if (reason === "override-cloud-missing") {
       message = `Cloud transport override for ${deviceLabel(device)}/${command} but no Cloud channel available`;
+    } else if (command === "effect") {
+      message = `The effects of ${deviceLabel(device)} work over the LAN or the Govee account, and neither is there`;
     } else if (reason === "frames") {
       const what = isSegmentCommand(command) ? "segments" : "laser and aurora";
       message = `The ${what} of ${deviceLabel(device)} work over the Govee account only, and it is not connected (${command})`;
@@ -612,6 +633,10 @@ export class CommandRouter {
       this.publishProjector(device, command, value);
       return { sent: value, via: "broker" };
     }
+    if (decision.kind === "broker" && command === "effect") {
+      this.publishFrames(device, command, (value as EffectOrder).frames);
+      return { sent: value, via: "broker" };
+    }
     if (decision.kind === "broker" && isSegmentCommand(command)) {
       this.publishSegments(device, command, value);
       return { sent: value, via: "broker" };
@@ -685,6 +710,17 @@ export class CommandRouter {
     if (batch.brightness !== undefined) {
       frames.push(buildSegmentBrightnessPacket(batch.brightness, batch.segments, encoding));
     }
+    this.publishFrames(device, command, frames);
+  }
+
+  /**
+   * Frames over the account broker, and one question to the device after them (K18).
+   *
+   * @param device Target device
+   * @param command The command they stand for
+   * @param frames The frames, base64
+   */
+  private publishFrames(device: GoveeDevice, command: string, frames: string[]): void {
     if (!device.iotTopic || !this.brokerClient?.publishCommand(device.iotTopic, "ptReal", { command: frames })) {
       throw new Error(this.describeSkip(device, command, "frames"));
     }
@@ -711,11 +747,8 @@ export class CommandRouter {
       throw new Error(`${id} does not take ${JSON.stringify(value)}`);
     }
     const frames = projectorPackets(block);
-    if (!device.iotTopic || !this.brokerClient?.publishCommand(device.iotTopic, "ptReal", { command: frames })) {
-      throw new Error(this.describeSkip(device, command, "frames"));
-    }
+    this.publishFrames(device, command, frames);
     device.projectorBlock = block;
-    this.scheduleBrokerReadBack(device);
   }
 
   /**
@@ -1412,6 +1445,9 @@ export class CommandRouter {
         await this.cloudFallbackForCase(device, command, value);
         break;
       }
+      case "effect":
+        await this.lanClient.sendPtReal(device.lanIp, (value as EffectOrder).frames);
+        break;
       default:
         // resolveTransport sends only LAN_COMMANDS here; a silent return would confirm what was never sent.
         throw new Error(`${deviceLabel(device)}/${command} has no LAN form`);

@@ -338,7 +338,7 @@ describe("devices.json — ignoredCloudCapabilities and the Bluetooth-only remov
     expect(["H7140", "H7145", "H7146", "H7147", "H7148", "H7149", "H714E"].map(decoder)).toEqual(
       Array(7).fill("h7145-humidifier"),
     );
-    expect(active.getQuirks("H60B2")).toEqual({
+    expect(active.getQuirks("H60B2")).toMatchObject({
       partSwitches: ["light1Toggle", "light2Toggle", "light3Toggle"],
       partSwitchEncoding: "h60b2",
     });

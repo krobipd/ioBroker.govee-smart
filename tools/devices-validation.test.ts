@@ -80,6 +80,12 @@ describe("validateCatalog — the schema is the one spec (audit S9)", () => {
     expect(msgs({ brokenLanFrames: true })).toEqual([]);
     expect(msgs({ projector: "h7073" })[0]).toMatch(/projector/);
     expect(msgs({ projector: true })).toEqual([]);
+    expect(msgs({ effects: "H612F" })[0]).toMatch(/'effects' must name a list/);
+    expect(msgs({ effects: "h612f" })).toEqual([]);
+    expect(msgs({ effects: "h612f", effectLeds: 0 })[0]).toMatch(/effectLeds.*1\.\.255/);
+    expect(msgs({ effects: "h612f", effectLeds: 256 })[0]).toMatch(/effectLeds.*1\.\.255/);
+    expect(msgs({ effectLeds: 12 })[0]).toMatch(/needs a list/);
+    expect(msgs({ effects: "h612f", effectLeds: 12 })).toEqual([]);
     expect(msgs({ ignoredCloudCapabilities: ["a", "a"] })[0]).toMatch(/distinct/);
     expect(msgs({ brokenPlatformApi: "yes" })[0]).toMatch(/boolean/);
   });

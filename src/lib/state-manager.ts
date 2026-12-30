@@ -19,6 +19,9 @@ import { errText, type DeviceState, type GoveeDevice } from "./types";
 import { DeviceIdRegistry, ID_SCHEME } from "./device-id";
 import { migrateDeviceIds } from "./device-id-migration";
 import { isLightAddress } from "./ipv4";
+import { EFFECTS_CHANNEL } from "./effect-ids";
+import { effectStateDefs } from "./effect-states";
+import { effectsOf } from "./effects";
 import { PROJECTOR_CHANNELS } from "./projector";
 import { removeObject, type Removal } from "./object-removal";
 import { moveDatapoints, type DatapointMoveAdapter } from "./datapoint-move";
@@ -55,6 +58,7 @@ const CHANNEL_NAME_KEYS: Record<string, I18nKey> = {
   events: "channelEvents",
   laser: "channelLaser",
   aurora: "channelAurora",
+  effects: "channelEffects",
   info: "deviceInformation",
 };
 
@@ -1445,6 +1449,22 @@ export class StateManager {
   }
 
   /**
+   * The channel of the light's own effects, for a model whose catalogue entry names some. It appears once there is a way
+   * to send them — an address in the network or the Govee account — and stays from then on: a light that is not found at
+   * a start has lost no effect. Part of both phases, because a light without an API key has no Cloud phase.
+   *
+   * @param device Govee device
+   * @param account Whether a Govee account is entered
+   */
+  async createEffectStates(device: GoveeDevice, account: boolean): Promise<void> {
+    const effects = effectsOf(this.registry.getQuirks(device.sku));
+    if (effects.length === 0 || !(device.lanIp || account)) {
+      return;
+    }
+    await this.writeStateDefsToChannels(this.devicePrefix(device), effectStateDefs(effects), "Effects");
+  }
+
+  /**
    * Phase 3 — Cloud-States. Capability-derived states (scenes, music,
    * snapshots, sensor, events, segments, cloud-only control toggles) plus
    * synthetic local states (diagnostics, refresh_cloud, snapshot_local/...).
@@ -1511,8 +1531,8 @@ export class StateManager {
     for (const def of stateDefs) {
       const channel = def.channel ?? "control";
       // The map answers for a value that names no channel. A projector report always names its own, and its `power`
-      // and `brightness` must not take the lamp's.
-      if (!PROJECTOR_CHANNELS.includes(channel)) {
+      // and `brightness` must not take the lamp's; no report names an effect.
+      if (channel !== EFFECTS_CHANNEL && !PROJECTOR_CHANNELS.includes(channel)) {
         this.stateChannelMap.set(`${prefix}.${def.id}`, channel);
       }
       if (!channelGroups.has(channel)) {
