@@ -21,7 +21,7 @@ import { migrateDeviceIds } from "./device-id-migration";
 import { isLightAddress } from "./ipv4";
 import { EFFECTS_CHANNEL } from "./effect-ids";
 import { effectStateDefs } from "./effect-states";
-import { effectsOf } from "./effects";
+import { effectWays, effectsOf } from "./effects";
 import { PROJECTOR_CHANNELS } from "./projector";
 import { removeObject, type Removal } from "./object-removal";
 import { moveDatapoints, type DatapointMoveAdapter } from "./datapoint-move";
@@ -1450,15 +1450,18 @@ export class StateManager {
 
   /**
    * The channel of the light's own effects, for a model whose catalogue entry names some. It appears once there is a way
-   * to send them — an address in the network or the Govee account — and stays from then on: a light that is not found at
-   * a start has lost no effect. Part of both phases, because a light without an API key has no Cloud phase.
+   * to send them that the model takes — an address in the network or the Govee account ({@link effectWays}) — and stays
+   * from then on: a light that is not found at a start has lost no effect. Part of both phases, because a light without
+   * an API key has no Cloud phase.
    *
    * @param device Govee device
    * @param account Whether a Govee account is entered
    */
   async createEffectStates(device: GoveeDevice, account: boolean): Promise<void> {
-    const effects = effectsOf(this.registry.getQuirks(device.sku));
-    if (effects.length === 0 || !(device.lanIp || account)) {
+    const quirks = this.registry.getQuirks(device.sku);
+    const effects = effectsOf(quirks);
+    const ways = effectWays(quirks);
+    if (effects.length === 0 || !((ways.lan && device.lanIp) || (ways.account && account))) {
       return;
     }
     await this.writeStateDefsToChannels(this.devicePrefix(device), effectStateDefs(effects), "Effects");

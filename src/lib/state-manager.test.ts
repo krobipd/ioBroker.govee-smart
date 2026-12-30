@@ -1506,6 +1506,38 @@ describe("StateManager", () => {
       }
     });
 
+    it("a model that takes them on one way only gets them once that way is there (H60A6: the account)", async () => {
+      const lan = { lanIp: "192.168.1.61" };
+      for (const [quirks, extra, account, there] of [
+        [{ brokenLanFrames: true }, lan, false, 0],
+        [{ brokenLanFrames: true }, {}, false, 0],
+        [{ brokenLanFrames: true }, {}, true, 6],
+        [{ brokenLanFrames: true }, lan, true, 6],
+        [{ brokenBrokerCommands: true }, {}, true, 0],
+        [{ brokenBrokerCommands: true }, lan, false, 6],
+        [{ brokenBrokerCommands: true }, lan, true, 6],
+      ] as const) {
+        const oneWay = new DeviceRegistry({
+          data: {
+            devices: {
+              H612F: {
+                name: "Strip",
+                type: "light",
+                status: "seed",
+                quirks: { effects: "h1a42", effectLeds: 12, ...quirks },
+              },
+            },
+          } as never,
+        });
+        const { adapter, objects } = createMockAdapter();
+        const sm = new StateManager(adapter as never, oneWay);
+        await sm.createEffectStates(strip(extra), account);
+        expect(effectObjects(objects, sm.devicePrefix(strip())), JSON.stringify([quirks, extra, account])).toHaveLength(
+          there,
+        );
+      }
+    });
+
     it("a model without effects gets none", async () => {
       const { adapter, objects } = createMockAdapter();
       const sm = new StateManager(adapter as never, registry);

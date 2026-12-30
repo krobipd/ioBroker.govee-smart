@@ -107,6 +107,26 @@ function paletteEffect(entry: string | string[]): Omit<Effect, "number"> {
   };
 }
 
+/** The ways an effect can go: its frames over the LAN, or over the Govee account. */
+export interface EffectWays {
+  /** Over the LAN. */
+  lan: boolean;
+  /** Over the Govee account. */
+  account: boolean;
+}
+
+/**
+ * The ways on which a model takes its effects at all; the catalogue knows which frames get lost. The object tree and the
+ * command both ask here, so that a light has the datapoints exactly where a way can carry them.
+ *
+ * @param quirks The model's catalogue entry
+ */
+export function effectWays(
+  quirks: Pick<DeviceQuirks, "brokenLanFrames" | "brokenBrokerCommands"> | undefined,
+): EffectWays {
+  return { lan: quirks?.brokenLanFrames !== true, account: quirks?.brokenBrokerCommands !== true };
+}
+
 /** The lists already put together, by list name and LED groups. */
 const built = new Map<string, readonly Effect[]>();
 

@@ -20,7 +20,7 @@ import type { DeviceRegistry } from "./device-registry";
 import { GOVEE_CAP_TYPE, GOVEE_DEVICE_TYPE } from "./govee-constants";
 import { isLanDriven, isOneSurface, resolveSegmentCount } from "./device-manager/lookups";
 import { SEGMENT_HARD_MAX } from "./segment-list";
-import type { EffectOrder } from "./effects";
+import { effectWays, type EffectOrder } from "./effects";
 import { PROJECTOR_COMMAND, projectorPackets, withProjectorValue } from "./projector";
 import { brokerCarries, brokerCarriesFrames, brokerForm, brokerMessage } from "./broker-commands";
 
@@ -392,12 +392,13 @@ export class CommandRouter {
    * @param device Target device
    */
   private effectTransport(device: GoveeDevice): TransportDecision {
-    const quirks = this.registry.getQuirks(device.sku);
-    if (device.lanIp && this.lanClient && quirks?.brokenLanFrames !== true) {
+    const ways = effectWays(this.registry.getQuirks(device.sku));
+    if (ways.lan && device.lanIp && this.lanClient) {
       return { kind: "lan", reason: "default" };
     }
-    const account = Boolean(device.iotTopic) && this.brokerConnected && quirks?.brokenBrokerCommands !== true;
-    return account ? { kind: "broker", reason: "frames" } : { kind: "skip", reason: "no-channel" };
+    return ways.account && device.iotTopic && this.brokerConnected
+      ? { kind: "broker", reason: "frames" }
+      : { kind: "skip", reason: "no-channel" };
   }
 
   /**
@@ -515,7 +516,13 @@ export class CommandRouter {
     if (reason === "override-cloud-missing") {
       message = `Cloud transport override for ${deviceLabel(device)}/${command} but no Cloud channel available`;
     } else if (command === "effect") {
-      message = `The effects of ${deviceLabel(device)} work over the LAN or the Govee account, and neither is there`;
+      const ways = effectWays(this.registry.getQuirks(device.sku));
+      const missing = !ways.lan
+        ? "the Govee account only, and it is not connected"
+        : !ways.account
+          ? "the LAN only, and the light was not found there"
+          : "the LAN or the Govee account, and neither is there";
+      message = `The effects of ${deviceLabel(device)} work over ${missing}`;
     } else if (reason === "frames") {
       const what = isSegmentCommand(command) ? "segments" : "laser and aurora";
       message = `The ${what} of ${deviceLabel(device)} work over the Govee account only, and it is not connected (${command})`;

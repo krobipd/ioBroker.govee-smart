@@ -2226,9 +2226,22 @@ describe("sendCommand — the account broker between LAN and Cloud (K18)", () =>
       const dropped = setup();
       dropped.broker.client.publishCommand = () => false;
       await expect(dropped.router.sendCommand(strip({ lanIp: undefined }), "effect", ORDER)).rejects.toThrow(reason);
-      const locked = setup({ quirks: { brokenBrokerCommands: true } });
-      await expect(locked.router.sendCommand(strip({ lanIp: undefined }), "effect", ORDER)).rejects.toThrow(reason);
       expect(none.cloud.calls).toEqual([]);
+    });
+
+    it("refuses with the one way a model takes, where it takes one only", async () => {
+      const account = setup({ quirks: { brokenLanFrames: true }, broker: false });
+      await expect(account.router.sendCommand(strip(), "effect", ORDER)).rejects.toThrow(
+        /The effects of .* work over the Govee account only, and it is not connected/,
+      );
+      const lan = setup({ quirks: { brokenBrokerCommands: true } });
+      await expect(lan.router.sendCommand(strip({ lanIp: undefined }), "effect", ORDER)).rejects.toThrow(
+        /The effects of .* work over the LAN only, and the light was not found there/,
+      );
+      expect([account, lan].map(way => [way.lan.calls, way.broker.published, way.cloud.calls])).toEqual([
+        [[], [], []],
+        [[], [], []],
+      ]);
     });
   });
 
