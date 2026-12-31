@@ -1070,8 +1070,8 @@ export class DeviceManager {
 
   /**
    * Tree prefixes an account list answered this session names — the object
-   * cleanup keeps them whatever the device map holds (H6: „Löschen braucht
-   * Wissen, nicht Abwesenheit“ — a device the list names is known to exist).
+   * cleanup keeps them whatever the device map holds (H6: deleting takes
+   * knowledge, not absence — a device the list names is known to exist).
    */
   accountListedPrefixes(): Set<string> {
     const listed = new Set<string>();

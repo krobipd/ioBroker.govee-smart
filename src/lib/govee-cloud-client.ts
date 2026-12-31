@@ -90,6 +90,7 @@ import {
   type CloudStateCapability,
 } from "./types";
 import { classifyError, type ErrorCategory } from "./error-category";
+import { LogOnce } from "./log-once";
 
 const BASE_URL = "https://openapi.api.govee.com";
 
@@ -200,12 +201,8 @@ export class GoveeCloudClient {
   private readonly log: ioBroker.Logger;
   private readonly httpsRequestImpl: HttpsRequestFn;
   private lastRateLimit: GoveeRateLimit | null = null;
-  /**
-   * True if a previous getDevices call returned an empty array — the first
-   * empty result emits an info log so the user has a starting point for
-   * "where are my devices?", repeats stay silent.
-   */
-  private warnedEmptyDeviceList = false;
+  /** An empty device list is said once, until it names devices again. */
+  private readonly logOnce: LogOnce;
   /**
    * Diagnostics hook — receives (deviceId, endpoint, body) for each
    * response. Optional; the adapter wires it to a DiagnosticsCollector
@@ -237,6 +234,7 @@ export class GoveeCloudClient {
   constructor(apiKey: string, log: ioBroker.Logger, httpsRequestImpl: HttpsRequestFn = httpsRequest) {
     this.apiKey = apiKey;
     this.log = log;
+    this.logOnce = new LogOnce(log);
     this.httpsRequestImpl = httpsRequestImpl;
   }
 
@@ -323,15 +321,17 @@ export class GoveeCloudClient {
         }
       }
     }
-    if (devices.length === 0 && !this.warnedEmptyDeviceList) {
-      this.warnedEmptyDeviceList = true;
-      // First empty response is worth surfacing — common cause is "API key
-      // belongs to a different Govee account than where the devices were
-      // added" or "user hasn't enabled control-via-cloud per device". Repeat
-      // calls keep quiet so a temporarily flaky API doesn't spam.
-      this.log.info(`Cloud: device list returned empty — check the API key matches the account that owns the devices`);
-    } else if (devices.length > 0) {
-      this.warnedEmptyDeviceList = false;
+    if (devices.length === 0) {
+      // Worth surfacing — common cause is "API key belongs to a different
+      // Govee account than where the devices were added" or "user hasn't
+      // enabled control-via-cloud per device".
+      this.logOnce.report(
+        "device-list",
+        "Cloud: device list returned empty — check the API key matches the account that owns the devices",
+        { level: "info" },
+      );
+    } else {
+      this.logOnce.forget("device-list");
     }
     return devices;
   }

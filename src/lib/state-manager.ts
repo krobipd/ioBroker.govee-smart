@@ -335,7 +335,7 @@ export class StateManager {
   }
 
   /**
-   * @param id Voller State-Pfad (`devices.X.info.Y`)
+   * @param id Full state path (`devices.X.info.Y`)
    */
   private async safeDeleteState(id: string): Promise<void> {
     // Whatever gets deleted must be re-creatable later — drop it from the

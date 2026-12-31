@@ -170,14 +170,10 @@ export class GoveeLanClient {
   public onListenPortBusy: ((message: string) => void) | null = null;
   /** The listen socket is bound — the LAN channel can hear replies (audit N1). */
   private listening = false;
-  /** warn-once guard for non-EADDRINUSE socket errors. */
-  private socketErrorWarned = false;
   private onSend: LanSendCallback | null = null;
   private onStatusRecord: LanStatusRecordCallback | null = null;
   private onScanRecord: LanScanRecordCallback | null = null;
   private readonly seenDeviceIps = new Set<string>();
-  /** Warn-once latch when the LAN discovery cap is hit (SEC-H2). */
-  private lanFloodWarned = false;
   /**
    * Per-IP timestamp of the last command we sent (ptReal/setScene/etc).
    * Used to annotate incoming LAN-status responses with the Δt — gives an
@@ -235,13 +231,7 @@ export class GoveeLanClient {
    * @param bindAddr The pinned interface IP, if any
    */
   private reportSocketError(kind: string, err: Error, bindAddr: string | undefined): void {
-    const msg = `LAN ${kind} socket error: ${errText(err)}`;
-    if (this.socketErrorWarned) {
-      this.log.debug(msg);
-    } else {
-      this.socketErrorWarned = true;
-      this.log.warn(msg);
-    }
+    this.logOnce.report("socket", `LAN ${kind} socket error: ${errText(err)}`, { kind: "error" });
     if (bindAddr) {
       this.onInterfaceError?.(
         `LAN ${kind} socket failed on the selected network interface ${bindAddr} (${errText(err)}) — check the Network Interface setting; the selected IP may no longer exist`,
@@ -1174,12 +1164,10 @@ export class GoveeLanClient {
       // set (and the downstream device map) without bound (SEC-H2). Known
       // devices always pass; only brand-new identities beyond the cap drop.
       if (this.seenDeviceIps.size >= MAX_DISTINCT_LAN_DEVICES) {
-        if (!this.lanFloodWarned) {
-          this.lanFloodWarned = true;
-          this.log.warn(
-            `LAN discovery cap reached (${MAX_DISTINCT_LAN_DEVICES}) — ignoring further new devices; check for a misbehaving or hostile device on your network`,
-          );
-        }
+        this.logOnce.report(
+          "discovery-cap",
+          `LAN discovery cap reached (${MAX_DISTINCT_LAN_DEVICES}) — ignoring further new devices; check for a misbehaving or hostile device on your network`,
+        );
         return;
       }
       // Evict any stale entries for the same device at different IPs so the

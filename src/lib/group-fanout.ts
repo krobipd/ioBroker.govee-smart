@@ -1,6 +1,7 @@
 import { deviceLabel, errText, type GoveeDevice } from "./types";
 import { sessionKey } from "./device-key";
 import { describeError } from "./error-category";
+import { LogOnce } from "./log-once";
 import { memberMusicModes } from "./capability-mapper";
 import { musicNameKey } from "./music-codes";
 
@@ -80,10 +81,15 @@ export interface GroupFanoutHost {
  * different scene lists.
  */
 export class GroupFanoutHandler {
+  /** A group nothing reached is said once, until it takes a command again. */
+  private readonly logOnce: LogOnce;
+
   /**
    * @param host Adapter dependencies via the host interface
    */
-  constructor(private readonly host: GroupFanoutHost) {}
+  constructor(private readonly host: GroupFanoutHost) {
+    this.logOnce = new LogOnce(host.log);
+  }
 
   /**
    * Fan out a group command to all online member devices.
@@ -173,7 +179,7 @@ export class GroupFanoutHandler {
       this.warnGroupOnce(group, `all ${counted.length} member command(s) failed — command not sent`);
       return false;
     }
-    this.warnedGroups.delete(group.deviceId); // recovered → re-arm the warn-once
+    this.logOnce.forget(group.deviceId); // took it → the next failure is said again
     if (failed.length > 0) {
       this.reportFailedMembers(group, failed);
       return false;
@@ -208,9 +214,6 @@ export class GroupFanoutHandler {
     }
   }
 
-  /** Groups already warned about (unreachable / all-failed) — warn once, then debug. */
-  private readonly warnedGroups = new Set<string>();
-
   /**
    * Warn once per group about a failed fan-out, then demote repeats to debug
    * until the group recovers (a successful fan-out re-arms it).
@@ -219,13 +222,7 @@ export class GroupFanoutHandler {
    * @param reason Human-readable reason appended to the log line
    */
   private warnGroupOnce(group: GoveeDevice, reason: string): void {
-    const msg = `Group "${group.name}": ${reason}`;
-    if (this.warnedGroups.has(group.deviceId)) {
-      this.host.log.debug(msg);
-    } else {
-      this.warnedGroups.add(group.deviceId);
-      this.host.log.warn(msg);
-    }
+    this.logOnce.report(group.deviceId, `Group "${group.name}": ${reason}`, { kind: "failed" });
   }
 
   /**

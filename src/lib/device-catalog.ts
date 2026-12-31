@@ -244,7 +244,7 @@ export type TransportTarget = (typeof TRANSPORT_TARGETS)[number];
 /** Trust tiers: multiple reports / one report with diagnostics / imported and untested. */
 export const DEVICE_STATUSES = ["verified", "reported", "seed"] as const;
 
-/** Trust tiers used to decide whether a device's quirks are applied by default. */
+/** One of the {@link DEVICE_STATUSES} — it is shown, a model's quirks apply on every tier (GV-25). */
 export type DeviceStatus = (typeof DEVICE_STATUSES)[number];
 
 /**

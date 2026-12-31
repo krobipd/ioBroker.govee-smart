@@ -255,10 +255,10 @@ export class HttpError extends Error {
   readonly responseBody: string;
 
   /**
-   * @param message Error message (Body-frei)
+   * @param message Error message, without the body
    * @param statusCode HTTP status code
    * @param headers Response headers
-   * @param responseBody Raw response body (kann sensitive Echo-Daten enthalten)
+   * @param responseBody Raw response body (may echo personal data)
    */
   constructor(
     message: string,

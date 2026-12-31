@@ -19,7 +19,7 @@ export interface SnapshotHandlerHost {
   namespace: string;
   /** Resolved object prefix for a device (e.g. "devices.h61be-525f"). */
   devicePrefix: (device: GoveeDevice) => string;
-  /** State-read (volles ID `<namespace>.<prefix>.<channel>.<state>`). */
+  /** State-read (full id `<namespace>.<prefix>.<channel>.<state>`). */
   getState: (id: string) => Promise<ioBroker.State | null | undefined>;
   /** Send-command via LAN→Cloud-Routing (DeviceManager.sendCommand). */
   sendCommand: (device: GoveeDevice, command: string, value: unknown) => Promise<void>;

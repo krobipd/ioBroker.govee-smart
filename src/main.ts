@@ -312,7 +312,7 @@ class GoveeAdapter extends utils.Adapter {
    * devices. Cleared synchronously in onUnload.
    */
   private onlineSyncTimer: ioBroker.Interval | undefined;
-  // === Sub-Komponenten ===
+  // === Components ===
   private skuCache: SkuCache | null = null;
   private localSnapshots: LocalSnapshotStore | null = null;
   private snapshotHandler: SnapshotHandler | null = null;

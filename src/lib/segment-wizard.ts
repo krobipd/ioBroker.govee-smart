@@ -529,7 +529,7 @@ export class SegmentWizard {
 
   /**
    * Finalize the review-corrected segment map. The React review screen may have
-   * toggled cells before the user hit "Übernehmen"; the corrected indices arrive
+   * toggled cells before the user pressed "Apply"; the corrected indices arrive
    * here and run through the SAME finalization as {@link finish} (apply →
    * restore baseline → close session). Requires an active session — routed only
    * after the session-active guard in {@link route} — and a present device.
