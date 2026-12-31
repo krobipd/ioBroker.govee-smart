@@ -45,6 +45,8 @@ export interface SegmentWizardSession {
   visible: number[];
   /** Timestamp of session start (for idle-timeout) */
   startedAt: number;
+  /** Set once the restore begins: the session still holds the lock, but takes no step any more */
+  closing?: boolean;
   /** Baseline snapshot for restore on abort/finish */
   baseline: {
     power?: boolean;
@@ -260,7 +262,7 @@ export class SegmentWizard {
         }
       }
       this.host.log.warn(
-        "Segment wizard active during adapter stop — best-effort baseline restore sent. Run wizard 'done' or 'abort' next time for a clean finish.",
+        "Segment wizard active during adapter stop — best-effort baseline restore sent. Finish or cancel the wizard next time for a clean end.",
       );
     }
     this.clearIdleTimer();
@@ -380,9 +382,10 @@ export class SegmentWizard {
     this.session = session;
 
     session.baseline = await this.captureBaseline(device);
-    if (this.session !== session) {
-      // Aborted / replaced while we were capturing — don't stomp the newer state.
-      return { error: this.t("errAlreadyActive", { name: this.session?.name ?? device.name }) };
+    // Aborted while a step was on its way — nothing more goes out, the restore is the last word on the strip.
+    const aborted = (): WizardResponse => ({ error: this.t("errNoWizardShort") });
+    if (!this.isOpen(session)) {
+      return aborted();
     }
     this.scheduleIdleTimeout();
     // Make sure the strip is ON and at full global brightness before we
@@ -390,9 +393,16 @@ export class SegmentWizard {
     // e.g. 10 % would see nothing.
     try {
       await this.host.sendCommand(device, "power", true);
-      await this.host.sendCommand(device, "brightness", 100);
-      await this.flashSegment(device, 0);
+      if (this.isOpen(session)) {
+        await this.host.sendCommand(device, "brightness", 100);
+      }
+      if (this.isOpen(session)) {
+        await this.flashSegment(device, session);
+      }
     } catch (e) {
+      if (!this.isOpen(session)) {
+        return aborted();
+      }
       // The router refuses a command it cannot place (no LAN address, no
       // cloud — F9). The session was reserved above, so release it here:
       // left in place, the lock held until the idle abort five minutes later.
@@ -403,7 +413,16 @@ export class SegmentWizard {
       return { error: this.t("errCommandRefused", { name: device.name, msg }) };
     }
 
-    return { active: true };
+    return this.isOpen(session) ? { active: true } : aborted();
+  }
+
+  /**
+   * Whether a session still takes steps — not once its restore has begun.
+   *
+   * @param session The session a step belongs to
+   */
+  private isOpen(session: SegmentWizardSession): boolean {
+    return this.session === session && !session.closing;
   }
 
   /**
@@ -413,7 +432,7 @@ export class SegmentWizard {
    */
   public async answer(wasVisible: boolean): Promise<WizardResponse> {
     const session = this.session;
-    if (!session) {
+    if (!session || session.closing) {
       return { error: this.t("errNoWizardShort") };
     }
     if (wasVisible) {
@@ -434,16 +453,25 @@ export class SegmentWizard {
       this.clearIdleTimer();
       return { error: this.t("errDeviceGone") };
     }
-    await this.flashSegment(device, session.current);
+    try {
+      await this.flashSegment(device, session);
+    } catch (e) {
+      // Like a refused start: the card goes back to its first page, so the session must not hold the lock.
+      const msg = errText(e);
+      this.host.log.warn(`Segment wizard for ${deviceLabel(device)}: stopped — ${msg}`);
+      await this.abort();
+      return { error: this.t("errCommandRefused", { name: device.name, msg }) };
+    }
     return { active: true };
   }
 
   /** Abort the session and roll back to the captured baseline. */
   public async abort(): Promise<WizardResponse> {
     const session = this.session;
-    if (!session) {
+    if (!session || session.closing) {
       return { error: this.t("errNoWizardShort") };
     }
+    session.closing = true;
     const device = this.host.findDevice(session.deviceKey);
     if (device) {
       await this.restoreBaselineOrWarn(device, session.baseline);
@@ -490,7 +518,8 @@ export class SegmentWizard {
 
     const result = consolidate(session.visible);
     if (!result) {
-      return { error: this.t("errAnswerFirst") };
+      // Every slot answered dark: there is no strip to apply, and no question is left to ask.
+      return this.abort();
     }
 
     await this.finalize(device, session, result);
@@ -509,7 +538,7 @@ export class SegmentWizard {
    */
   private async apply(indices: number[]): Promise<WizardResponse> {
     const session = this.session;
-    if (!session) {
+    if (!session || session.closing) {
       return { error: this.t("errNoWizardShort") };
     }
     // Only indices the bitmask protocol can address (0..SEGMENT_HARD_MAX) — the
@@ -537,15 +566,22 @@ export class SegmentWizard {
    * Apply a consolidated result to the device, restore the strip's baseline,
    * log the outcome and close the session. Shared side-effect path for
    * {@link finish} (measured indices) and {@link apply} (review-corrected
-   * indices). Reads `session.baseline` before the session is nulled.
+   * indices). A result that cannot be written still restores the strip and
+   * closes the session — the card is back on its first page by then.
    *
    * @param device Target device
    * @param session The active session being finalized
    * @param result Consolidated wizard result to apply
    */
   private async finalize(device: GoveeDevice, session: SegmentWizardSession, result: WizardResult): Promise<void> {
-    await this.host.applyWizardResult(device, result);
-    await this.restoreBaselineOrWarn(device, session.baseline);
+    session.closing = true;
+    try {
+      await this.host.applyWizardResult(device, result);
+    } finally {
+      await this.restoreBaselineOrWarn(device, session.baseline);
+      this.session = null;
+      this.clearIdleTimer();
+    }
 
     // Logs are English regardless of admin language (system-language rule); the
     // user-facing `message`/`progress` stay localized (C6).
@@ -553,9 +589,6 @@ export class SegmentWizard {
     this.host.log.info(
       `Segment wizard for ${deviceLabel(device)}: ${result.segmentCount} segments detected${gapsSuffix}`,
     );
-
-    this.session = null;
-    this.clearIdleTimer();
   }
 
   /** (Re-)arm the 5-minute idle timeout that fires abort(). */
@@ -567,12 +600,9 @@ export class SegmentWizard {
       }
       this.host.log.warn(`Segment wizard for ${deviceLabel(this.session)}: idle timeout (5 min), aborted`);
       this.abort().catch(e => {
-        this.host.log.warn(
-          this.t("logAbortFailed", {
-            msg: errText(e),
-          }),
-        );
+        this.host.log.warn(`Segment wizard: abort after the idle timeout failed — ${errText(e)}`);
         this.session = null;
+        this.clearIdleTimer();
       });
     }, WIZARD_IDLE_TIMEOUT_MS);
   }
@@ -609,9 +639,10 @@ export class SegmentWizard {
    * clearly visible.
    *
    * @param device Target device
-   * @param idx Segment to flash white (others go near-black)
+   * @param session The session whose current segment goes white (others go near-black)
    */
-  private async flashSegment(device: GoveeDevice, idx: number): Promise<void> {
+  private async flashSegment(device: GoveeDevice, session: SegmentWizardSession): Promise<void> {
+    const idx = session.current;
     const atomic = await this.host.flashSegmentAtomic(device, idx);
     if (atomic) {
       return;
@@ -627,6 +658,9 @@ export class SegmentWizard {
         color: 0,
         brightness: 0,
       });
+    }
+    if (!this.isOpen(session)) {
+      return;
     }
     await this.host.sendCommand(device, "segmentBatch", {
       segments: [idx],

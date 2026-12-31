@@ -47,7 +47,6 @@
   "lightScene": "Lichtscène",
   "localSnapshot": "Lokale snapshot",
   "localSnapshotDesc": "Snapshots die deze adapter op de ioBroker-server opslaat. Onafhankelijk van de Govee Home-app.",
-  "logAbortFailed": "Wizard afbreken na time-out mislukt: {msg}",
   "manualListDesc": "Indexen en bereiken gescheiden door komma's, bijv. \"0-9\" of \"0-8,10-14\" (alleen als manual_mode=true)",
   "manualSegmentList": "Handmatige segmentlijst",
   "manualSegmentsActive": "Handmatige segmenten actief",

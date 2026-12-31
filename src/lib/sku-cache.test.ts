@@ -196,6 +196,18 @@ describe("SkuCache", () => {
     expect(cache.loadAll()).toEqual([]);
   });
 
+  it.each(["null", "{}", "[]", '"text"', '{"sku":"H6160"}', '{"sku":7,"deviceId":"AA"}'])(
+    "a cache file holding %s is no device — skipped like a corrupt one, the start goes on",
+    async content => {
+      // Until 3.3.0 any valid JSON counted as a device: `null` ended the whole
+      // cache load, `{}` became a device without a model.
+      const cache = new SkuCache(dir, mockLog);
+      await cache.save(createTestData("H6100", "LA:00:00:00:00:00:00:01"));
+      fs.writeFileSync(path.join(dir, "cache", "odd_1234.json"), content);
+      expect(cache.loadAll().map(e => e.sku)).toEqual(["H6100"]);
+    },
+  );
+
   it("loadAll returns the good entries beside an unusable file and counts what it skipped", async () => {
     const debug = vi.fn();
     const cache = new SkuCache(dir, { ...mockLog, debug });

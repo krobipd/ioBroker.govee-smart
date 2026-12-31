@@ -1,8 +1,10 @@
+import "@testing-library/jest-dom/vitest";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import type * as DeviceListModule from "./useDeviceList";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { I18n } from "@iobroker/gui-components";
 
+import deJson from "./i18n/de.json";
 import enJson from "./i18n/en.json";
 
 // Mock the sendTo wrapper so the tests drive the state machine through
@@ -30,6 +32,7 @@ vi.mock("./useDeviceList", async importOriginal => ({
 }));
 
 import { SegmentWizard } from "./SegmentWizard";
+import { DeviceListError } from "./useDeviceList";
 
 const DEVICE = "H6160:AABB";
 
@@ -42,6 +45,9 @@ beforeEach(() => {
   ]);
   mockApi.abort.mockResolvedValue({ aborted: true, done: true });
 });
+
+/** The answer to a start that opened a session. */
+const OPEN = { snapshot: { phase: "measuring", total: 55, currentIndex: 0, confirmed: [] }, active: true };
 
 function renderWizard(): ReturnType<typeof render> {
   return render(
@@ -226,6 +232,153 @@ describe("SegmentWizard", () => {
     renderWizard();
     fireEvent.click(await screen.findByTestId("wiz-start"));
     await waitFor(() => expect(screen.getByTestId("wiz-error").textContent).toMatch(/adapter stopped/));
+  });
+
+  it("a second click while a step runs is no second answer — the next segment was never seen", async () => {
+    mockApi.start.mockResolvedValue({
+      snapshot: { phase: "measuring", total: 55, currentIndex: 0, confirmed: [] },
+      active: true,
+    });
+    let answer: (res: unknown) => void = () => undefined;
+    mockApi.yes.mockImplementation(() => new Promise(resolve => (answer = resolve)));
+    renderWizard();
+    fireEvent.click(await screen.findByTestId("wiz-start"));
+    const lit = await screen.findByTestId("wiz-lit");
+    // Two clicks before React has drawn the disabled button, then one on the drawn one.
+    act(() => {
+      lit.click();
+      lit.click();
+    });
+    fireEvent.click(screen.getByTestId("wiz-dark"));
+    expect(mockApi.yes).toHaveBeenCalledTimes(1);
+    expect(mockApi.no).not.toHaveBeenCalled();
+    expect(screen.getByTestId("wiz-lit")).toBeDisabled();
+
+    answer({ snapshot: { phase: "measuring", total: 55, currentIndex: 1, confirmed: [0] } });
+    await waitFor(() => expect(screen.getByTestId("wiz-lit")).toBeEnabled());
+    fireEvent.click(screen.getByTestId("wiz-lit"));
+    await waitFor(() => expect(mockApi.yes).toHaveBeenCalledTimes(2));
+  });
+
+  it("Cancel works while a step gets no answer, and the next start is free", async () => {
+    mockApi.start.mockResolvedValue({
+      snapshot: { phase: "measuring", total: 55, currentIndex: 0, confirmed: [] },
+      active: true,
+    });
+    mockApi.yes.mockImplementation(() => new Promise(() => undefined));
+    renderWizard();
+    fireEvent.click(await screen.findByTestId("wiz-start"));
+    fireEvent.click(await screen.findByTestId("wiz-lit"));
+    fireEvent.click(screen.getByTestId("wiz-cancel"));
+    expect(await screen.findByTestId("wiz-start")).toBeEnabled();
+  });
+
+  it("the late answer of a cancelled step does not touch the measurement started after it", async () => {
+    mockApi.start.mockResolvedValue({
+      snapshot: { phase: "measuring", total: 55, currentIndex: 0, confirmed: [] },
+      active: true,
+    });
+    const answers: ((res: unknown) => void)[] = [];
+    mockApi.yes.mockImplementation(() => new Promise(resolve => answers.push(resolve)));
+    renderWizard();
+    fireEvent.click(await screen.findByTestId("wiz-start"));
+    fireEvent.click(await screen.findByTestId("wiz-lit"));
+    fireEvent.click(screen.getByTestId("wiz-cancel"));
+    fireEvent.click(await screen.findByTestId("wiz-start"));
+    fireEvent.click(await screen.findByTestId("wiz-lit"));
+    expect(answers).toHaveLength(2);
+
+    await act(async () => {
+      answers[0]({ error: "no active session" });
+      await Promise.resolve();
+    });
+    expect(screen.queryByTestId("wiz-error")).toBeNull();
+    // The second measurement is still open, and its own answer is still on its way.
+    expect(screen.getByTestId("wiz-lit")).toBeDisabled();
+  });
+
+  /** Measure one segment and stand on the review screen. */
+  async function toReview(): Promise<void> {
+    mockApi.start.mockResolvedValueOnce(OPEN);
+    mockApi.yes.mockResolvedValue({ snapshot: { phase: "measuring", total: 55, currentIndex: 1, confirmed: [0] } });
+    fireEvent.click(await screen.findByTestId("wiz-start"));
+    fireEvent.click(await screen.findByTestId("wiz-lit"));
+    await waitFor(() => expect(screen.getByTestId("wiz-finish")).toBeEnabled());
+    fireEvent.click(screen.getByTestId("wiz-finish"));
+    await screen.findByTestId("wiz-remeasure");
+  }
+
+  it("Cancel while Re-measure still closes the old session: no new one is started", async () => {
+    renderWizard();
+    await toReview();
+    const aborts: ((res: unknown) => void)[] = [];
+    mockApi.abort.mockImplementation(() => new Promise(resolve => aborts.push(resolve)));
+    fireEvent.click(screen.getByTestId("wiz-remeasure"));
+    fireEvent.click(screen.getByTestId("wiz-cancel"));
+    await waitFor(() => expect(aborts).toHaveLength(2));
+    await act(async () => {
+      aborts[0]({ aborted: true, done: true });
+      await Promise.resolve();
+      await Promise.resolve();
+      aborts[1]({ error: "no active session" });
+      await Promise.resolve();
+    });
+    expect(await screen.findByTestId("wiz-start")).toBeEnabled();
+    expect(mockApi.start).toHaveBeenCalledTimes(1);
+  });
+
+  it("a card left while a start is on its way closes the session that start opened", async () => {
+    let answer = (_res: unknown): void => undefined;
+    mockApi.start.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answer = resolve;
+        }),
+    );
+    const view = renderWizard();
+    fireEvent.click(await screen.findByTestId("wiz-start"));
+    await waitFor(() => expect(mockApi.start).toHaveBeenCalledTimes(1));
+    view.unmount();
+    expect(mockApi.abort).not.toHaveBeenCalled();
+    await act(async () => {
+      answer(OPEN);
+      await Promise.resolve();
+    });
+    expect(mockApi.abort).toHaveBeenCalledTimes(1);
+  });
+
+  it("a start that answers after a Cancel nobody took closes its session", async () => {
+    renderWizard();
+    await toReview();
+    let answer = (_res: unknown): void => undefined;
+    mockApi.start.mockImplementation(
+      () =>
+        new Promise(resolve => {
+          answer = resolve;
+        }),
+    );
+    fireEvent.click(screen.getByTestId("wiz-remeasure"));
+    await waitFor(() => expect(mockApi.start).toHaveBeenCalledTimes(2));
+    mockApi.abort.mockRejectedValueOnce(new Error("socket closed"));
+    fireEvent.click(screen.getByTestId("wiz-cancel"));
+    await screen.findByTestId("wiz-start");
+    mockApi.abort.mockClear();
+    await act(async () => {
+      answer(OPEN);
+      await Promise.resolve();
+    });
+    expect(mockApi.abort).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId("wiz-lit")).toBeNull();
+  });
+
+  it("a list that could not be loaded is said in the user's language, not in the adapter's words", async () => {
+    mockList.listDevices.mockRejectedValue(new DeviceListError("The adapter did not answer with a device list"));
+    I18n.extendTranslations(deJson, "de");
+    I18n.setLanguage("de");
+    renderWizard();
+    expect(await screen.findByTestId("list-failed")).toHaveTextContent(
+      "Die Geräteliste konnte nicht geladen werden. Läuft die Instanz?",
+    );
   });
 
   it("Finished is disabled until at least one segment is answered", async () => {

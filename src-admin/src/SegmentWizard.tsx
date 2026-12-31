@@ -79,6 +79,13 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
   // it, or the backend held the global session lock and a half-lit strip
   // until its 5-minute idle timeout (audit M13).
   const sessionOpenRef = React.useRef(false);
+  // One step at a time: a second click while an answer is on its way would
+  // answer the NEXT segment, which the user has not seen yet. The ref decides
+  // (two clicks can come before React draws the disabled buttons), the state
+  // draws. It holds the running step itself: an answer that comes after Cancel
+  // belongs to no step any more and must not touch the next measurement.
+  const stepRef = React.useRef<symbol | null>(null);
+  const [busy, setBusy] = React.useState(false);
 
   React.useEffect(() => {
     setDevice(devices.length ? devices[0].value : "");
@@ -86,6 +93,8 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
 
   React.useEffect(
     () => () => {
+      stepRef.current = null;
+      setBusy(false);
       if (sessionOpenRef.current) {
         sessionOpenRef.current = false;
         void Promise.resolve()
@@ -150,37 +159,72 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
     resetToSelect();
   };
 
+  const lockSteps = (step: symbol | null): void => {
+    stepRef.current = step;
+    setBusy(step !== null);
+  };
+
   /**
-   * Open a measuring session on the chosen device and show the measure screen — the ONE start
-   * sequence for Start and Re-measure (audit DRY-16: the copy in Re-measure had neither the device
-   * check nor the cleared error).
+   * Run one step in place of whatever is on its way: from now on only this one moves the card.
+   *
+   * @param call The round-trip; it asks `isCurrent` before it sends a second command
+   * @param then What follows from its answer
    */
-  const beginMeasure = async (): Promise<void> => {
-    if (!device) {
-      return;
+  const takeStep = async (
+    call: (isCurrent: () => boolean) => Promise<WizardResponse>,
+    then: (res: WizardResponse) => void,
+  ): Promise<void> => {
+    const step = Symbol("wizard step");
+    lockSteps(step);
+    const isCurrent = (): boolean => stepRef.current === step;
+    try {
+      const res = await call(isCurrent);
+      if (isCurrent()) {
+        then(res);
+      } else if (res.active && res.snapshot?.phase === "measuring" && !stepRef.current && !sessionOpenRef.current) {
+        // A start nobody waits for any more opened a session: without this it held the strip until the idle abort.
+        await api.abort();
+      }
+    } catch (e) {
+      if (isCurrent()) {
+        fail(e);
+      }
+    } finally {
+      if (isCurrent()) {
+        lockSteps(null);
+      }
     }
-    setError("");
-    if (!reduce(await api.start(device))) {
+  };
+
+  /**
+   * Run one wizard step — nothing while another one is on its way.
+   *
+   * @param step See {@link takeStep}
+   */
+  const runStep = async (...step: Parameters<typeof takeStep>): Promise<void> => {
+    if (!stepRef.current) {
+      await takeStep(...step);
+    }
+  };
+
+  /**
+   * What follows from the answer to a start — the ONE start sequence for Start and Re-measure (audit DRY-16).
+   *
+   * @param res The answer
+   */
+  const showMeasure = (res: WizardResponse): void => {
+    if (!reduce(res)) {
       sessionOpenRef.current = true;
       setScreen("measure");
     }
   };
 
-  const onStart = async (): Promise<void> => {
-    try {
-      await beginMeasure();
-    } catch (e) {
-      fail(e);
-    }
+  const onStart = (): Promise<void> => {
+    setError("");
+    return runStep(() => api.start(device), showMeasure);
   };
 
-  const onAnswer = async (lit: boolean): Promise<void> => {
-    try {
-      reduce(await (lit ? api.yes() : api.no()));
-    } catch (e) {
-      fail(e);
-    }
-  };
+  const onAnswer = (lit: boolean): Promise<void> => runStep(() => (lit ? api.yes() : api.no()), reduce);
 
   const onFinish = (): void => {
     const s = snapshot;
@@ -199,36 +243,27 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
     );
   };
 
-  const onApply = async (): Promise<void> => {
-    if (!reviewConfirmed.length) {
-      return;
-    }
-    try {
-      reduce(await api.apply(device, reviewConfirmed));
-    } catch (e) {
-      fail(e);
-    }
-  };
+  const onApply = (): Promise<void> => runStep(() => api.apply(device, reviewConfirmed), reduce);
 
-  const onRemeasure = async (): Promise<void> => {
-    try {
-      await api.abort();
+  const onRemeasure = (): Promise<void> =>
+    runStep(async isCurrent => {
+      const closed = await api.abort();
+      if (!isCurrent()) {
+        return closed;
+      }
       sessionOpenRef.current = false;
-      await beginMeasure();
-    } catch (e) {
-      fail(e);
-    }
-  };
+      return api.start(device);
+    }, showMeasure);
 
-  const onCancel = async (): Promise<void> => {
-    try {
-      await api.abort();
-      sessionOpenRef.current = false;
-      resetToSelect();
-    } catch (e) {
-      fail(e);
-    }
-  };
+  // Cancel is never locked: it is the way out of a step that gets no answer.
+  const onCancel = (): Promise<void> =>
+    takeStep(
+      () => api.abort(),
+      () => {
+        sessionOpenRef.current = false;
+        resetToSelect();
+      },
+    );
 
   const onClose = (): void => {
     setError("");
@@ -284,7 +319,7 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
               <Button
                 variant="contained"
                 data-testid="wiz-start"
-                disabled={!device}
+                disabled={!device || busy}
                 onClick={() => void onStart()}
               >
                 {I18n.t("gsw_start")}
@@ -324,6 +359,7 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
             variant="contained"
             color="success"
             data-testid="wiz-lit"
+            disabled={busy}
             onClick={() => void onAnswer(true)}
           >
             {I18n.t("gsw_lit")}
@@ -331,6 +367,7 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
           <Button
             variant="outlined"
             data-testid="wiz-dark"
+            disabled={busy}
             onClick={() => void onAnswer(false)}
           >
             {I18n.t("gsw_dark")}
@@ -338,7 +375,7 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
           <Button
             variant="contained"
             data-testid="wiz-finish"
-            disabled={idx < 1}
+            disabled={idx < 1 || busy}
             onClick={onFinish}
           >
             {I18n.t("gsw_finish")}
@@ -392,7 +429,7 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
           <Button
             variant="contained"
             data-testid="wiz-apply"
-            disabled={!reviewConfirmed.length}
+            disabled={!reviewConfirmed.length || busy}
             onClick={() => void onApply()}
           >
             {I18n.t("gsw_apply")}
@@ -400,6 +437,7 @@ export function SegmentWizard(props: SegmentWizardProps): React.JSX.Element {
           <Button
             variant="outlined"
             data-testid="wiz-remeasure"
+            disabled={busy}
             onClick={() => void onRemeasure()}
           >
             {I18n.t("gsw_remeasure")}

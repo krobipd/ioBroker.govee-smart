@@ -995,9 +995,14 @@ describe("GoveeMqttClient", () => {
   // the P12 parse, and inject a fake mqtt client so the connect handler runs —
   // proving the M3 backoff-reset timing symmetrically with the openapi client.
   describe("connect → subscribe backoff timing (M3)", () => {
-    function driveToConnected(subscribeErr: Error | null): {
+    function driveToConnected(
+      subscribeErr: Error | null,
+      log: ioBroker.Logger = mockLog,
+    ): {
       client: GoveeMqttClient;
       emitConnect: () => void;
+      emitClose: () => void;
+      setSubscribeError: (e: Error | null) => void;
       isEnded: () => boolean;
     } {
       const fake = makeFakeHttps((_opts, idx) =>
@@ -1007,13 +1012,14 @@ describe("GoveeMqttClient", () => {
       );
       const handlers: Record<string, Array<(...a: unknown[]) => void>> = {};
       let ended = false;
+      let failWith = subscribeErr;
       const fakeMqtt = {
         on(ev: string, cb: (...a: unknown[]) => void) {
           (handlers[ev] ??= []).push(cb);
           return fakeMqtt;
         },
         subscribe(_t: string, _o: unknown, cb: (e: Error | null) => void) {
-          cb(subscribeErr);
+          cb(failWith);
         },
         end() {
           ended = true;
@@ -1029,22 +1035,49 @@ describe("GoveeMqttClient", () => {
           handlers[ev] = (handlers[ev] ?? []).filter(h => h !== cb);
         },
       };
-      const client = new GoveeMqttClient(
-        "u@example.com",
-        "pw",
-        mockLog,
-        noopTimers,
-        fake.fn,
-        (() => fakeMqtt) as never,
-      );
+      const client = new GoveeMqttClient("u@example.com", "pw", log, noopTimers, fake.fn, (() => fakeMqtt) as never);
       // Bypass the PKCS12 parse — not what this test exercises.
       (client as unknown as { extractCertsFromP12: () => unknown }).extractCertsFromP12 = () => ({
         key: "k",
         cert: "c",
         ca: "a",
       });
-      return { client, emitConnect: () => (handlers.connect ?? []).forEach(h => h()), isEnded: () => ended };
+      return {
+        client,
+        emitConnect: () => (handlers.connect ?? []).forEach(h => h()),
+        emitClose: () => (handlers.close ?? []).forEach(h => h()),
+        setSubscribeError: e => {
+          failWith = e;
+        },
+        isEnded: () => ended,
+      };
     }
+
+    it("a subscribe failure that went away gets its one 'restored' line, and a new one is said again", async () => {
+      const loud: string[] = [];
+      const h = driveToConnected(new Error("policy denied"), {
+        ...mockLog,
+        info: (m: string) => void loud.push(`info ${m}`),
+        warn: (m: string) => void loud.push(`warn ${m}`),
+      });
+      await h.client.connect(
+        () => {},
+        () => {},
+      );
+      loud.length = 0;
+      h.emitConnect();
+      h.emitClose();
+      h.setSubscribeError(null);
+      h.emitConnect();
+      h.setSubscribeError(new Error("policy denied"));
+      h.emitConnect();
+      expect(loud.map(l => /^(\w+ .*?(?:subscribe failed|restored))/.exec(l)?.[1])).toEqual([
+        "warn MQTT subscribe failed",
+        "info MQTT connection restored",
+        "warn MQTT subscribe failed",
+      ]);
+      h.client.disconnect();
+    });
 
     it("keeps the backoff counter on a post-CONNACK subscribe failure — no tight relogin loop (M3)", async () => {
       const h = driveToConnected(new Error("policy denied"));

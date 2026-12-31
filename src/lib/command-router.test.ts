@@ -462,6 +462,98 @@ describe("CommandRouter", () => {
       expect(results[0].error).toMatch(/quota/i);
     });
 
+    it("a failed fallback is not warned here — the one warning is the state-change router's", async () => {
+      const warns: string[] = [];
+      const log = { ...mockLog, warn: (m: string) => warns.push(m) } as unknown as ioBroker.Logger;
+      const router = new CommandRouter(log, noopTimers, registry);
+      router.setLanClient(makeLanStub().client);
+      router.setRateLimiter(makeRateLimiter());
+      router.setCloudClient({ controlDevice: () => Promise.reject(new Error("Govee quota exceeded")) } as never);
+      await expect(router.sendCommand(makeDevice(), "lightScene", "1")).rejects.toThrow(/quota/i);
+      await expect(
+        router.sendCommand(makeDevice({ lanIp: undefined, capabilities: [] }), "power", true),
+      ).rejects.toThrow(/no matching capability/i);
+      expect(warns).toEqual([]);
+    });
+
+    it("a scene the LAN could not carry is reported with the way it really went", async () => {
+      const results: Array<{ transport: string; ok: boolean }> = [];
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      router.setLanClient(makeLanStub().client);
+      router.setRateLimiter(makeRateLimiter());
+      router.setCloudClient(makeCloudStub().client);
+      router.onCommandResult = (_, r) => results.push(r);
+      const device = makeDevice();
+      await router.sendCommand(device, "lightScene", "1");
+      expect(results).toMatchObject([{ transport: "Cloud (no LAN data)", ok: true }]);
+      expect(router.transportUsed(device, "lightScene")).toBe("cloud");
+    });
+
+    // K-05: ioBroker does not convert a written value to the datapoint's type.
+    it.each([
+      ["false", false],
+      ["0", false],
+      [0, false],
+      ["true", true],
+      [1, true],
+    ])("reads the switch value %j as %s on every way", async (written, on) => {
+      const lan = makeLanStub();
+      const viaLan = new CommandRouter(mockLog, noopTimers, registry);
+      viaLan.setLanClient(lan.client);
+      expect(await viaLan.sendCommand(makeDevice(), "power", written)).toBe(on);
+      expect(lan.calls.find(c => c.method === "setPower")?.args[1]).toBe(on);
+
+      const cloud = makeCloudStub();
+      const viaCloud = new CommandRouter(mockLog, noopTimers, registry);
+      viaCloud.setCloudClient(cloud.client);
+      viaCloud.setRateLimiter(makeRateLimiter());
+      const cloudOnly = makeDevice({ lanIp: undefined, channels: { lan: false, mqtt: false, cloud: true } });
+      expect(await viaCloud.sendCommand(cloudOnly, "power", written)).toBe(on);
+      await viaCloud.sendCapabilityCommand(cloudOnly, "devices.capabilities.toggle", "oscillationToggle", written);
+      expect(cloud.calls.map(c => c.value)).toEqual([on ? 1 : 0, on ? 1 : 0]);
+    });
+
+    it.each(["maybe", "", 7, null])("refuses %j as a switch value instead of switching", async written => {
+      const lan = makeLanStub();
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      router.setLanClient(lan.client);
+      await expect(router.sendCommand(makeDevice(), "power", written)).rejects.toThrow(/neither on nor off/);
+      expect(lan.calls).toEqual([]);
+    });
+
+    it.each([
+      ["brightness", "50", 50],
+      ["colorTemperature", "4000", 4000],
+      ["segmentBrightness:2", "30", 30],
+      ["colorRgb", "ff6600", "#ff6600"],
+      ["colorRgb", "#FF6600", "#ff6600"],
+    ])("reads %s written as the text %j and hands back %j", async (command, written, sent) => {
+      const lan = makeLanStub();
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      router.setLanClient(lan.client);
+      expect(await router.sendCommand(makeDevice(), command, written)).toBe(sent);
+      expect(lan.calls.length).toBeGreaterThan(0);
+    });
+
+    it.each([
+      ["brightness", "bright"],
+      ["brightness", null],
+      ["colorTemperature", "warm"],
+      ["colorTemperature", 0],
+      ["colorRgb", "red"],
+      ["colorRgb", "#f60"],
+      ["segmentColor:2", "red"],
+      ["segmentBrightness:2", ""],
+    ])("refuses %s = %j instead of sending black, dark or the warmest white", async (command, written) => {
+      const lan = makeLanStub();
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      router.setLanClient(lan.client);
+      await expect(router.sendCommand(makeDevice(), command, written)).rejects.toThrow(
+        /is no (number|colour|Kelvin value)/,
+      );
+      expect(lan.calls).toEqual([]);
+    });
+
     it("a cloud command for a capability the device does not have rejects", async () => {
       const limiter = makeRateLimiter();
       const router = new CommandRouter(mockLog, noopTimers, registry);
@@ -630,15 +722,43 @@ describe("CommandRouter", () => {
       expect(result).toEqual({ segments: [0, 1, 2, 3], color: undefined, brightness: 25 });
     });
 
-    it("rejects brightness above 100", () => {
+    it.each([
+      ["a brightness above 100", "0-3::150"],
+      ["a brightness above 100 beside a good colour", "0-3:#ff0000:150"],
+      ["a brightness that is no number beside a good colour", "0-3:#ff0000:x"],
+      ["a colour that is none beside a good brightness", "0-3:#zzz:50"],
+      ["a segment that is no number beside a good one", "0,1x:#ff0000:50"],
+      ["an open range beside a good segment", "0,3-:#ff0000:50"],
+      ["a range that runs backwards beside a good segment", "0,5-2:#ff0000"],
+      ["a brightness that only starts with a number", "1:#ff0000:5o"],
+    ])("refuses the whole batch for %s — half of it is not what was written (GV-13)", (_what, batch) => {
       const router = new CommandRouter(mockLog, noopTimers, registry);
-      const result = router.parseSegmentBatch(makeDevice(), "0-3::150");
-      expect(result?.brightness).toBeUndefined();
+      expect(router.parseSegmentBatch(makeDevice(), batch)).toBeNull();
+    });
+
+    it("passes over an empty piece of the list — nothing is written there", () => {
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      expect(router.parseSegmentBatch(makeDevice(), "1,2,:#ff0000")?.segments).toEqual([1, 2]);
+      expect(router.parseSegmentBatch(makeDevice(), ",:#ff0000")).toBeNull();
     });
 
     it("rejects non-string input", () => {
       const router = new CommandRouter(mockLog, noopTimers, registry);
       expect(router.parseSegmentBatch(makeDevice(), 42 as unknown as string)).toBeNull();
+    });
+
+    it("reads blanks around the parts and a trailing separator", () => {
+      const router = new CommandRouter(mockLog, noopTimers, registry);
+      expect(router.parseSegmentBatch(makeDevice(), " 0 , 2 - 3 : #ff0000 : 50 ")).toEqual({
+        segments: [0, 2, 3],
+        color: 0xff0000,
+        brightness: 50,
+      });
+      expect(router.parseSegmentBatch(makeDevice(), "0:#ff0000:")).toEqual({
+        segments: [0],
+        color: 0xff0000,
+        brightness: undefined,
+      });
     });
   });
 
@@ -1695,6 +1815,23 @@ describe("a command that never reached Govee is sent again at once (issue #51)",
     await expect(b.router.sendCommand(device, "power", true)).rejects.toThrow("EAI_AGAIN");
     expect(b.pauses).toEqual([]);
     expect(b.calls).toHaveLength(2);
+  });
+
+  it("another segment of the same light does not supersede it — each segment is its own datapoint", async () => {
+    // Until 3.3.0 a single segment shared the key of its capability: a write to segment 2 dropped the retry of segment 1.
+    const ref: { router?: CommandRouter } = {};
+    const device = cloudLight();
+    let wrote = false;
+    const b = bench([() => Promise.reject(neverSent())], () => {
+      if (!wrote) {
+        wrote = true;
+        void ref.router?.sendCommand(device, "segmentColor:2", "#00ff00");
+      }
+    });
+    ref.router = b.router;
+    await b.router.sendCommand(device, "segmentColor:1", "#ff0000");
+    const sent = b.calls.map(c => (c as unknown[])[4]);
+    expect(sent.filter(v => (v as { segment: number[] }).segment[0] === 1)).toHaveLength(2);
   });
 
   it("another datapoint of the same device does not supersede it", async () => {

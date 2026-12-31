@@ -50,19 +50,22 @@ export interface CloudStateLoaderAdapter {
 /** The datapoint a target temperature is written to. */
 const TARGET_TEMPERATURE = "target_temperature";
 
-/** Measurement last written per state path, per adapter (D9) — its time, for a temperature with the unit shown. */
-const measuredWrites = new WeakMap<CloudStateLoaderAdapter, Map<string, string>>();
+/**
+ * Measurement last written per state path (D9) — its time, for a temperature with the unit shown. It goes with the
+ * device: one deleted and taken back in the same run has new, empty datapoints.
+ */
+const measuredWrites = new WeakMap<GoveeDevice, Map<string, string>>();
 
 /**
- * The measurements this adapter already wrote.
+ * The measurements already written for a device.
  *
- * @param adapter Adapter surface
+ * @param device The device
  */
-function measuredWritesOf(adapter: CloudStateLoaderAdapter): Map<string, string> {
-  let map = measuredWrites.get(adapter);
+function measuredWritesOf(device: GoveeDevice): Map<string, string> {
+  let map = measuredWrites.get(device);
   if (!map) {
     map = new Map();
-    measuredWrites.set(adapter, map);
+    measuredWrites.set(device, map);
   }
   return map;
 }
@@ -359,7 +362,7 @@ export async function applyCloudCapabilities(
   // A reading that carries its measurement time (the account list's `lastTime`) is written with that time as `ts`,
   // and like every other only when the value changed (fleet rule, round 104). The same measurement polled again is
   // never written over what a newer reading brought meanwhile.
-  const measured = measuredWritesOf(adapter);
+  const measured = measuredWritesOf(device);
   const write = (statePath: string, mapped: CloudStateValue, unit?: TemperatureUnit): Promise<unknown> => {
     if (mapped.ts !== undefined) {
       // With its value: another unit or calibration shows the same measurement differently.

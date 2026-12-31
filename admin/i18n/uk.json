@@ -47,7 +47,6 @@
   "lightScene": "Світлова сцена",
   "localSnapshot": "Локальний знімок",
   "localSnapshotDesc": "Знімки, збережені цим адаптером на сервері ioBroker. Незалежно від додатка Govee Home.",
-  "logAbortFailed": "Майстер припинив роботу після тайм-ауту: {msg}",
   "manualListDesc": "Індекси та діапазони через кому, напр. «0-9» або «0-8,10-14» (лише якщо manual_mode=true)",
   "manualSegmentList": "Список ручних сегментів",
   "manualSegmentsActive": "Ручні сегменти активні",

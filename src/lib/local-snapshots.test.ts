@@ -445,26 +445,60 @@ describe("LocalSnapshotStore", () => {
   it("refuses to write onto a device that is not in the tree", async () => {
     // A device that left the account has no object; writing `native` there
     // would create a bare object that nothing ever deletes.
-    const warns: string[] = [];
     const mock = createMockAdapter();
     seedDevices(mock.objects);
-    const s = new LocalSnapshotStore(
-      mock.adapter,
-      { ...mockLog, warn: (m: string) => warns.push(m) },
-      new DeviceIdRegistry(),
-    );
+    const s = new LocalSnapshotStore(mock.adapter, mockLog, new DeviceIdRegistry());
     await s.init();
-    await s.saveSnapshot("H7000", "AABBCCDDEEFF9999", {
-      name: "Orphan",
+    await expect(
+      s.saveSnapshot("H7000", "AABBCCDDEEFF9999", {
+        name: "Orphan",
+        power: true,
+        brightness: 1,
+        colorRgb: "#000000",
+        colorTemperature: 0,
+        savedAt: 1,
+      }),
+    ).rejects.toThrow("devices.h7000-9999 does not exist");
+    expect(mock.objects.has("devices.h7000-9999")).toBe(false);
+    expect(s.getSnapshots("H7000", "AABBCCDDEEFF9999")).toEqual([]);
+  });
+
+  it("a write that fails is thrown and leaves the list as it was — saved and deleted alike", async () => {
+    // Until 3.3.0 the failure was one warning in here: the caller went on, logged
+    // "saved" and confirmed the command, and the list held the entry until the restart.
+    const mock = createMockAdapter();
+    seedDevices(mock.objects);
+    const s = new LocalSnapshotStore(mock.adapter, mockLog, new DeviceIdRegistry());
+    await s.init();
+    const snap = (name: string, brightness: number): LocalSnapshot => ({
+      name,
       power: true,
-      brightness: 1,
+      brightness,
       colorRgb: "#000000",
       colorTemperature: 0,
       savedAt: 1,
     });
-    expect(mock.objects.has("devices.h7000-9999")).toBe(false);
-    expect(warns).toHaveLength(1);
-    expect(warns[0]).toContain("devices.h7000-9999 does not exist");
+    await s.saveSnapshot("H6160", "AABBCCDDEEFF0011", snap("Kept", 10));
+    mock.adapter.extendObject = () => Promise.reject(new Error("db down"));
+
+    await expect(s.saveSnapshot("H6160", "AABBCCDDEEFF0011", snap("Lost", 20))).rejects.toThrow("db down");
+    await expect(s.saveSnapshot("H6160", "AABBCCDDEEFF0011", snap("Kept", 99))).rejects.toThrow("db down");
+    await expect(s.deleteSnapshot("H6160", "AABBCCDDEEFF0011", "Kept")).rejects.toThrow("db down");
+    expect(s.getSnapshots("H6160", "AABBCCDDEEFF0011")).toEqual([snap("Kept", 10)]);
+  });
+
+  it("an entry that is no snapshot is left out — the others stay usable", async () => {
+    // A `null` in the stored list broke every later save and delete of the device.
+    const mock = createMockAdapter();
+    seedDevices(mock.objects);
+    const good = { name: "Good", power: true, brightness: 10, colorRgb: "#111111", colorTemperature: 0, savedAt: 1 };
+    mock.objects.get("devices.h6160-0011")!.native!.localSnapshots = JSON.stringify({
+      snapshots: [null, "text", 7, [], { power: true }, good],
+    });
+    const s = new LocalSnapshotStore(mock.adapter, mockLog, new DeviceIdRegistry());
+    await s.init();
+    expect(s.getSnapshots("H6160", "AABBCCDDEEFF0011")).toEqual([good]);
+    expect(await s.deleteSnapshot("H6160", "AABBCCDDEEFF0011", "Good")).toBe(true);
   });
 
   it("stays closed when the device objects cannot be read", async () => {
@@ -481,14 +515,16 @@ describe("LocalSnapshotStore", () => {
     );
     await s.init();
     expect(warns[0]).toContain("device objects unreadable");
-    await s.saveSnapshot("H6160", "AABBCCDDEEFF0011", {
-      name: "Lost",
-      power: true,
-      brightness: 1,
-      colorRgb: "#000000",
-      colorTemperature: 0,
-      savedAt: 1,
-    });
+    await expect(
+      s.saveSnapshot("H6160", "AABBCCDDEEFF0011", {
+        name: "Lost",
+        power: true,
+        brightness: 1,
+        colorRgb: "#000000",
+        colorTemperature: 0,
+        savedAt: 1,
+      }),
+    ).rejects.toThrow("not initialised");
     expect(mock.extendCalls).toHaveLength(0);
   });
 });
@@ -754,30 +790,23 @@ describe("LocalSnapshotStore — carry-over from the instance data directory of 
 
 describe("LocalSnapshotStore — storage not initialised", () => {
   it("refuses to save and says why instead of pretending it worked", async () => {
-    const warns: string[] = [];
     const mock = createMockAdapter();
-    const store = new LocalSnapshotStore(
-      mock.adapter,
-      {
-        ...mockLog,
-        warn: (m: string) => warns.push(m),
-      },
-      new DeviceIdRegistry(),
-    );
+    const store = new LocalSnapshotStore(mock.adapter, mockLog, new DeviceIdRegistry());
     // init() deliberately NOT called — mirrors a start where the objects are
     // not reachable. Saving anyway would put the snapshot in the in-memory
     // cache only: the dropdown shows it, and it is gone after the next restart.
-    await store.saveSnapshot("H6160", "AABBCCDDEEFF0011", {
-      name: "Ghost",
-      power: true,
-      brightness: 80,
-      colorRgb: "#ff6600",
-      colorTemperature: 0,
-      savedAt: 1712700000,
-    });
-
-    expect(warns).toHaveLength(1);
-    expect(warns[0]).toContain("not initialised");
+    await expect(
+      store.saveSnapshot("H6160", "AABBCCDDEEFF0011", {
+        name: "Ghost",
+        power: true,
+        brightness: 80,
+        colorRgb: "#ff6600",
+        colorTemperature: 0,
+        savedAt: 1712700000,
+      }),
+    ).rejects.toThrow("not initialised");
+    // A delete must not claim the name is unknown — the list was never read.
+    await expect(store.deleteSnapshot("H6160", "AABBCCDDEEFF0011", "Ghost")).rejects.toThrow("not initialised");
     expect(store.getSnapshots("H6160", "AABBCCDDEEFF0011")).toEqual([]);
     expect(mock.extendCalls).toHaveLength(0);
   });

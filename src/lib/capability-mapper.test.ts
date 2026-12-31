@@ -171,6 +171,14 @@ describe("resolveWorkModeStruct", () => {
     expect(resolveWorkModeStruct(h7127Cap, "1", "3", "workMode")).toEqual({ workMode: 1, modeValue: 3 });
   });
 
+  it("a WRITTEN level the mode does not have is refused, not swapped for its first one", () => {
+    expect(resolveWorkModeStruct(h7127Cap, "1", "99", "modeValue")).toBeNull();
+  });
+
+  it("a WRITTEN level that is no number is refused where the mode takes a range", () => {
+    expect(resolveWorkModeStruct(humidifierCap, "3", "wet", "modeValue")).toBeNull();
+  });
+
   it("dropdown case: an alien level falls back to that mode's first one", () => {
     expect(resolveWorkModeStruct(h7127Cap, "1", "99", "workMode")).toEqual({ workMode: 1, modeValue: 1 });
   });
@@ -200,6 +208,28 @@ describe("resolveWorkModeStruct", () => {
 
   it("no-levels device: every mode sends 0", () => {
     expect(resolveWorkModeStruct(h7121Cap, "16", null, "workMode")).toEqual({ workMode: 16, modeValue: 0 });
+  });
+
+  it("the range of the level field itself counts where the modes name none (H7102, H7130)", () => {
+    // test/fixtures/inventory/govee-cloud.json: INTEGER with a range, no option list. The level never went out.
+    const fan = workModeCapFixture(
+      [
+        { name: "Normal", value: 1 },
+        { name: "Sleep", value: 5 },
+      ],
+      [],
+    );
+    fan.parameters!.fields = fan.parameters!.fields!.map(f =>
+      f.fieldName === "modeValue"
+        ? { fieldName: "modeValue", dataType: "INTEGER", range: { min: 1, max: 8, precision: 1 } }
+        : f,
+    );
+    expect(resolveWorkModeStruct(fan, "1", 2, "modeValue")).toEqual({ workMode: 1, modeValue: 2 });
+    expect(resolveWorkModeStruct(fan, "1", 20, "modeValue")).toEqual({ workMode: 1, modeValue: 8 });
+    expect(resolveWorkModeStruct(fan, "1", "fast", "modeValue")).toBeNull();
+    // Another mode keeps the level, and one never read starts at the lowest — 0 lies outside.
+    expect(resolveWorkModeStruct(fan, "5", 3, "workMode")).toEqual({ workMode: 5, modeValue: 3 });
+    expect(resolveWorkModeStruct(fan, "5", null, "workMode")).toEqual({ workMode: 5, modeValue: 1 });
   });
 
   it("returns null when the mode cannot be resolved", () => {
@@ -1467,6 +1497,14 @@ describe("CapabilityMapper", () => {
       };
       const result = mapCloudStateValue(cap);
       expect(result!.value).toBe("#000000");
+    });
+
+    it.each([
+      ["color_setting", "colorRgb", { r: 1 }],
+      ["on_off", "powerSwitch", { on: 1 }],
+      ["toggle", "nightlightToggle", "unknown"],
+    ])("a value of %s/%s nobody can read is no value — never black, never off", (kind, instance, value) => {
+      expect(mapCloudStateValue({ type: `devices.capabilities.${kind}`, instance, state: { value } })).toBeNull();
     });
 
     it("should map colorRgb white (16777215)", () => {

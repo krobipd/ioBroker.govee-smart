@@ -236,6 +236,41 @@ describe("GoveeOpenapiMqttClient", () => {
       client.disconnect();
     });
 
+    it("a subscribe failure that went away gets its one 'restored' line, and a new one is said again", () => {
+      // The failure stood under a key of its own that nothing ever cleared: no "restored" line, and a second
+      // rejection weeks later stayed on debug.
+      const t = makeCapturingTimers();
+      const loud: string[] = [];
+      const log = {
+        ...mockLog,
+        info: (m: string) => void loud.push(`info ${m}`),
+        warn: (m: string) => void loud.push(`warn ${m}`),
+      } as ioBroker.Logger;
+      const client = new GoveeOpenapiMqttClient("key", log, t.timers);
+      client.connect(
+        () => {},
+        () => {},
+      );
+      const fake = mqttMock.clients[0];
+      const round = (fails: boolean): void => {
+        mqttMock.setSubscribeBehavior(cb => cb(fails ? new Error("policy denied") : null));
+        fake.emit("connect");
+        if (fails) {
+          fake.emit("close");
+        }
+      };
+      round(true);
+      round(true); // the same failure again: debug
+      round(false);
+      round(true);
+      expect(loud.map(l => /^(\w+ .*?(?:subscribe failed|restored))/.exec(l)?.[1])).toEqual([
+        "warn Cloud-events subscribe failed",
+        "info Cloud-events connection restored",
+        "warn Cloud-events subscribe failed",
+      ]);
+      client.disconnect();
+    });
+
     it("connects at most once a minute — its declared connection window (api-limits.json), also across a restart", () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       try {

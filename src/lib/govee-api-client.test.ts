@@ -213,6 +213,32 @@ describe("GoveeApiClient — library walkers (walkCategories)", () => {
       ]);
     });
 
+    it("an effect that is none, or a speed block with odd fields, costs that part — not the whole library", async () => {
+      mockHttp.mockResolvedValue(
+        httpOk({
+          data: {
+            categories: [
+              {
+                scenes: [
+                  { sceneName: "Gap", lightEffects: [null, "x", { sceneCode: 9 }] },
+                  { sceneName: "Text", lightEffects: [{ sceneCode: 10, speedInfo: "fast" }] },
+                  {
+                    sceneName: "Odd",
+                    lightEffects: [{ sceneCode: 11, speedInfo: { supSpeed: true, speedIndex: "2", config: {} } }],
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+      );
+      expect(await new GoveeApiClient(apiLog).fetchSceneLibrary("H61BE")).toEqual([
+        { name: "Gap", sceneCode: 9, sceneType: null },
+        { name: "Text", sceneCode: 10, sceneType: null },
+        { name: "Odd", sceneCode: 11, sceneType: null, speedInfo: { supSpeed: true, speedIndex: 0, config: "" } },
+      ]);
+    });
+
     it("returns [] for a non-array categories payload", async () => {
       mockHttp.mockResolvedValue(httpOk({ data: { categories: "broken" } }));
       expect(await new GoveeApiClient(apiLog).fetchSceneLibrary("H61BE")).toEqual([]);

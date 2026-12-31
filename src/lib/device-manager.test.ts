@@ -575,6 +575,33 @@ describe("DeviceManager", () => {
       expect(updatedState!.colorRgb).toBeNull();
     });
 
+    it("a report writes only what it carries — a missing field keeps the datapoint (GV-13, GV-32)", () => {
+      const updates: Array<{ state: Partial<DeviceState>; powerFlipped: boolean }> = [];
+      dm.setCallbacks({
+        onUpdate: (_dev, state, ctx) => {
+          updates.push({ state, powerFlipped: ctx?.powerFlipped === true });
+        },
+        onLanDeviceReady: () => {},
+        onCloudDataReady: () => {},
+        onGroupMembersReady: () => {},
+      });
+      dm.handleLanDiscovery({ ip: "192.168.1.100", device: "AABBCCDDEEFF0011", sku: "H6160" });
+      const none = { onOff: null, brightness: null, color: null, colorTemInKelvin: null };
+      const color = { r: 0, g: 255, b: 0 };
+      dm.handleLanStatus("192.168.1.100", { onOff: 1, brightness: 50, color, colorTemInKelvin: 0 });
+      updates.length = 0;
+
+      dm.handleLanStatus("192.168.1.100", { ...none, brightness: 70 });
+      // The colour mode needs both fields — one alone decides nothing.
+      dm.handleLanStatus("192.168.1.100", { ...none, onOff: 1, color });
+      dm.handleLanStatus("192.168.1.100", { ...none, onOff: 0, colorTemInKelvin: 4000 });
+      expect(updates).toEqual([
+        { state: { brightness: 70 }, powerFlipped: false },
+        { state: { power: true }, powerFlipped: false },
+        { state: { power: false }, powerFlipped: true },
+      ]);
+    });
+
     it("should ignore unknown IP addresses", () => {
       let updateCalled = false;
       dm.setCallbacks({
@@ -3815,6 +3842,19 @@ describe("DeviceManager — loadFromCache merge", () => {
         };
       }
 
+      it("a device deleted and taken back in the same run is told again — its datapoint is a new one", async () => {
+        const { dm: dm2, poll, missing } = rig("H5179");
+        await poll({ fahOpen: true });
+        expect(missing).toHaveLength(1);
+        await poll({ fahOpen: true });
+        expect(missing).toHaveLength(1);
+        dm2.forgetDeletedDevice("H5179", "AABBCCDDEEFF110B");
+        dm2.handleLanDiscovery({ ip: "192.168.1.53", device: "AABBCCDDEEFF110B", sku: "H5179" });
+        Object.assign(dm2.getDevices()[0], { type: "devices.types.thermometer", capabilities: [TEMPERATURE] });
+        await poll({ fahOpen: true });
+        expect(missing).toHaveLength(2);
+      });
+
       it("a device without a temperature is not built for a unit, and nothing is missing at it", async () => {
         const { dev, poll, builds, missing } = rig("H5179");
         dev.capabilities = [];
@@ -4475,6 +4515,20 @@ describe("DeviceManager — loadDeviceScenes snapshot resolution (Issue #13)", (
       getDiyScenes: () => Promise.resolve([]),
     } as never);
     expect((await dm.refreshSceneDataForDevice("AABBCCDDEEFF0011")).ran).toBe(false);
+  });
+
+  it("a refresh whose list of own scenes Govee did not answer has not run either (GV-13)", async () => {
+    // The button is pressed for exactly that list: a scene just built in the app. Until 3.3.0 the failure was a debug line.
+    const device = createTestDevice();
+    (dm as any).devices.set("H6160_aabbccddeeff0011", device);
+    dm.setCloudClient({
+      getDevices: () =>
+        Promise.resolve([{ sku: "H6160", device: "AABBCCDDEEFF0011", deviceName: "Test Light", capabilities: [] }]),
+      getScenes: () => Promise.resolve({ lightScenes: [], diyScenes: [], snapshots: [] }),
+      getDiyScenes: () => Promise.reject(new HttpError("HTTP 503", 503, {})),
+    } as never);
+    expect((await dm.refreshSceneDataForDevice("AABBCCDDEEFF0011")).ran).toBe(false);
+    expect(device.scenesChecked, "the scene list itself was answered").toBe(true);
   });
 
   it("a refresh without the Cloud or for an unknown device has not run", async () => {
@@ -7330,6 +7384,16 @@ describe("askStatus and the broker read-back — asking a device over the accoun
     b.setAnswer(false);
     await expect(b.dm.askStatus(b.device, 3000)).resolves.toEqual({ sent: false, cmdVersion: 2 });
     expect(b.device.lastStatusRequestAt).toBeUndefined();
+  });
+
+  it("a request that did not go out leaves the wait of another one alone, and no timer behind", async () => {
+    const b = bench();
+    const first = b.dm.askStatus(b.device, 3000);
+    b.setAnswer(false);
+    await b.dm.askStatus(b.device, 3000);
+    expect(() => b.fire(1)).toThrow(); // only the first request waits
+    b.answer();
+    expect((await first).answeredAfterMs).toBeTypeOf("number");
   });
 
   it("a device that stays silent is no answer — and a second report asking at the same time still gets its own", async () => {

@@ -1,4 +1,5 @@
 import { declaredOptionValue, pickOption, resolveWorkModeStruct } from "../capability-mapper";
+import { readOrder } from "../command-router";
 import type { DeviceManager } from "../device-manager";
 import { GOVEE_CAP_TYPE } from "../govee-constants";
 import type { GoveeLanClient } from "../govee-lan-client";
@@ -13,7 +14,7 @@ import {
   targetUnitOf,
   type TemperatureUnit,
 } from "../temperature";
-import { deviceLabel, errText, type GoveeDevice } from "../types";
+import { coerceFiniteNumber, coerceSwitch, deviceLabel, errText, type GoveeDevice } from "../types";
 import { parseSegmentList } from "../segment-list";
 import { resolveStatesValue } from "../dropdown-labels";
 import { optionLabelsFor } from "../value-labels";
@@ -106,33 +107,30 @@ export function findDeviceForState(adapter: StateChangeRouterAdapter, localId: s
 }
 
 /**
- * Resolve a dropdown-state input value against the state's common.states
- * map. Returns the canonical key (always String form) so a user can write
- * either the index ("1"), the index as a number (1) or the label name
- * ("Aurora", case-insensitive) — all three land at the same canonical
- * value for the rest of the handler.
+ * Read a written value the way its datapoint means it — here, once, so every
+ * path behind it compares, sends and confirms the same value.
  *
- * Non-dropdown states (no common.states), reset sentinels (0/"0"/"") and
- * non-string/number inputs are passed through unchanged. A dropdown input
- * that doesn't match any key or label returns ok=false so the caller can
- * warn and skip the command.
+ * ioBroker does not convert what is written: a script or a visualisation may
+ * write "false" or 0 to a switch and "50" to a number. Both are read in the
+ * datapoint's own type.
+ *
+ * A dropdown (common.states) returns the canonical key (always String form),
+ * so a user can write either the index ("1"), the index as a number (1) or
+ * the label name ("Aurora", case-insensitive). Its reset sentinels (0/"0"/"")
+ * and every other datapoint pass through unchanged. A value the datapoint
+ * cannot carry returns ok=false with the reason, so the caller can warn and
+ * skip the command.
  *
  * @param adapter The adapter surface
  * @param id The full state id
  * @param raw The written value
  */
-export async function resolveDropdownInput(
+export async function resolveWrittenValue(
   adapter: StateChangeRouterAdapter,
   id: string,
   raw: ioBroker.StateValue,
-): Promise<{ val: ioBroker.StateValue; ok: boolean }> {
+): Promise<{ val: ioBroker.StateValue; ok: true } | { ok: false; reason: string }> {
   if (raw === null || raw === undefined) {
-    return { val: raw, ok: true };
-  }
-  if (raw === 0 || raw === "0" || raw === "") {
-    return { val: raw, ok: true };
-  }
-  if (typeof raw !== "number" && typeof raw !== "string") {
     return { val: raw, ok: true };
   }
   const obj = (await adapter.getObjectAsync(id)) as { common?: { states?: unknown; type?: string } } | null | undefined;
@@ -146,6 +144,14 @@ export async function resolveDropdownInput(
   // humidifier upgrade path). No state definition in this adapter combines
   // `type: "number"` with `states`, so this gate is inert everywhere else.
   if (obj?.common?.type === "number") {
+    const val = coerceFiniteNumber(raw);
+    return val === null ? { ok: false, reason: "Not a number" } : { val, ok: true };
+  }
+  if (obj?.common?.type === "boolean") {
+    const val = coerceSwitch(raw);
+    return val === null ? { ok: false, reason: "Neither on nor off" } : { val, ok: true };
+  }
+  if (raw === 0 || raw === "0" || raw === "" || (typeof raw !== "number" && typeof raw !== "string")) {
     return { val: raw, ok: true };
   }
   const states = obj?.common?.states;
@@ -165,7 +171,7 @@ export async function resolveDropdownInput(
   if (resolved) {
     return { val: resolved.key, ok: true };
   }
-  return { val: raw, ok: false };
+  return { ok: false, reason: "Unknown dropdown value" };
 }
 
 /**
@@ -179,7 +185,8 @@ export async function resolveDropdownInput(
  * @param prefix        The device's state-tree prefix
  * @param changedSuffix Which datapoint the user wrote
  * @param newValue      The written value
- * @returns true when a command was dispatched (the caller acks the state)
+ * @returns The value to ack on the written datapoint — for a level the one that went out after the mode's range cut
+ *   it — or null when nothing was sent
  */
 export async function sendWorkModeCommand(
   adapter: StateChangeRouterAdapter,
@@ -187,11 +194,11 @@ export async function sendWorkModeCommand(
   prefix: string,
   changedSuffix: string,
   newValue: ioBroker.StateValue,
-): Promise<boolean> {
+): Promise<ioBroker.StateValue> {
   const cap = device.capabilities.find(c => c.type === GOVEE_CAP_TYPE.WORK_MODE && c.instance === "workMode");
   if (!cap) {
     adapter.log.warn(`${deviceLabel(device)}: no work mode capability — ignoring the write`);
-    return false;
+    return null;
   }
   const base = `${adapter.namespace}.${prefix}.control`;
   const changed = changedSuffix === "control.mode_value" ? "modeValue" : "workMode";
@@ -207,10 +214,10 @@ export async function sendWorkModeCommand(
       `${deviceLabel(device)}: could not resolve a work mode from ` +
         `${JSON.stringify(workModeKey)}/${JSON.stringify(modeValueKey)} — ignoring the write`,
     );
-    return false;
+    return null;
   }
   await adapter.deviceManager!.sendCapabilityCommand(device, GOVEE_CAP_TYPE.WORK_MODE, "workMode", struct);
-  return true;
+  return changed === "modeValue" && typeof newValue === "number" ? struct.modeValue : newValue;
 }
 
 /**
@@ -505,9 +512,9 @@ export async function onStateChange(
     .getDiagnostics()
     .addLog(device.deviceId, "debug", `User-write ${stateSuffix}=${JSON.stringify(state.val)}`);
 
-  const resolved = await resolveDropdownInput(adapter, id, state.val);
+  const resolved = await resolveWrittenValue(adapter, id, state.val);
   if (!resolved.ok) {
-    adapter.log.warn(`Unknown dropdown value for ${id}: ${String(state.val)} — ignoring`);
+    adapter.log.warn(`${resolved.reason} for ${id}: ${String(state.val)} — ignoring`);
     return;
   }
   const val = resolved.val;
@@ -518,7 +525,8 @@ export async function onStateChange(
   if (device.groupMembers) {
     const allTook = await adapter.groupFanout!.fanOut(device, stateSuffix, val);
     if (allTook) {
-      await adapter.setState(id, { val, ack: true });
+      const sent = readOrder(dropdownReset.stateToCommand(stateSuffix) ?? "", val) as ioBroker.StateValue;
+      await adapter.setState(id, { val: sent, ack: true });
       await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
     }
     return;
@@ -526,20 +534,14 @@ export async function onStateChange(
 
   // Local snapshot commands (no Cloud/MQTT needed)
   if (stateSuffix === "snapshots.snapshot_save" && typeof val === "string" && val.trim()) {
-    await adapter.snapshotHandler!.save(device, val.trim());
-    await adapter.setState(id, { val: "", ack: true });
+    if (await ranLocally(adapter, device, () => adapter.snapshotHandler!.save(device, val.trim()))) {
+      await adapter.setState(id, { val: "", ack: true });
+    }
     return;
   }
   if (stateSuffix === "snapshots.snapshot_local") {
     if (val !== "0" && val !== 0) {
-      try {
-        await adapter.snapshotHandler!.restore(device, val);
-      } catch (err) {
-        // The restore replays sendCommand, which refuses a command it cannot
-        // place (F9). Same outcome as every other refused command: no ack,
-        // one warn with the reason — not main's "onStateChange crashed".
-        adapter.log.warn(`Command failed for ${deviceLabel(device)}: ${describeError(err)}`);
-        adapter.log.debug(`Command failed for ${deviceLabel(device)} — raw: ${errText(err)}`);
+      if (!(await ranLocally(adapter, device, () => adapter.snapshotHandler!.restore(device, val)))) {
         return;
       }
       await dropdownReset.resetRelatedDropdowns(adapter, prefix, "snapshotLocal", state.ts);
@@ -548,8 +550,9 @@ export async function onStateChange(
     return;
   }
   if (stateSuffix === "snapshots.snapshot_delete" && typeof val === "string" && val.trim()) {
-    await adapter.snapshotHandler!.delete(device, val.trim());
-    await adapter.setState(id, { val: "", ack: true });
+    if (await ranLocally(adapter, device, () => adapter.snapshotHandler!.delete(device, val.trim()))) {
+      await adapter.setState(id, { val: "", ack: true });
+    }
     return;
   }
 
@@ -623,18 +626,21 @@ export async function onStateChange(
   // Persist to SKU cache so the user's choice survives a restart.
   if (command === "sceneSpeed") {
     const level = typeof val === "number" ? val : parseInt(String(val), 10);
-    if (!isNaN(level)) {
-      device.sceneSpeed = level;
-      adapter.deviceManager?.persistDeviceToCache(device);
+    if (isNaN(level)) {
+      adapter.log.warn(`Command failed for ${deviceLabel(device)}: scene speed ${JSON.stringify(val)} is no number`);
+      return;
     }
+    device.sceneSpeed = level;
+    adapter.deviceManager?.persistDeviceToCache(device);
     await adapter.setState(id, { val, ack: true });
     return;
   }
 
   try {
     if (command === "workMode") {
-      if (await sendWorkModeCommand(adapter, device, prefix, stateSuffix, val)) {
-        await ackUnlessReported(adapter, device, id, stateSuffix, val);
+      const sent = await sendWorkModeCommand(adapter, device, prefix, stateSuffix, val);
+      if (sent !== null) {
+        await ackUnlessReported(adapter, device, id, stateSuffix, sent);
       }
       return;
     }
@@ -692,19 +698,39 @@ export async function onStateChange(
     }
 
     // Ack what went out — the LAN colour temperature is clamped to 2000–9000 K
-    // even where the device declares a wider range (N19). Where the device
-    // reports the value, its report acks it instead (GV-13).
-    const sent = await adapter.deviceManager.sendCommand(device, command, val);
-    await ackUnlessReported(
-      adapter,
-      device,
-      id,
-      stateSuffix,
-      command === "colorTemperature" && typeof sent === "number" ? sent : val,
-    );
+    // even where the device declares a wider range (N19), a value written as
+    // text goes out in its own type (readOrder). Where the device reports the
+    // value, its report acks it instead (GV-13).
+    const sent = ((await adapter.deviceManager.sendCommand(device, command, val)) ?? val) as ioBroker.StateValue;
+    await ackUnlessReported(adapter, device, id, stateSuffix, sent);
     await dropdownReset.resetAfterWrite(adapter, prefix, stateSuffix, val, state.ts);
   } catch (err) {
     adapter.log.warn(`Command failed for ${deviceLabel(device)}: ${describeError(err)}`);
     adapter.log.debug(`Command failed for ${deviceLabel(device)} — raw: ${errText(err)}`);
+  }
+}
+
+/**
+ * Run a local snapshot command. One that fails — the device object did not take the list, or the restore replays a
+ * command the router cannot place (F9) — ends like every other refused command: no ack, one warn with the reason, not
+ * main's "onStateChange crashed" (GV-13).
+ *
+ * @param adapter Adapter surface
+ * @param device The device the snapshot belongs to
+ * @param run The command
+ * @returns True when it ran and may be confirmed
+ */
+async function ranLocally(
+  adapter: Pick<StateChangeRouterAdapter, "log">,
+  device: GoveeDevice,
+  run: () => Promise<void>,
+): Promise<boolean> {
+  try {
+    await run();
+    return true;
+  } catch (err) {
+    adapter.log.warn(`Command failed for ${deviceLabel(device)}: ${describeError(err)}`);
+    adapter.log.debug(`Command failed for ${deviceLabel(device)} — raw: ${errText(err)}`);
+    return false;
   }
 }

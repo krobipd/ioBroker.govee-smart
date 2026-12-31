@@ -168,54 +168,41 @@ export class LocalSnapshotStore {
   }
 
   /**
-   * Save a new snapshot (or overwrite existing with same name). Updates the
-   * in-memory cache synchronously, then persists to the device object.
+   * Save a new snapshot (or overwrite existing with same name). Throws when
+   * the device object did not take it — nothing is saved then.
    *
    * @param sku Product model
    * @param deviceId Device identifier
    * @param snapshot Snapshot data to save
    */
   async saveSnapshot(sku: string, deviceId: string, snapshot: LocalSnapshot): Promise<void> {
-    if (!this.dataAvailable) {
-      this.log.warn(`Cannot save snapshot "${snapshot.name}" — snapshot storage not initialised`);
-      return;
-    }
     const key = this.deviceKey(sku, deviceId);
-    const snapshots = this.cache.get(key) ?? [];
+    const snapshots = [...this.listOf(key)];
     const existing = snapshots.findIndex(s => s.name === snapshot.name);
     if (existing >= 0) {
       snapshots[existing] = snapshot;
     } else {
       snapshots.push(snapshot);
     }
-    this.cache.set(key, snapshots);
     await this.persist(key, snapshots);
     this.log.debug(`Local snapshot saved: "${snapshot.name}" for ${sku}`);
   }
 
   /**
-   * Delete a snapshot by name. Updates the in-memory cache synchronously,
-   * then persists to the device object.
+   * Delete a snapshot by name. Throws when the device object did not take the
+   * shorter list — the snapshot is still there then.
    *
    * @param sku Product model
    * @param deviceId Device identifier
    * @param name Snapshot name to delete
+   * @returns False when the device has no snapshot of that name
    */
   async deleteSnapshot(sku: string, deviceId: string, name: string): Promise<boolean> {
-    if (!this.dataAvailable) {
-      return false;
-    }
     const key = this.deviceKey(sku, deviceId);
-    const snapshots = this.cache.get(key) ?? [];
-    const idx = snapshots.findIndex(s => s.name === name);
-    if (idx < 0) {
+    const before = this.listOf(key);
+    const snapshots = before.filter(s => s.name !== name);
+    if (snapshots.length === before.length) {
       return false;
-    }
-    snapshots.splice(idx, 1);
-    if (snapshots.length === 0) {
-      this.cache.delete(key);
-    } else {
-      this.cache.set(key, snapshots);
     }
     await this.persist(key, snapshots);
     this.log.debug(`Local snapshot deleted: "${name}" for ${sku}`);
@@ -223,18 +210,38 @@ export class LocalSnapshotStore {
   }
 
   /**
-   * Write a device's snapshot list into its device object.
+   * The list a save or delete starts from. Throws while the stored lists were
+   * never read: writing then would put an empty list over the device's real one.
    *
    * @param key device key
-   * @param snapshots Snapshot array to persist
+   */
+  private listOf(key: string): LocalSnapshot[] {
+    if (!this.dataAvailable) {
+      throw new Error("local snapshot storage not initialised");
+    }
+    return this.cache.get(key) ?? [];
+  }
+
+  /**
+   * Make a new list a device's list — in the cache at once, so a second change
+   * builds on it, and in the device object. When the write fails the cache goes
+   * back to the list before, unless a later change already replaced it.
+   *
+   * @param key device key
+   * @param snapshots The new list, a fresh array
    */
   private async persist(key: string, snapshots: LocalSnapshot[]): Promise<void> {
+    const before = this.listOf(key);
+    this.cache.set(key, snapshots);
     try {
       if (!(await this.writeToDevice(key, snapshots))) {
-        this.log.warn(`Snapshot write failed for ${key}: device object devices.${key} does not exist`);
+        throw new Error(`device object devices.${key} does not exist`);
       }
     } catch (e) {
-      this.log.warn(`Snapshot write failed for ${key}: ${errText(e)}`);
+      if (this.cache.get(key) === snapshots) {
+        this.cache.set(key, before);
+      }
+      throw new Error(`Local snapshots of ${key} not written: ${errText(e)}`, { cause: e });
     }
   }
 
@@ -435,11 +442,19 @@ function parseSnapshots(raw: unknown): LocalSnapshot[] | null {
 /**
  * The list of a parsed payload: anything but `{ snapshots: [...] }` answers
  * null — also `null`, a bare string or nothing at all (a file of the old data
- * directory holding `null` was unreadable, unlike an empty field).
+ * directory holding `null` was unreadable, unlike an empty field). An entry
+ * without a name is no snapshot and is left out.
  *
  * @param data The parsed JSON value, or undefined when there is none
  */
 function snapshotsOf(data: unknown): LocalSnapshot[] | null {
   const list = (data as Partial<SnapshotFile> | null | undefined)?.snapshots;
-  return Array.isArray(list) ? list : null;
+  return Array.isArray(list) ? list.filter(isSnapshot) : null;
+}
+
+/**
+ * @param entry One element of a stored list
+ */
+function isSnapshot(entry: unknown): entry is LocalSnapshot {
+  return typeof (entry as Partial<LocalSnapshot> | null)?.name === "string";
 }

@@ -1,5 +1,6 @@
 import {
   capMatchesControl,
+  coerceSwitch,
   deviceLabel,
   errText,
   type CapabilityField,
@@ -77,15 +78,6 @@ export interface StateDefinition {
   capabilityInstance: string;
   /** Target channel (control, scenes, music, snapshots). Defaults to "control". */
   channel?: string;
-}
-
-/**
- * Coerce arbitrary value to boolean. Accepts true/1/"1"/"true" as truthy.
- *
- * @param v Raw value from API
- */
-function coerceBool(v: unknown): boolean {
-  return v === true || v === 1 || v === "1" || v === "true";
 }
 
 /**
@@ -960,6 +952,8 @@ export function classifyModeLevels(
  * @param workModeKey   Current/changed value of `control.work_mode`
  * @param modeValueKey  Current/changed value of `control.mode_value`
  * @param changed       Which of the two the user just wrote
+ * @returns The struct, or null when the written value fits nothing. A level the user WROTE and the mode does not know is
+ *   refused — only a level left over from another mode falls back to the new mode's first one.
  */
 export function resolveWorkModeStruct(
   cap: CloudCapability,
@@ -969,7 +963,8 @@ export function resolveWorkModeStruct(
 ): { workMode: number; modeValue: number } | null {
   const fields = cap.parameters?.fields ?? [];
   const modeOptions = fields.find(f => f && f.fieldName === "workMode")?.options ?? [];
-  const levelOptions = fields.find(f => f && f.fieldName === "modeValue")?.options ?? [];
+  const levelField = fields.find(f => f && f.fieldName === "modeValue");
+  const levelOptions = levelField?.options ?? [];
 
   const pick = pickOption;
 
@@ -994,20 +989,28 @@ export function resolveWorkModeStruct(
     Array.isArray(groupEntry?.options) && groupEntry.options.length > 0 ? groupEntry.options : flatLevels;
 
   if (ownLevels.length > 0) {
-    const chosen = pick(ownLevels, modeValueKey) ?? ownLevels[0];
-    const modeValue = coerceNum(chosen.value);
+    const chosen = pick(ownLevels, modeValueKey) ?? (changed === "workMode" ? ownLevels[0] : undefined);
+    const modeValue = coerceNum(chosen?.value);
     return modeValue === null ? null : { workMode, modeValue };
   }
 
-  const range = (groupEntry as { range?: { min?: unknown; max?: unknown } } | undefined)?.range;
+  // Where the field lists nothing per mode, its own range holds for every mode (H7102, H7130).
+  const ranged = levelOptions.length > 0 ? groupEntry : levelField;
+  const range = (ranged as { range?: { min?: unknown; max?: unknown } } | undefined)?.range;
   const rMin = coerceNum(range?.min);
   const rMax = coerceNum(range?.max);
   if (rMin !== null && rMax !== null) {
     const written = coerceNum(modeValueKey);
+    if (written === null && changed === "modeValue") {
+      return null;
+    }
     const modeValue = written === null ? rMin : Math.min(Math.max(written, rMin), rMax);
     return { workMode, modeValue };
   }
 
+  if (changed === "modeValue") {
+    return null; // this mode takes no level
+  }
   const fallback = coerceNum(groupEntry?.defaultValue);
   return { workMode, modeValue: fallback ?? 0 };
 }
@@ -1667,8 +1670,10 @@ export function mapCloudStateValue(cap: CloudStateCapability): CloudStateValue |
   }
 
   switch (shortType) {
-    case "on_off":
-      return { stateId: "power", value: coerceBool(raw) };
+    case "on_off": {
+      const on = coerceSwitch(raw);
+      return on === null ? null : { stateId: "power", value: on };
+    }
 
     case "range": {
       const n = coerceNum(raw);
@@ -1682,7 +1687,10 @@ export function mapCloudStateValue(cap: CloudStateCapability): CloudStateValue |
 
     case "color_setting":
       if (cap.instance === "colorRgb") {
-        const num = coerceNum(raw) ?? 0;
+        const num = coerceNum(raw);
+        if (num === null) {
+          return null;
+        }
         return {
           stateId: "color_rgb",
           value: rgbToHex((num >> 16) & 0xff, (num >> 8) & 0xff, num & 0xff),
@@ -1699,8 +1707,10 @@ export function mapCloudStateValue(cap: CloudStateCapability): CloudStateValue |
       }
       return null;
 
-    case "toggle":
-      return { stateId: sanitizeId(cap.instance), value: coerceBool(raw) };
+    case "toggle": {
+      const on = coerceSwitch(raw);
+      return on === null ? null : { stateId: sanitizeId(cap.instance), value: on };
+    }
 
     case "mode":
       // Mirror mapMode: every `mode` instance has a datapoint, so every one

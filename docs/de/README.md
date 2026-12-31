@@ -62,6 +62,8 @@ Umzug passiert beim ersten Start von selbst: Werte, Aufzeichnungs-Einstellungen,
 und Aliase ziehen mit, aufgezeichnete Verläufe laufen in ihrer bisherigen Reihe weiter. Skripte und
 Visualisierungen mit den alten IDs müssen angepasst werden.
 
+Wer mit dem sql-Adapter aufzeichnet, startet ihn nach dem Update auf 3.3.0 einmal neu — egal von welcher Version.
+
 ## Ein Problem melden
 
 Im Reiter **Experte** des Adapters auf **Diagnose** drücken, Gerät wählen und den Knopf drücken:

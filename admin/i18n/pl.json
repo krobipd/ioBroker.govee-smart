@@ -47,7 +47,6 @@
   "lightScene": "Scena świetlna",
   "localSnapshot": "Lokalny snapshot",
   "localSnapshotDesc": "Snapshoty zapisane przez ten adapter na serwerze ioBroker. Niezależne od aplikacji Govee Home.",
-  "logAbortFailed": "Kreator przerwał pracę po nieudanym przekroczeniu limitu czasu: {msg}",
   "manualListDesc": "Indeksy i zakresy oddzielone przecinkami, np. \"0-9\" lub \"0-8,10-14\" (tylko jeśli manual_mode=true)",
   "manualSegmentList": "Lista ręcznych segmentów",
   "manualSegmentsActive": "Ręczne segmenty aktywne",

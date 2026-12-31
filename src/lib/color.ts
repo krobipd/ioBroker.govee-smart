@@ -50,6 +50,22 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } {
 }
 
 /**
+ * A written colour as `#rrggbb`. ioBroker does not check what a script writes:
+ * a word or a short form would go out as black ({@link hexToRgb}), so anything
+ * that is not six hex digits is refused.
+ *
+ * @param raw The written value
+ * @throws {Error} When it is no colour
+ */
+export function readColor(raw: unknown): string {
+  const digits = typeof raw === "string" ? /^#?([0-9a-f]{6})$/i.exec(raw.trim())?.[1] : undefined;
+  if (digits === undefined) {
+    throw new Error(`${JSON.stringify(raw)} is no colour (#rrggbb)`);
+  }
+  return `#${digits.toLowerCase()}`;
+}
+
+/**
  * Convert packed RGB integer to hex color string "#RRGGBB"
  *
  * @param rgb Packed integer (r << 16 | g << 8 | b)

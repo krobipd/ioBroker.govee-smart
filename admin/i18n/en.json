@@ -47,7 +47,6 @@
   "lightScene": "Light Scene",
   "localSnapshot": "Local Snapshot",
   "localSnapshotDesc": "Snapshots saved by this adapter on the ioBroker server. Independent of the Govee Home app.",
-  "logAbortFailed": "Wizard abort after timeout failed: {msg}",
   "manualListDesc": "Indices and ranges separated by commas, e.g. \"0-9\" or \"0-8,10-14\" (only if manual_mode=true)",
   "manualSegmentList": "Manual Segment List",
   "manualSegmentsActive": "Manual Segments Active",

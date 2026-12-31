@@ -313,14 +313,14 @@ export interface LanDevice {
 
 /** LAN status response */
 export interface LanStatus {
-  /** Power state (1 = on, 0 = off) */
-  onOff: number;
-  /** Brightness percentage 0-100 */
-  brightness: number;
-  /** RGB color values */
-  color: { r: number; g: number; b: number };
-  /** Color temperature in Kelvin */
-  colorTemInKelvin: number;
+  /** Power state (1 = on, 0 = off); null = the report does not carry it */
+  onOff: number | null;
+  /** Brightness percentage 0-100; null = the report does not carry it */
+  brightness: number | null;
+  /** RGB color values; null = the report does not carry all three */
+  color: { r: number; g: number; b: number } | null;
+  /** Color temperature in Kelvin; null = the report does not carry it */
+  colorTemInKelvin: number | null;
 }
 
 /** LAN command message wrapper */
@@ -825,6 +825,51 @@ export function coerceFiniteNumber(raw: unknown): number | null {
     return Number.isFinite(n) ? n : null;
   }
   return null;
+}
+
+/**
+ * On, off, or null for anything that says neither — Govee delivers a switch as
+ * a boolean, as 0/1 and as text, a user's script writes the same forms.
+ *
+ * @param raw Unknown input
+ */
+export function coerceSwitch(raw: unknown): boolean | null {
+  if (raw === true || raw === 1 || raw === "1" || raw === "true") {
+    return true;
+  }
+  return raw === false || raw === 0 || raw === "0" || raw === "false" ? false : null;
+}
+
+/**
+ * A written switch value. ioBroker does not convert a value to the datapoint's
+ * type: a script or a visualisation may write "false" or 0, and as a plain
+ * truth test the text "false" would switch ON. Anything that is neither on nor
+ * off is refused, never guessed.
+ *
+ * @param raw The written value
+ * @throws {Error} When it is neither
+ */
+export function readSwitch(raw: unknown): boolean {
+  const on = coerceSwitch(raw);
+  if (on === null) {
+    throw new Error(`${JSON.stringify(raw)} is neither on nor off`);
+  }
+  return on;
+}
+
+/**
+ * A colour as a device report carries it (`{ r, g, b }`, over the LAN and over
+ * the account alike). Null unless all three channels are numbers — a colour
+ * with a gap is no colour.
+ *
+ * @param raw Unknown input
+ */
+export function coerceRgb(raw: unknown): { r: number; g: number; b: number } | null {
+  const color = raw as { r?: unknown; g?: unknown; b?: unknown } | null | undefined;
+  const r = coerceFiniteNumber(color?.r);
+  const g = coerceFiniteNumber(color?.g);
+  const b = coerceFiniteNumber(color?.b);
+  return r === null || g === null || b === null ? null : { r, g, b };
 }
 
 /**

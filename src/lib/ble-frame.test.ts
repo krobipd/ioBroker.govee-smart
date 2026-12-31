@@ -398,6 +398,13 @@ describe("applySceneSpeed", () => {
     expect(bytes[2 + 21]).toBe(242); // moveIn[0]
   });
 
+  it("an entry without readable speeds leaves its page as Govee sent it", () => {
+    const param = Buffer.from([1, 10, ...new Array(10).fill(7)]).toString("base64");
+    for (const entry of [null, { page: 0, moveIn: "fast" }, { page: 0, moveIn: [null] }]) {
+      expect(applySceneSpeed(param, 0, JSON.stringify([entry]))).toBe(param);
+    }
+  });
+
   it("should handle multiple pages with different configs", () => {
     // 2 pages, each 10 bytes. Speed at position 5 (10-5).
     const page0 = new Array(10).fill(0);

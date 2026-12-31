@@ -1,6 +1,14 @@
 import { AsyncResource } from "node:async_hooks";
 import * as dgram from "node:dgram";
-import { errText, type LanDevice, type LanMessage, type LanStatus, type TimerAdapter } from "./types";
+import {
+  coerceFiniteNumber,
+  coerceRgb,
+  errText,
+  type LanDevice,
+  type LanMessage,
+  type LanStatus,
+  type TimerAdapter,
+} from "./types";
 import { clampByte } from "./color";
 import {
   buildScenePackets,
@@ -1195,29 +1203,24 @@ export class GoveeLanClient {
 
   /**
    * Handle status response — matched to device by source IP.
-   * Defensive against malformed/partial payloads — all fields coerced to safe defaults.
+   * A field the payload lacks or that is not readable is handed on as null, never as a zero: a zero would read as
+   * "off" or "black" and confirm the datapoint with a value the light never reported (GV-13).
    *
    * @param data Parsed status response payload
    * @param sourceIp Source IP address from UDP message
    */
   private handleStatusResponse(data: Record<string, unknown>, sourceIp: string): void {
-    const toNum = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
-    const colorRaw = data.color;
-    const color =
-      colorRaw && typeof colorRaw === "object"
-        ? {
-            r: toNum((colorRaw as Record<string, unknown>).r),
-            g: toNum((colorRaw as Record<string, unknown>).g),
-            b: toNum((colorRaw as Record<string, unknown>).b),
-          }
-        : { r: 0, g: 0, b: 0 };
-
     const status: LanStatus = {
-      onOff: toNum(data.onOff),
-      brightness: toNum(data.brightness),
-      color,
-      colorTemInKelvin: toNum(data.colorTemInKelvin),
+      onOff: coerceFiniteNumber(data.onOff),
+      brightness: coerceFiniteNumber(data.brightness),
+      color: coerceRgb(data.color),
+      colorTemInKelvin: coerceFiniteNumber(data.colorTemInKelvin),
     };
+    if (Object.values(status).every(value => value === null)) {
+      this.log.debug(`LAN: devStatus from ${sourceIp} carries no readable field — ignored`);
+      this.onUnreadable?.(sourceIp, JSON.stringify(data), "devStatus without a readable field");
+      return;
+    }
 
     // Approximate "did this follow a command of ours?" signal — small Δ is
     // *probably* a response, but UDP carries no command ID so it can't be

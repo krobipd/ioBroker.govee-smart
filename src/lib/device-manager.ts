@@ -92,6 +92,7 @@ import {
   type DeviceStateChanges,
   type GoveeDevice,
   type LanDevice,
+  type LanStatus,
   type MqttStatusUpdate,
   type ReachabilitySource,
   type TimerAdapter,
@@ -119,6 +120,8 @@ interface LibraryTrack {
   failed?: boolean;
   /** The scene list was never answered (an error, or a rate limit through every retry). */
   scenesFailed?: boolean;
+  /** The list of the user's own scenes was never answered. */
+  diyFailed?: boolean;
 }
 
 /**
@@ -509,7 +512,11 @@ export class DeviceManager {
   ): Promise<{ sent: boolean; cmdVersion: 1 | 2; answeredAfterMs?: number; answer?: StatusAnswer }> {
     const cmdVersion = this.registry.getQuirks(device.sku)?.statusCmdVersion ?? 2;
     const asked = Date.now();
-    const answer = new Promise<{ afterMs: number; packet: StatusAnswer } | undefined>(resolve => {
+    if (!device.iotTopic || !this.statusRequester?.(device, cmdVersion)) {
+      return { sent: false, cmdVersion };
+    }
+    device.lastStatusRequestAt = asked;
+    const answered = await new Promise<{ afterMs: number; packet: StatusAnswer } | undefined>(resolve => {
       const wait: { timer?: ioBroker.Timeout } = {};
       const done = (update: MqttStatusUpdate): void => {
         if (wait.timer !== undefined) {
@@ -528,14 +535,6 @@ export class DeviceManager {
         resolve(undefined);
       }, waitMs);
     });
-    const sent =
-      this.statusRequester !== null && device.iotTopic !== undefined && this.statusRequester(device, cmdVersion);
-    if (!sent) {
-      this.statusWaiters.delete(device.deviceId);
-      return { sent: false, cmdVersion };
-    }
-    device.lastStatusRequestAt = asked;
-    const answered = await answer;
     return answered === undefined
       ? { sent: true, cmdVersion }
       : { sent: true, cmdVersion, answeredAfterMs: answered.afterMs, answer: answered.packet };
@@ -775,6 +774,11 @@ export class DeviceManager {
       noteScenesFailed: () => {
         if (track) {
           track.scenesFailed = true;
+        }
+      },
+      noteDiyFailed: () => {
+        if (track) {
+          track.diyFailed = true;
         }
       },
       waitOutRateLimit: async (error: unknown): Promise<boolean> => {
@@ -1185,6 +1189,8 @@ export class DeviceManager {
       return null;
     }
     this.devices.delete(key);
+    // Back in the account it is a new device: the missing temperature is named again (GV-11).
+    this.temperatureMissing.delete(key);
     linkGateways(this.gatewayLinkHost());
     // nudgedSeedSkus stays — we don't want to push the seed hint again if the
     // same SKU pops back in later.
@@ -1575,7 +1581,8 @@ export class DeviceManager {
     }
     // Per-device follow-up — only the targeted device needs a rebuild.
     this.finishLibraryRun(target, track, changed, true);
-    return { ran: listed && !track.failed && !track.cancelled && !track.scenesFailed, changed };
+    const answered = !track.failed && !track.cancelled && !track.scenesFailed && !track.diyFailed;
+    return { ran: listed && answered, changed };
   }
 
   /**
@@ -2334,27 +2341,12 @@ export class DeviceManager {
   }
 
   /**
-   * Handle LAN status response.
+   * Handle LAN status response. Only what the report carries is written — a field it lacks keeps its datapoint.
    *
    * @param ip Source IP address
    * @param status LAN status data
-   * @param status.onOff Power state (1=on, 0=off)
-   * @param status.brightness Brightness 0-100
-   * @param status.color RGB color values
-   * @param status.color.r Red channel 0-255
-   * @param status.color.g Green channel 0-255
-   * @param status.color.b Blue channel 0-255
-   * @param status.colorTemInKelvin Color temperature in Kelvin
    */
-  handleLanStatus(
-    ip: string,
-    status: {
-      onOff: number;
-      brightness: number;
-      color: { r: number; g: number; b: number };
-      colorTemInKelvin: number;
-    },
-  ): void {
+  handleLanStatus(ip: string, status: LanStatus): void {
     const device = this.deviceByLanIp(ip);
     if (!device) {
       return;
@@ -2366,13 +2358,18 @@ export class DeviceManager {
     device.lastLanStatusAt = Date.now();
     // The light's own state is in the tree again — nothing left unconfirmed (GV-13).
     delete device.unconfirmedSince;
-    // `devStatus` always carries colour and Kelvin — it names the colour mode (GV-32).
-    const kelvin = modeKelvin(device, this.registry.getQuirks(device.sku), status.color, status.colorTemInKelvin);
-    const state: Partial<DeviceState> = {
-      brightness: status.brightness,
-      ...colorModeOf(status.color, kelvin, colorTableRange(device, this.registry)),
-    };
-    // `power` is in EVERY patch, unlike `online` below: control.power has a
+    const state: Partial<DeviceState> = {};
+    if (status.brightness !== null) {
+      state.brightness = status.brightness;
+    }
+    if (status.color && status.colorTemInKelvin !== null) {
+      // Colour and Kelvin together name the colour mode — one alone decides nothing (GV-32).
+      const kelvin = modeKelvin(device, this.registry.getQuirks(device.sku), status.color, status.colorTemInKelvin);
+      Object.assign(state, {
+        ...colorModeOf(status.color, kelvin, colorTableRange(device, this.registry)),
+      });
+    }
+    // `power` is in EVERY patch of a report that carries it, unlike `online` below: control.power has a
     // user-writable twin in the database, and the poll is what corrects it
     // after a command the device never took (a lost UDP packet leaves the
     // datapoint acked `true` while the device stays off). setStateChangedAsync
@@ -2382,9 +2379,12 @@ export class DeviceManager {
     // F7) — so the TRANSITION travels alongside as a flag. Right after a start
     // device.state.power is undefined (the cache persists only `online`), so
     // the first reply counts as a transition, as it always did.
-    const power = status.onOff === 1;
-    const powerFlipped = device.state.power !== power;
-    state.power = power;
+    let powerFlipped = false;
+    if (status.onOff !== null) {
+      const power = status.onOff === 1;
+      powerFlipped = device.state.power !== power;
+      state.power = power;
+    }
     // `online` only on a real offline→online flip (mirrors
     // applyLanDiscoveryToExisting): with online:true in EVERY devStatus
     // patch, each poll reply triggered the group-reachability pass and a

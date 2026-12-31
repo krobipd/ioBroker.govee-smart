@@ -226,10 +226,9 @@ export class SkuCache {
           this.log.debug(`Cache loadOne failed for ${sku}: ${read.error}`);
           return null;
         }
-        if ("value" in read) {
-          const data = read.value as CachedDeviceData;
+        if (isCachedDevice(read.value)) {
           // The 2.x name could be shared by two devices of one SKU — only this device's data counts.
-          return cacheKey(data.sku, data.deviceId) === cacheKey(sku, deviceId) ? data : null;
+          return cacheKey(read.value.sku, read.value.deviceId) === cacheKey(sku, deviceId) ? read.value : null;
         }
       }
       return null;
@@ -257,10 +256,10 @@ export class SkuCache {
         continue;
       }
       const read = readDataFile(this.cacheDir, file);
-      if ("value" in read) {
-        results.push(read.value as CachedDeviceData);
+      if (isCachedDevice(read.value)) {
+        results.push(read.value);
       } else {
-        // Unusable, or gone since the listing.
+        // Unusable, no device, or gone since the listing.
         corruptCount++;
       }
     }
@@ -301,9 +300,9 @@ export class SkuCache {
       if (!file.endsWith(".json")) {
         continue;
       }
-      const data = readDataFile(this.cacheDir, file).value as CachedDeviceData | null | undefined;
-      // Legacy entries without timestamp: keep, set timestamp on next save. An unusable file (no value) is kept too.
-      if (typeof data?.lastSeenOnNetwork !== "number") {
+      const data = readDataFile(this.cacheDir, file).value;
+      // Legacy entries without timestamp: keep, set timestamp on next save. An unusable file is kept too.
+      if (!isCachedDevice(data) || typeof data.lastSeenOnNetwork !== "number") {
         continue;
       }
       if (data.lastSeenOnNetwork < cutoff) {
@@ -390,4 +389,14 @@ export class SkuCache {
   private legacyCacheFile(sku: string, deviceId: string): string {
     return `${treeKey(sku, deviceId)}.json`;
   }
+}
+
+/**
+ * Whether the content of a cache file is a device — valid JSON alone is not: `null` or `{}` has no model and no id.
+ *
+ * @param data The parsed file, undefined when there is none
+ */
+function isCachedDevice(data: unknown): data is CachedDeviceData {
+  const entry = data as Partial<CachedDeviceData> | null | undefined;
+  return typeof entry?.sku === "string" && typeof entry.deviceId === "string";
 }

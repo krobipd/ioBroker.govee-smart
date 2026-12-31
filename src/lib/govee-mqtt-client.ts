@@ -1003,7 +1003,8 @@ export class GoveeMqttClient extends ReconnectingMqttClient {
         // Subscribe-fail is rare (AWS-IoT policy mismatch, account flagged) but
         // leaves the TCP connection alive — the base forces a close so the
         // close-handler → scheduleReconnect path runs instead of a silent death.
-        msg => this.logOnce.report("mqtt-subscribe", `MQTT subscribe failed: ${msg} — forcing reconnect`),
+        // The connection's own key — the "restored" line above clears it.
+        msg => this.logOnce.report("mqtt", `MQTT subscribe failed: ${msg} — forcing reconnect`, { kind: "subscribe" }),
       );
     });
     this.client.on("message", (topic, payload) => {

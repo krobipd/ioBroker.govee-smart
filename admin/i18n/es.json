@@ -47,7 +47,6 @@
   "lightScene": "Escena de luz",
   "localSnapshot": "Snapshot local",
   "localSnapshotDesc": "Snapshots guardados por este adaptador en el servidor ioBroker. Independiente de la app Govee Home.",
-  "logAbortFailed": "Error en la cancelación del asistente después del tiempo de espera: {msg}",
   "manualListDesc": "Índices y rangos separados por comas, p. ej. \"0-9\" o \"0-8,10-14\" (solo si manual_mode=true)",
   "manualSegmentList": "Lista de segmentos manuales",
   "manualSegmentsActive": "Segmentos manuales activos",

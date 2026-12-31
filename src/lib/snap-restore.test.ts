@@ -324,10 +324,10 @@ describe("SnapshotHandler", () => {
       expect(refreshes).toHaveLength(1);
     });
 
-    it("warns when name not found, no refresh fired", async () => {
+    it("throws when the name is not found — the caller confirms a delete that ran, no refresh fired", async () => {
       const { host, deletedNames, refreshes } = makeHost({});
       const handler = new SnapshotHandler(host);
-      await handler.delete(makeDevice(), "NonExistent");
+      await expect(handler.delete(makeDevice(), "NonExistent")).rejects.toThrow('"NonExistent" not found');
       expect(deletedNames).toHaveLength(0);
       expect(refreshes).toHaveLength(0);
     });

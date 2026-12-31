@@ -47,7 +47,6 @@
   "lightScene": "灯光场景",
   "localSnapshot": "本地快照",
   "localSnapshotDesc": "由本适配器保存在 ioBroker 服务器上的快照。与 Govee Home 应用无关。",
-  "logAbortFailed": "超时失败后向导中止：{msg}",
   "manualListDesc": "以逗号分隔的索引和范围，例如 \"0-9\" 或 \"0-8,10-14\"（仅当 manual_mode=true 时）",
   "manualSegmentList": "手动分段列表",
   "manualSegmentsActive": "手动分段已启用",

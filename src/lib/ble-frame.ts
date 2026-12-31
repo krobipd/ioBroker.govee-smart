@@ -461,10 +461,7 @@ export function applySceneSpeed(scenceParam: string, speedLevel: number, speedCo
     return scenceParam;
   }
 
-  let configEntries: Array<{
-    page: number;
-    moveIn?: number[];
-  }>;
+  let configEntries: Array<{ page?: unknown; moveIn?: unknown } | null>;
   try {
     configEntries = JSON.parse(speedConfig);
   } catch {
@@ -493,11 +490,12 @@ export function applySceneSpeed(scenceParam: string, speedLevel: number, speedCo
       break;
     }
 
-    const cfg = configEntries.find(c => c.page === pageIdx);
-    if (cfg?.moveIn && speedLevel >= 0 && speedLevel < cfg.moveIn.length) {
+    const moveIn = configEntries.find(c => c?.page === pageIdx)?.moveIn;
+    const speed: unknown = Array.isArray(moveIn) ? moveIn[speedLevel] : undefined;
+    if (typeof speed === "number") {
       const speedBytePos = offset + 1 + (pageLen - 5);
       if (speedBytePos > offset && speedBytePos < offset + 1 + pageLen) {
-        bytes[speedBytePos] = cfg.moveIn[speedLevel];
+        bytes[speedBytePos] = speed;
       }
     }
 

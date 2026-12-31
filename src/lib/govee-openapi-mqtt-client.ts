@@ -148,9 +148,11 @@ export class GoveeOpenapiMqttClient extends ReconnectingMqttClient {
             this.onConnection?.(true);
           },
           msg =>
+            // The connection's own key — the "restored" line above clears it.
             this.logOnce.report(
-              "events-subscribe",
+              "events",
               `Cloud-events subscribe failed: topic=${this.topicLabel} err="${msg}" — forcing reconnect`,
+              { kind: "subscribe" },
             ),
         );
       });

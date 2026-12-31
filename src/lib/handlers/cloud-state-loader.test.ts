@@ -642,6 +642,17 @@ describe("an account-list reading carries its own measurement time", () => {
     expect(rig.writes.filter(w => w.id.endsWith(".humidity")).map(w => w.val)).toEqual([48.6, 50]);
   });
 
+  it("a device deleted and taken back gets the same measurement into its new datapoint", async () => {
+    const { rig, stamps } = tsRig();
+    const caps = buildCapabilitiesFromAppEntry(entry, 1780950000000);
+    await applyCloudCapabilities(rig.adapter, h5074(), caps);
+    const first = stamps.length;
+    expect(first).toBeGreaterThan(0);
+    rig.writes.length = 0; // the tree went with the device
+    await applyCloudCapabilities(rig.adapter, h5074(), caps);
+    expect(stamps).toHaveLength(2 * first);
+  });
+
   it("another calibration shows the same measurement anew", async () => {
     const { rig, stamps } = tsRig();
     const dev = h5074();

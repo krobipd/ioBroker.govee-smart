@@ -59,6 +59,8 @@ happens by itself at the first start: values, recording settings, rooms, functio
 along, and recorded history continues in its old series. Scripts and visualizations that use the old
 IDs must be updated.
 
+If you record with the sql adapter, restart it once after the update to 3.3.0 — from any older version.
+
 ## Reporting a problem
 
 Open the adapter's **Expert** tab, press **Diagnostics**, pick the device and press the button:

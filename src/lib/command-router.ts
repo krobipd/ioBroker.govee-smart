@@ -1,7 +1,13 @@
-import { capMatchesControl, deviceLabel, errText, type GoveeDevice, type TimerAdapter } from "./types";
-import { hexToRgb } from "./color";
-import { logCallFailure } from "./error-category";
-import { LogOnce } from "./log-once";
+import {
+  capMatchesControl,
+  coerceFiniteNumber,
+  deviceLabel,
+  errText,
+  readSwitch,
+  type GoveeDevice,
+  type TimerAdapter,
+} from "./types";
+import { hexToRgb, readColor } from "./color";
 import {
   COMMAND_RETRY_DELAYS_MS,
   COMMAND_RETRY_WINDOW_MS,
@@ -51,6 +57,45 @@ const LAN_COMMANDS: ReadonlySet<string> = new Set([
 
 /** The commands that go over the LAN as raw frames — a light with `brokenLanFrames` ignores them there. */
 const FRAME_COMMANDS: ReadonlySet<string> = new Set(["lightScene", "snapshot", "gradientToggle"]);
+
+/**
+ * A written value in the form its command sends. ioBroker does not convert a
+ * value to the datapoint's type — a script or a visualisation may write "50" or
+ * "false" — and each way made something else of it: over the LAN a text became
+ * 0 % or the warmest white, an unreadable colour black. A value the command
+ * cannot read is refused before anything goes out.
+ *
+ * @param command Command type
+ * @param value The written value
+ * @throws {Error} When the command cannot read it
+ */
+export function readOrder(command: string, value: unknown): unknown {
+  switch (command.split(":")[0]) {
+    case "power":
+    case "gradientToggle":
+      return readSwitch(value);
+    case "brightness":
+    case "segmentBrightness": {
+      const percent = coerceFiniteNumber(value);
+      if (percent === null) {
+        throw new Error(`Brightness ${JSON.stringify(value)} is no number`);
+      }
+      return percent;
+    }
+    case "colorTemperature": {
+      const kelvin = coerceFiniteNumber(value);
+      if (kelvin === null || kelvin <= 0) {
+        throw new Error(`Colour temperature ${JSON.stringify(value)} is no Kelvin value`);
+      }
+      return kelvin;
+    }
+    case "colorRgb":
+    case "segmentColor":
+      return readColor(value);
+    default:
+      return value;
+  }
+}
 
 /**
  * Whether a command addresses single segments.
@@ -108,8 +153,6 @@ export class CommandRouter {
   private readonly lastTransport = new Map<string, TransportDecision["kind"]>();
   /** The latest cloud send per device + datapoint — a newer write supersedes an older one's retries (issue #51). */
   private readonly sendSeq = new Map<string, number>();
-  /** The fleet's log rule (`log-once.ts`): a problem is said once per key and kind, a repeat goes to debug. */
-  private readonly logOnce: LogOnce;
 
   /**
    * Asks the device for its status over the account broker — fired once,
@@ -162,7 +205,6 @@ export class CommandRouter {
    */
   constructor(log: ioBroker.Logger, timers: TimerAdapter, registry: DeviceRegistry) {
     this.log = log;
-    this.logOnce = new LogOnce(log);
     this.timers = timers;
     this.registry = registry;
   }
@@ -558,12 +600,17 @@ export class CommandRouter {
     const decision = this.resolveTransport(device, command);
     const transport = this.decisionToChannelMarker(decision);
     try {
-      const { sent, via } = await this.dispatchCommand(device, command, value, decision);
+      const { sent, via } = await this.dispatchCommand(device, command, readOrder(command, value), decision);
       this.lastTransport.set(`${device.deviceId}|${command}`, via);
       this.onCommandResult?.(device, {
         stateId: command,
         value: sent,
-        transport: via === decision.kind ? transport : "Cloud (broker not connected)",
+        transport:
+          via === decision.kind
+            ? transport
+            : decision.kind === "lan"
+              ? "Cloud (no LAN data)"
+              : "Cloud (broker not connected)",
         ok: true,
       });
       return sent;
@@ -663,12 +710,12 @@ export class CommandRouter {
 
     // Generic dispatch
     if (decision.kind === "lan") {
-      await this.sendLanCommand(device, command, value);
+      const via = await this.sendLanCommand(device, command, value);
       this.scheduleLanReadBack(device);
       // The LAN packet carries 2000–9000 K whatever the device declares (N19).
       return {
         sent: command === "colorTemperature" && typeof value === "number" ? lanColorTemperatureK(value) : value,
-        via: "lan",
+        via,
       };
     }
     if (decision.kind === "broker") {
@@ -931,11 +978,10 @@ export class CommandRouter {
     const quirks = this.registry.getQuirks(device.sku);
     const part = quirks?.brokenLanFrames ? -1 : (quirks?.partSwitches?.indexOf(capabilityInstance) ?? -1);
     if (part >= 0 && device.lanIp && this.lanClient) {
-      const on = Boolean(value);
-      this.onDiagLog?.(device.deviceId, "debug", `sendCommand ${capabilityInstance}=${on} → LAN`);
-      const entry = { stateId: capabilityInstance, value: on, transport: "LAN" };
+      this.onDiagLog?.(device.deviceId, "debug", `sendCommand ${capabilityInstance}=${JSON.stringify(value)} → LAN`);
+      const entry = { stateId: capabilityInstance, value, transport: "LAN" };
       try {
-        await this.lanClient.setPartSwitch(device.lanIp, part, on, quirks?.partSwitchEncoding);
+        await this.lanClient.setPartSwitch(device.lanIp, part, readSwitch(value), quirks?.partSwitchEncoding);
       } catch (e) {
         this.commandFailed(device, entry, e);
         throw e;
@@ -957,34 +1003,27 @@ export class CommandRouter {
       throw refusal;
     }
 
-    const shortType = capabilityType.replace("devices.capabilities.", "");
-    let cloudValue: unknown = value;
-
-    if (shortType === "toggle") {
-      cloudValue = value ? 1 : 0;
-    }
-
+    const isToggle = capabilityType === "devices.capabilities.toggle";
     // Same trace as sendCommand: this is the route every appliance command
     // takes (work mode, target temperature, music), and the diagnostics report
     // was blind to all of them — the reporter's export showed four level
     // writes with no command line and no result (issue #47).
-    this.onDiagLog?.(
-      device.deviceId,
-      "debug",
-      `sendCommand ${capabilityInstance}=${JSON.stringify(cloudValue)} → Cloud`,
-    );
+    this.onDiagLog?.(device.deviceId, "debug", `sendCommand ${capabilityInstance}=${JSON.stringify(value)} → Cloud`);
 
-    const execute = async (): Promise<void> => {
-      await this.cloudClient!.controlDevice(
-        device.sku,
-        device.deviceId,
-        capabilityType,
-        capabilityInstance,
-        cloudValue,
-      );
-    };
-
+    let cloudValue = value;
     try {
+      if (isToggle) {
+        cloudValue = readSwitch(value) ? 1 : 0;
+      }
+      const execute = async (): Promise<void> => {
+        await this.cloudClient!.controlDevice(
+          device.sku,
+          device.deviceId,
+          capabilityType,
+          capabilityInstance,
+          cloudValue,
+        );
+      };
       await this.sendBudgeted(execute, device, capabilityInstance);
       this.onCommandResult?.(device, {
         stateId: capabilityInstance,
@@ -1054,7 +1093,9 @@ export class CommandRouter {
   }
 
   /**
-   * Parse batch segment command string.
+   * Parse batch segment command string. A part that is written but cannot be read refuses the whole batch: the rest
+   * alone would be sent and confirmed as if it were what the user wrote (GV-13). Only an index beyond the strip is
+   * left out — "0-14" on a cut strip means its segments.
    *
    * @param device Target device (for segment count)
    * @param cmd Command string (e.g. "1-5:#ff0000:20")
@@ -1072,8 +1113,8 @@ export class CommandRouter {
     if (typeof cmd !== "string") {
       return null;
     }
-    const parts = cmd.split(":");
-    if (parts.length < 1 || !parts[0]) {
+    const [segStr, colorStr = "", brightnessStr = ""] = cmd.split(":").map(part => part.trim());
+    if (!segStr) {
       return null;
     }
 
@@ -1088,7 +1129,6 @@ export class CommandRouter {
     const isValid = (i: number): boolean => (validIndices ? validIndices.has(i) : i >= 0 && i < segCount);
 
     // Parse segment indices
-    const segStr = parts[0].trim();
     let segments: number[];
 
     if (segStr === "all") {
@@ -1099,9 +1139,15 @@ export class CommandRouter {
     } else {
       segments = [];
       for (const part of segStr.split(",")) {
-        const rangeMatch = /^(\d+)-(\d+)$/.exec(part.trim());
+        if (!part.trim()) {
+          continue; // "1,2," — nothing is written there
+        }
+        const rangeMatch = /^(\d+)\s*-\s*(\d+)$/.exec(part.trim());
         if (rangeMatch) {
           const start = parseInt(rangeMatch[1], 10);
+          if (parseInt(rangeMatch[2], 10) < start) {
+            return null;
+          }
           // Clamp the upper bound to the protocol limit BEFORE the loop. Any
           // index past SEGMENT_HARD_MAX is never valid, so without the clamp a
           // pathological range like "0-2000000000" would spin the loop billions
@@ -1114,8 +1160,11 @@ export class CommandRouter {
             }
           }
         } else {
-          const idx = parseInt(part.trim(), 10);
-          if (!isNaN(idx) && isValid(idx)) {
+          if (!/^\d+$/.test(part.trim())) {
+            return null;
+          }
+          const idx = parseInt(part, 10);
+          if (isValid(idx)) {
             segments.push(idx);
           }
         }
@@ -1128,19 +1177,19 @@ export class CommandRouter {
 
     // Parse color (#RRGGBB → packed int)
     let color: number | undefined;
-    if (parts.length >= 2 && parts[1]) {
-      const colorStr = parts[1].trim();
-      if (/^#?[0-9a-fA-F]{6}$/.test(colorStr)) {
-        color = parseInt(colorStr.replace("#", ""), 16);
+    if (colorStr) {
+      if (!/^#?[0-9a-fA-F]{6}$/.test(colorStr)) {
+        return null;
       }
+      color = parseInt(colorStr.replace("#", ""), 16);
     }
 
     // Parse brightness (0-100)
     let brightness: number | undefined;
-    if (parts.length >= 3 && parts[2]) {
-      const bri = parseInt(parts[2].trim(), 10);
-      if (!isNaN(bri) && bri >= 0 && bri <= 100) {
-        brightness = bri;
+    if (brightnessStr) {
+      brightness = /^\d+$/.test(brightnessStr) ? parseInt(brightnessStr, 10) : NaN;
+      if (isNaN(brightness) || brightness > 100) {
+        return null;
       }
     }
 
@@ -1365,8 +1414,9 @@ export class CommandRouter {
    * @param device Target device
    * @param command Command type
    * @param value Command value
+   * @returns The way it really went: a scene or snapshot the LAN has no data for goes to the API
    */
-  private async sendLanCommand(device: GoveeDevice, command: string, value: unknown): Promise<void> {
+  private async sendLanCommand(device: GoveeDevice, command: string, value: unknown): Promise<"lan" | "cloud"> {
     if (!device.lanIp || !this.lanClient) {
       throw new Error(`No LAN path for ${deviceLabel(device)}/${command} (no address, or adapter stopping)`);
     }
@@ -1426,12 +1476,12 @@ export class CommandRouter {
             }
             this.log.debug(`ptReal: ${scene.name} → code=${libEntry.sceneCode}`);
             await this.lanClient.setScene(device.lanIp, libEntry.sceneCode, param, libEntry.sceneType, encoding);
-            return;
+            return "lan";
           }
         }
         // Scene not in library — fall through to Cloud
-        await this.cloudFallbackForCase(device, command, value);
-        break;
+        await this.sendCloudCommand(device, command, value);
+        return "cloud";
       }
       case "snapshot": {
         const idx = parseInt(String(value), 10);
@@ -1445,12 +1495,12 @@ export class CommandRouter {
           if (allPackets.length > 0) {
             this.log.debug(`ptReal Snapshot: ${device.snapshots[idx - 1].name} → ${allPackets.length} packets`);
             await this.lanClient.sendPtReal(device.lanIp, allPackets);
-            return;
+            return "lan";
           }
         }
         // No BLE data — fall through to Cloud
-        await this.cloudFallbackForCase(device, command, value);
-        break;
+        await this.sendCloudCommand(device, command, value);
+        return "cloud";
       }
       case "effect":
         await this.lanClient.sendPtReal(device.lanIp, (value as EffectOrder).frames);
@@ -1459,39 +1509,7 @@ export class CommandRouter {
         // resolveTransport sends only LAN_COMMANDS here; a silent return would confirm what was never sent.
         throw new Error(`${deviceLabel(device)}/${command} has no LAN form`);
     }
-  }
-
-  /**
-   * Cloud fallback when a LAN case cannot service the command locally (library
-   * miss, no BLE data). Dedup through the shared category
-   * map so log spam is bounded, then RETHROW.
-   *
-   * The rethrow is the point. This used to be fire-and-forget: `sendCommand`
-   * resolved the moment the datagram path gave up, the state-change router
-   * acked the state, and a cloud call that failed afterwards — quota,
-   * rejected key, no network — was invisible. The user saw a confirmed scene
-   * and an unchanged strip, and the diagnostics report recorded the command as
-   * `transport: "LAN", ok: true`. Reachable through a scene missing from the
-   * library and through a snapshot with no BLE packets.
-   *
-   * @param device Target device
-   * @param command Command type
-   * @param value Command value
-   * @throws {Error} When the cloud cannot service the command either
-   */
-  private async cloudFallbackForCase(device: GoveeDevice, command: string, value: unknown): Promise<void> {
-    try {
-      await this.sendCloudCommand(device, command, value);
-    } catch (e) {
-      logCallFailure(
-        this.logOnce,
-        this.log,
-        "cloud-fallback",
-        e,
-        `Cloud fallback for ${deviceLabel(device)}/${command}: ${errText(e)}`,
-      );
-      throw e;
-    }
+    return "lan";
   }
 
   /**
@@ -1518,9 +1536,6 @@ export class CommandRouter {
     // Find the matching capability
     const cap = this.findCapabilityForCommand(device, command);
     if (!cap) {
-      // M20 — dedup-warn instead of just debug. The user clicks a state, no
-      // channel match → troubleshooting needs the first occurrence as a warn.
-      this.logOnce.report("no-capability", `No channel for ${deviceLabel(device)}/${command}: no matching capability`);
       // Same reason as above — nothing was sent, so nothing may be acked.
       throw new Error(`No matching capability for ${deviceLabel(device)}/${command}`);
     }
@@ -1531,6 +1546,8 @@ export class CommandRouter {
       await cloudClient.controlDevice(device.sku, device.deviceId, cap.type, cap.instance, cloudValue);
     };
 
-    await this.sendBudgeted(execute, device, cap.instance);
+    // The segment belongs to the key: a newer write to another segment must not cancel this one's retry.
+    const key = isSegmentCommand(command) ? `${cap.instance}:${command.split(":")[1]}` : cap.instance;
+    await this.sendBudgeted(execute, device, key);
   }
 }

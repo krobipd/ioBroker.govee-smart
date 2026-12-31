@@ -193,10 +193,27 @@ describe("GoveeLanClient — handleMessage (LAN reply parsing)", () => {
     ]);
   });
 
-  it("coerces malformed status fields to defaults instead of throwing", () => {
+  it("a status field that is missing or unreadable has no value — never 'off', 0 or black", () => {
+    // Until 3.3.0 every gap became a zero: a reply without `onOff` read as a light
+    // that had switched itself off, and the zero confirmed the datapoint (GV-13).
     const { statuses, feed } = makeClient();
-    feed({ msg: { cmd: "devStatus", data: { onOff: "on", brightness: null, color: "nope" } } });
-    expect(statuses[0].status).toEqual({ onOff: 0, brightness: 0, color: { r: 0, g: 0, b: 0 }, colorTemInKelvin: 0 });
+    feed({ msg: { cmd: "devStatus", data: { onOff: "on", brightness: 40, color: "nope" } } });
+    feed({ msg: { cmd: "devStatus", data: { onOff: 1, color: { r: 1, g: 2 }, colorTemInKelvin: "4000" } } });
+    expect(statuses.map(s => s.status)).toEqual([
+      { onOff: null, brightness: 40, color: null, colorTemInKelvin: null },
+      { onOff: 1, brightness: null, color: null, colorTemInKelvin: 4000 },
+    ]);
+  });
+
+  it("a devStatus with no readable field is no report — it goes to the unreadable packets", () => {
+    const { client, statuses, feed } = makeClient();
+    const unreadable: string[] = [];
+    client.onUnreadable = (_from, _raw, reason) => unreadable.push(reason);
+    feed({ msg: { cmd: "devStatus", data: { onOff: "on", brightness: null } } });
+    feed({ msg: { cmd: "devStatus", data: {} } });
+    expect(statuses).toEqual([]);
+    expect(unreadable).toHaveLength(2);
+    expect(unreadable[0]).toContain("devStatus");
   });
 
   it("a devStatus without a data object is no report — never 'off, brightness 0'", () => {

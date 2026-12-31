@@ -129,7 +129,13 @@ The effects in your own colours were checked against [ha-govee-led-ble](https://
 - New: with a Govee account a light's music mode, sensitivity and automatic colour follow the light's own report, also after a change in the Govee app
 - Fixed: a mode chosen right after a colour or another mode stays selected instead of jumping back to ---
 - Fixed: a light whose scene list Govee refused with too many requests at the start gets its scenes in the same run
-- Fixed: the refresh button of a light is confirmed only when Govee sent its scene list
+- Fixed: the refresh button of a light is confirmed only when Govee sent all its scene lists
+- Fixed: a value a script writes as text, such as "50" for the brightness, reaches the light as meant; an unreadable colour is refused instead of sent as black
+- Fixed: a report without a readable value leaves the datapoint as it is instead of showing off, 0 or black
+- Fixed: saving or deleting a local snapshot is confirmed only when it worked
+- Fixed: a command for several segments with an unreadable part is refused as a whole instead of being sent half
+- Fixed: a quick second click in the segment wizard no longer answers a segment you have not seen yet
+- Fixed: cancelling or leaving the segment wizard while it starts a measurement now ends that measurement at once
 - Changed: catalog corrections now apply without the experimental switch
 - New: an untested device says so in the log and asks for a diagnostics report
 - Changed: the colour and brightness of each segment carry the segment's number in their name
@@ -179,6 +185,7 @@ The effects in your own colours were checked against [ha-govee-led-ble](https://
 - Fixed: the connection card in the settings always shows the current state of the connections, also when one changes while the page opens
 - New: humidifiers such as the H7142 and H7145 report their mode, the measured humidity and an empty water tank themselves; this needs a Govee account
 - New: the fans H7103, H7105 and H7107 report their speed and the measured temperature themselves; this needs a Govee account
+- Fixed: the level of the fan H7102 and the heater H7130 is sent as set instead of always as 0; not yet confirmed on a device
 - New: the three lights of the H60B2 tree floor lamp switch over LAN and show their real state
 - Fixed: the H601C offers white from 2700 K
 - Fixed: the H5310 pool thermometer no longer shows a humidity

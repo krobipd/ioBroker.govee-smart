@@ -476,6 +476,20 @@ describe("SegmentWizard", () => {
       expect(last.hasGaps).toBe(false);
     });
 
+    it("every segment answered dark up to the limit closes the session like a cancel — nothing is applied", async () => {
+      // Until 3.3.0 the last answer said "answer at least once first" and kept the session: the strip stayed in the
+      // test pattern and every new start was refused for five minutes.
+      await wizard.start(key);
+      let last: Record<string, unknown> = {};
+      for (let i = 0; i <= SEGMENT_HARD_MAX; i++) {
+        last = await wizard.answer(false);
+      }
+      expect(last).toMatchObject({ done: true, aborted: true });
+      expect(host.appliedResults).toHaveLength(0);
+      expect(wizard.getSessionSnapshot()).toBeNull();
+      expect((await wizard.start(key)).active).toBe(true);
+    });
+
     it("should restore baseline after applying the result", async () => {
       await wizard.start(key);
       await wizard.answer(true);
@@ -519,6 +533,52 @@ describe("SegmentWizard", () => {
       expect(() => host.fireLatestTimer()).not.toThrow(); // the idle timer is disarmed
       expect(host.logs.some(l => l.level === "warn" && l.msg.includes("No channel available"))).toBe(true);
     });
+
+    it("answer() whose next flash is refused closes the session and answers with the error", async () => {
+      await wizard.start(key);
+      host.sendFailure = new Error("No channel available for H6160");
+      const r = await wizard.answer(true);
+      expect(r.error).toContain("No channel available");
+      expect(wizard.getSessionSnapshot()).toBeNull();
+      host.sendFailure = null;
+      expect((await wizard.start(key)).active).toBe(true);
+    });
+
+    it("apply() whose result cannot be written restores the strip and closes the session", async () => {
+      await wizard.start(key);
+      await wizard.answer(true);
+      host.applyWizardResult = () => Promise.reject(new Error("db down"));
+      host.calls.length = 0;
+      // The message router answers a step that throws with its error.
+      await expect(wizard.runStep("apply", key, { indices: [0] })).rejects.toThrow("db down");
+      expect(host.calls.some(c => c.command === "brightness" && c.value === 75)).toBe(true);
+      expect(wizard.getSessionSnapshot()).toBeNull();
+    });
+
+    it.each(["power", "brightness", "segmentBatch"])(
+      "abort() during the start's %s sends nothing more after the restore",
+      async at => {
+        const send = host.sendCommand.bind(host);
+        let release: (() => void) | undefined;
+        host.sendCommand = (device, command, value) => {
+          void send(device, command, value);
+          // The first one is the start's own, the restore's comes after it and goes through.
+          return command === at && !release
+            ? new Promise<void>(resolve => {
+                release = resolve;
+              })
+            : Promise.resolve();
+        };
+        const started = wizard.start(key);
+        await vi.waitFor(() => expect(host.calls.some(c => c.command === at)).toBe(true));
+        await wizard.abort();
+        const sent = host.calls.length;
+        release?.();
+        const r = await started;
+        expect(host.calls.slice(sent).map(c => c.command)).toEqual([]);
+        expect(r.active).toBeUndefined();
+      },
+    );
 
     it("abort() still closes the session when the restore throws", async () => {
       await wizard.start(key);

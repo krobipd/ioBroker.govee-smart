@@ -18,7 +18,7 @@ import {
   findDeviceForState,
   handleManualSegmentsChange,
   onStateChange,
-  resolveDropdownInput,
+  resolveWrittenValue,
   sendTargetTemperatureCommand,
   sendWorkModeCommand,
   type StateChangeRouterAdapter,
@@ -153,7 +153,11 @@ function makeRig(
       carriedTemperatureUnit: (_id: string, d: GoveeDevice) => shownTemperatureUnit(d),
     } as never,
     snapshotHandler: {
-      save: (_d: GoveeDevice, name: string) => Promise.resolve(snapshotCalls.push(`save:${name}`)),
+      // Saving and deleting reject when the device object does not take the list.
+      save: (_d: GoveeDevice, name: string) => {
+        const err = sendFailure();
+        return err ? Promise.reject(err) : Promise.resolve(snapshotCalls.push(`save:${name}`));
+      },
       // Honours setSendFailure: the restore replays sendCommand calls, and since
       // 2026-09-14 those reject when the router cannot place the command.
       restore: (_d: GoveeDevice, val: unknown) => {
@@ -163,7 +167,10 @@ function makeRig(
         }
         return Promise.resolve(snapshotCalls.push(`restore:${String(val)}`));
       },
-      delete: (_d: GoveeDevice, name: string) => Promise.resolve(snapshotCalls.push(`delete:${name}`)),
+      delete: (_d: GoveeDevice, name: string) => {
+        const err = sendFailure();
+        return err ? Promise.reject(err) : Promise.resolve(snapshotCalls.push(`delete:${name}`));
+      },
     } as never,
     groupFanout: {
       fanOut: (_g: GoveeDevice, suffix: string, value: unknown): Promise<boolean> => {
@@ -392,8 +399,8 @@ describe("sendWorkModeCommand", () => {
     const rig = makeRig([dev]);
     rig.states.set(id("control.work_mode"), "1");
     rig.states.set(id("control.mode_value"), "1");
-    const ok = await sendWorkModeCommand(rig.adapter, dev, PREFIX, "control.mode_value", "2");
-    expect(ok).toBe(true);
+    const sent = await sendWorkModeCommand(rig.adapter, dev, PREFIX, "control.mode_value", "2");
+    expect(sent).toBe("2");
     expect(rig.capCommands).toEqual([
       {
         device: dev.deviceId,
@@ -413,11 +420,11 @@ describe("sendWorkModeCommand", () => {
     expect(rig.capCommands[0].value).toEqual({ workMode: 3, modeValue: 0 });
   });
 
-  it("sends nothing and reports false when the device has no work_mode capability", async () => {
+  it("sends nothing and confirms nothing when the device has no work_mode capability", async () => {
     const dev = createTestDevice();
     const rig = makeRig([dev]);
-    const ok = await sendWorkModeCommand(rig.adapter, dev, PREFIX, "control.work_mode", "3");
-    expect(ok).toBe(false);
+    const sent = await sendWorkModeCommand(rig.adapter, dev, PREFIX, "control.work_mode", "3");
+    expect(sent).toBeNull();
     expect(rig.capCommands).toEqual([]);
     expect(rig.warns.join(" ")).toContain("work mode");
   });
@@ -431,6 +438,35 @@ describe("onStateChange — work-mode routing branch", () => {
     await write(rig, id("control.work_mode"), "3");
     expect(rig.capCommands).toHaveLength(1);
     expect(rig.acks).toEqual([{ id: id("control.work_mode"), val: "3" }]);
+  });
+
+  it("confirms the level that went out where the mode's range cut the written one", async () => {
+    const dev = workModeDevice();
+    const [cap] = dev.capabilities;
+    (cap.parameters as { fields: unknown[] }).fields = [
+      { fieldName: "workMode", dataType: "ENUM", options: [{ name: "Auto", value: 3 }] },
+      { fieldName: "modeValue", dataType: "ENUM", options: [{ name: "Auto", range: { min: 40, max: 80 } }] },
+    ];
+    const rig = makeRig([dev]);
+    rig.states.set(id("control.work_mode"), "3");
+    await write(rig, id("control.mode_value"), 100);
+    expect(rig.capCommands[0].value).toEqual({ workMode: 3, modeValue: 80 });
+    expect(rig.acks).toEqual([{ id: id("control.mode_value"), val: 80 }]);
+  });
+
+  it("confirms a level written as text as the number that went out", async () => {
+    const dev = workModeDevice();
+    const [cap] = dev.capabilities;
+    (cap.parameters as { fields: unknown[] }).fields = [
+      { fieldName: "workMode", dataType: "ENUM", options: [{ name: "Auto", value: 3 }] },
+      { fieldName: "modeValue", dataType: "ENUM", options: [{ name: "Auto", range: { min: 40, max: 80 } }] },
+    ];
+    const rig = makeRig([dev]);
+    rig.objects.set(id("control.mode_value"), { common: { type: "number" } });
+    rig.states.set(id("control.work_mode"), "3");
+    await write(rig, id("control.mode_value"), "50");
+    expect(rig.capCommands[0].value).toEqual({ workMode: 3, modeValue: 50 });
+    expect(rig.acks).toEqual([{ id: id("control.mode_value"), val: 50 }]);
   });
 
   it("does not ack when no mode could be resolved", async () => {
@@ -581,7 +617,7 @@ describe("findDeviceForState", () => {
   });
 });
 
-describe("resolveDropdownInput (number-OR-name dual input, Pattern 45)", () => {
+describe("resolveWrittenValue (number-OR-name dual input, Pattern 45)", () => {
   function withStates(rig: Rig, stateId: string, map: Record<string, string>): void {
     rig.objects.set(stateId, { common: { states: map } });
   }
@@ -595,27 +631,27 @@ describe("resolveDropdownInput (number-OR-name dual input, Pattern 45)", () => {
     // a number, and extendObject leaves the old map on the object.
     const rig = makeRig([device]);
     withCommon(rig, id("control.mode_value"), { type: "number", states: { null: "DIY" }, min: 1, max: 4 });
-    expect(await resolveDropdownInput(rig.adapter, id("control.mode_value"), 3)).toEqual({ val: 3, ok: true });
+    expect(await resolveWrittenValue(rig.adapter, id("control.mode_value"), 3)).toEqual({ val: 3, ok: true });
   });
 
   it("still resolves a real dropdown against its map", async () => {
     const rig = makeRig([device]);
     withCommon(rig, id("control.mode_value"), { type: "mixed", states: { 0: "---", 1: "Sleep", 2: "Low" } });
-    expect(await resolveDropdownInput(rig.adapter, id("control.mode_value"), "low")).toEqual({ val: "2", ok: true });
+    expect(await resolveWrittenValue(rig.adapter, id("control.mode_value"), "low")).toEqual({ val: "2", ok: true });
   });
 
   it("Govee's own word reaches the entry the system language labels — scripts written against 3.0.x", async () => {
     // The I18n stub resolves a label to its key: the dropdown shows the translation of Auto/gearMode.
     const rig = makeRig([device]);
     withCommon(rig, id("control.work_mode"), { type: "mixed", states: { 1: "optManual", 3: "optAuto", 9: "optFan" } });
-    expect(await resolveDropdownInput(rig.adapter, id("control.work_mode"), "Auto")).toEqual({ val: "3", ok: true });
-    expect(await resolveDropdownInput(rig.adapter, id("control.work_mode"), "gearMode")).toEqual({
+    expect(await resolveWrittenValue(rig.adapter, id("control.work_mode"), "Auto")).toEqual({ val: "3", ok: true });
+    expect(await resolveWrittenValue(rig.adapter, id("control.work_mode"), "gearMode")).toEqual({
       val: "1",
       ok: true,
     });
     // A heater labels its gearMode as the heating mode — Govee's word still reaches it.
     withCommon(rig, id("control.work_mode"), { type: "mixed", states: { 1: "optHeat", 3: "optAuto" } });
-    expect(await resolveDropdownInput(rig.adapter, id("control.work_mode"), "gearMode")).toEqual({
+    expect(await resolveWrittenValue(rig.adapter, id("control.work_mode"), "gearMode")).toEqual({
       val: "1",
       ok: true,
     });
@@ -624,40 +660,41 @@ describe("resolveDropdownInput (number-OR-name dual input, Pattern 45)", () => {
   it("still rejects an unknown value on a real dropdown", async () => {
     const rig = makeRig([device]);
     withCommon(rig, id("control.mode_value"), { type: "mixed", states: { 0: "---", 1: "Sleep" } });
-    expect(await resolveDropdownInput(rig.adapter, id("control.mode_value"), "Turbo")).toEqual({
-      val: "Turbo",
+    expect(await resolveWrittenValue(rig.adapter, id("control.mode_value"), "Turbo")).toEqual({
       ok: false,
+      reason: "Unknown dropdown value",
     });
   });
 
   it("resolves numeric, numeric-string and case-insensitive label input to the SAME canonical key", async () => {
     const rig = makeRig([device]);
     withStates(rig, id("scenes.light_scene"), { 0: "---", 1: "Aurora", 2: "Movie" });
-    expect(await resolveDropdownInput(rig.adapter, id("scenes.light_scene"), 1)).toEqual({ val: "1", ok: true });
-    expect(await resolveDropdownInput(rig.adapter, id("scenes.light_scene"), "2")).toEqual({ val: "2", ok: true });
-    expect(await resolveDropdownInput(rig.adapter, id("scenes.light_scene"), "aurora")).toEqual({
+    expect(await resolveWrittenValue(rig.adapter, id("scenes.light_scene"), 1)).toEqual({ val: "1", ok: true });
+    expect(await resolveWrittenValue(rig.adapter, id("scenes.light_scene"), "2")).toEqual({ val: "2", ok: true });
+    expect(await resolveWrittenValue(rig.adapter, id("scenes.light_scene"), "aurora")).toEqual({
       val: "1",
       ok: true,
     });
   });
 
-  it("passes reset sentinels (0/'0'/'') through without an object lookup", async () => {
+  it("passes a dropdown's reset sentinels (0/'0'/'') through", async () => {
     const rig = makeRig([device]);
-    expect(await resolveDropdownInput(rig.adapter, id("scenes.light_scene"), 0)).toEqual({ val: 0, ok: true });
-    expect(await resolveDropdownInput(rig.adapter, id("scenes.light_scene"), "")).toEqual({ val: "", ok: true });
+    withStates(rig, id("scenes.light_scene"), { 1: "Aurora" });
+    expect(await resolveWrittenValue(rig.adapter, id("scenes.light_scene"), 0)).toEqual({ val: 0, ok: true });
+    expect(await resolveWrittenValue(rig.adapter, id("scenes.light_scene"), "")).toEqual({ val: "", ok: true });
   });
 
   it("passes non-dropdown states through unchanged (no common.states)", async () => {
     const rig = makeRig([device]);
-    expect(await resolveDropdownInput(rig.adapter, id("control.brightness"), 50)).toEqual({ val: 50, ok: true });
+    expect(await resolveWrittenValue(rig.adapter, id("control.brightness"), 50)).toEqual({ val: 50, ok: true });
   });
 
   it("flags unknown dropdown input as ok=false so the caller can warn and skip", async () => {
     const rig = makeRig([device]);
     withStates(rig, id("scenes.light_scene"), { 0: "---", 1: "Aurora" });
-    expect(await resolveDropdownInput(rig.adapter, id("scenes.light_scene"), "Nonexistent")).toEqual({
-      val: "Nonexistent",
+    expect(await resolveWrittenValue(rig.adapter, id("scenes.light_scene"), "Nonexistent")).toEqual({
       ok: false,
+      reason: "Unknown dropdown value",
     });
   });
 });
@@ -743,6 +780,75 @@ describe("onStateChange — command dispatch + ack ownership", () => {
     expect(rig.acks).toContainEqual({ id: id("scenes.light_scene"), val: "0" });
   });
 
+  it("a scene speed that is no number is refused, not confirmed (GV-13)", async () => {
+    const own = structuredClone(device);
+    const rig = makeRig([own]);
+    await write(rig, id("scenes.scene_speed"), "fast");
+    expect(own.sceneSpeed).toBeUndefined();
+    expect(rig.acks).toHaveLength(0);
+    expect(rig.warns).toHaveLength(1);
+  });
+
+  it("a scene speed written as text is confirmed as the number that is used", async () => {
+    const own = structuredClone(device);
+    const rig = makeRig([own]);
+    rig.objects.set(id("scenes.scene_speed"), { common: { type: "number" } });
+    await write(rig, id("scenes.scene_speed"), "2");
+    expect(own.sceneSpeed).toBe(2);
+    expect(rig.acks).toEqual([{ id: id("scenes.scene_speed"), val: 2 }]);
+  });
+
+  it.each(["false", "0", 0, false])(
+    "switching off written as %j ends the shown modes like the switch does",
+    async off => {
+      const rig = makeRig([device]);
+      rig.objects.set(id("control.power"), { common: { type: "boolean" } });
+      rig.states.set(id("scenes.light_scene"), "3");
+      rig.states.set(id("music.music_mode"), "2");
+      await write(rig, id("control.power"), off);
+      expect(rig.commands.map(c => c.value)).toEqual([false]);
+      expect(rig.acks.map(a => a.id)).toEqual(
+        expect.arrayContaining([id("scenes.light_scene"), id("music.music_mode")]),
+      );
+    },
+  );
+
+  it("a switch and a number of a capability go out and are confirmed in the type of their datapoint", async () => {
+    const rig = makeRig([device]);
+    const cap = (type: string, capType: string, instance: string): unknown => ({
+      common: { type },
+      native: { capabilityType: `devices.capabilities.${capType}`, capabilityInstance: instance },
+    });
+    rig.objects.set(id("control.night_light"), cap("boolean", "toggle", "nightlightToggle"));
+    rig.objects.set(id("control.humidity"), cap("number", "range", "humidity"));
+    await write(rig, id("control.night_light"), "false");
+    await write(rig, id("control.humidity"), "50");
+    expect(rig.capCommands.map(c => c.value)).toEqual([false, 50]);
+    expect(rig.acks.map(a => a.val)).toEqual([false, 50]);
+  });
+
+  it("the manual segment mode written as the text 'false' is switched off, not on", async () => {
+    const own = structuredClone(device);
+    const rig = makeRig([own]);
+    rig.objects.set(id("segments.manual_mode"), { common: { type: "boolean" } });
+    own.manualSegments = [0, 1];
+    await write(rig, id("segments.manual_mode"), "false");
+    expect(rig.manualApplied).toEqual([{ mode: false, indices: undefined }]);
+  });
+
+  it.each([
+    ["boolean", "maybe"],
+    ["number", "bright"],
+    ["number", true],
+  ])("a value a %s datapoint cannot carry (%j) is refused with one warning", async (type, written) => {
+    const rig = makeRig([device]);
+    rig.objects.set(id("control.power"), { common: { type } });
+    await write(rig, id("control.power"), written);
+    expect(rig.commands).toEqual([]);
+    expect(rig.acks).toEqual([]);
+    expect(rig.warns).toHaveLength(1);
+  });
+
   it("sceneSpeed is stored on the device + persisted to cache (applies on next activation, no command)", async () => {
     // Own device instance: the shared `device` fixture must not carry a
     // sceneSpeed into the tests that run after this one.
@@ -757,6 +863,21 @@ describe("onStateChange — command dispatch + ack ownership", () => {
 });
 
 describe("onStateChange — group fan-out", () => {
+  it("a group switched off with the text 'false' ends its shown scene too", async () => {
+    const group = createTestDevice({
+      sku: "BaseGroup",
+      deviceId: "1311",
+      groupMembers: [{ sku: device.sku, deviceId: device.deviceId }],
+    });
+    const rig = makeRig([group, device]);
+    const at = (suffix: string): string => `${NS}.groups.basegroup_1311.${suffix}`;
+    rig.objects.set(at("control.power"), { common: { type: "boolean" } });
+    rig.states.set(at("scenes.light_scene"), "3");
+    await write(rig, at("control.power"), "false");
+    expect(rig.fanOuts).toEqual([{ suffix: "control.power", value: false }]);
+    expect(rig.acks.map(a => a.id)).toEqual([at("control.power"), at("scenes.light_scene")]);
+  });
+
   it("routes BaseGroup writes through the fan-out handler and acks the group state", async () => {
     const group = createTestDevice({
       sku: "BaseGroup",
@@ -849,6 +970,18 @@ describe("onStateChange — local snapshots", () => {
     expect(rig.snapshotCalls).toEqual(["delete:Abend"]);
     expect(rig.acks).toContainEqual({ id: id("snapshots.snapshot_delete"), val: "" });
   });
+
+  it.each(["snapshot_save", "snapshot_delete"])(
+    "%s that failed is not confirmed and keeps the typed name — one 'Command failed' warn (GV-13)",
+    async state => {
+      const rig = makeRig([device]);
+      rig.setSendFailure(() => new Error("snapshot list not written: db down"));
+      await write(rig, id(`snapshots.${state}`), "Abend");
+      expect(rig.acks).toHaveLength(0);
+      expect(rig.warns).toHaveLength(1);
+      expect(rig.warns[0]).toMatch(/Command failed .*db down/);
+    },
+  );
 });
 
 describe("onStateChange — per-device cloud refresh", () => {

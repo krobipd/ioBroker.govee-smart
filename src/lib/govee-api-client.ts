@@ -451,7 +451,8 @@ export class GoveeApiClient {
       speedInfo?: { supSpeed: boolean; speedIndex: number; config: string };
     }[] = [];
     this.walkCategories(resp?.data?.categories, s => {
-      const effects = Array.isArray(s.lightEffects) ? s.lightEffects : [];
+      const listed = Array.isArray(s.lightEffects) ? s.lightEffects : [];
+      const effects = listed.filter(effect => effect !== null && typeof effect === "object");
       if (effects.length === 0) {
         // No effects — use scene-level code
         const code = libraryCode(undefined, s);
@@ -476,8 +477,8 @@ export class GoveeApiClient {
           speedInfo: si?.supSpeed
             ? {
                 supSpeed: true,
-                speedIndex: si.speedIndex ?? 0,
-                config: si.config ?? "",
+                speedIndex: typeof si.speedIndex === "number" ? si.speedIndex : 0,
+                config: typeof si.config === "string" ? si.config : "",
               }
             : undefined,
         });

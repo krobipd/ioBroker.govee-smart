@@ -3,8 +3,7 @@ import React from "react";
 import { Alert, Box, CircularProgress, Stack, Typography } from "@mui/material";
 import { I18n } from "@iobroker/gui-components";
 
-import { errText } from "../../src/lib/err-text";
-import { DeviceListError, makeDeviceListApi, type DeviceEntry, type DeviceListSocket } from "./useDeviceList";
+import { makeDeviceListApi, type DeviceEntry, type DeviceListSocket } from "./useDeviceList";
 
 /**
  * After this long without an answer the wait gets an explanation. Short enough
@@ -15,9 +14,7 @@ const SLOW_AFTER_MS = 4_000;
 
 /** What the card knows about its device list. */
 export type DeviceListState =
-  | { status: "loading"; slow: boolean }
-  | { status: "ready"; devices: DeviceEntry[] }
-  | { status: "failed"; message: string };
+  { status: "loading"; slow: boolean } | { status: "ready"; devices: DeviceEntry[] } | { status: "failed" };
 
 /**
  * Load the device list once per mount and report the three states a card has
@@ -56,12 +53,9 @@ export function useDeviceList(socket: unknown, namespace: string): DeviceListSta
           setState({ status: "ready", devices });
         }
       })
-      .catch((e: unknown) => {
+      .catch(() => {
         if (alive) {
-          setState({
-            status: "failed",
-            message: e instanceof DeviceListError && e.message ? errText(e) : I18n.t("gsw_listFailed"),
-          });
+          setState({ status: "failed" });
         }
       });
 
@@ -123,7 +117,7 @@ export function DeviceListStatus({ state }: DeviceListStatusProps): React.JSX.El
           severity="error"
           data-testid="list-failed"
         >
-          {state.message}
+          {I18n.t("gsw_listFailed")}
         </Alert>
       </Box>
     );

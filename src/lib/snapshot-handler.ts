@@ -126,18 +126,18 @@ export class SnapshotHandler {
   }
 
   /**
-   * Delete a local snapshot by name.
+   * Delete a local snapshot by name. Throws when there is none of that name —
+   * the caller acks a delete that ran, like a restore.
    *
    * @param device Target device
    * @param name Snapshot name to delete
    */
   async delete(device: GoveeDevice, name: string): Promise<void> {
-    if (await this.host.store.deleteSnapshot(device.sku, device.deviceId, name)) {
-      this.host.log.info(`Local snapshot deleted: "${name}" for ${deviceLabel(device)}`);
-      // Targeted refresh — only this device's snapshot_local dropdown changed.
-      this.host.refreshDeviceStates(device);
-    } else {
-      this.host.log.warn(`Local snapshot "${name}" not found for ${deviceLabel(device)}`);
+    if (!(await this.host.store.deleteSnapshot(device.sku, device.deviceId, name))) {
+      throw new Error(`Local snapshot "${name}" not found`);
     }
+    this.host.log.info(`Local snapshot deleted: "${name}" for ${deviceLabel(device)}`);
+    // Targeted refresh — only this device's snapshot_local dropdown changed.
+    this.host.refreshDeviceStates(device);
   }
 }

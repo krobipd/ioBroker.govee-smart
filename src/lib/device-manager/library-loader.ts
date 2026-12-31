@@ -79,6 +79,11 @@ export interface LibraryLoaderHost {
    */
   noteScenesFailed?(): void;
   /**
+   * Tells the host that the list of the user's own scenes was never answered. The refresh button is then not
+   * confirmed; the light still counts as checked, its scene list was answered.
+   */
+  noteDiyFailed?(): void;
+  /**
    * Waits out a rate limit Govee answered a read with (its Retry-After), so the read can ask again in this run.
    * Resolves `false` for any other error, and once the adapter is unloading.
    *
@@ -272,6 +277,7 @@ export async function loadDeviceScenes(
       } catch (e) {
         host.diagnostics.recordApiFailure(cd.device, "/router/api/v1/device/diy-scenes", e, extractHttpStatus(e));
         host.log.debug(`Could not load DIY scenes for ${deviceLabel(device)}: ${errText(e)}`);
+        host.noteDiyFailed?.();
       }
     };
     await host.runLimited(loadDiy, { kind: "device-read", deviceKey: limiterDeviceKey(device) });
